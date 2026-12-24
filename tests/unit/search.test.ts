@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { businessBySlug, invalidateMarketsCache, searchBusinesses, searchBusinessPage, searchBusinessPins } from '../../app/Actions/Business/search'
+import { businessBySlug, invalidateMarketsCache, regionOverview, searchBusinesses, searchBusinessPage, searchBusinessPins } from '../../app/Actions/Business/search'
 import { discoveryFacets } from '../../app/Actions/Business/discovery-facets'
 import { getBusinesses } from '../../app/Actions/Business/endpoints'
 import { factory, refreshDatabase } from '../support/database'
@@ -73,6 +73,20 @@ describe('what comes back at all', () => {
       factory.business({ slug: `place-${index}` })))
 
     expect((await searchBusinesses({ limit: 3 })).length).toBe(3)
+  })
+})
+
+describe('what a region has', () => {
+  test('is counted over every place, with the farthest farm still on its shelf', async () => {
+    database.seed('businesses', [
+      ...Array.from({ length: 420 }, (_, index) => factory.business({ slug: `near-${index}`, type: 'restaurant', is_partner: index < 8 ? 1 : 0, ...north(index) })),
+      factory.business({ slug: 'far-farm', type: 'farm', is_partner: 1, ...north(4000) }),
+    ])
+    const region = await regionOverview({ ...CENTRE, radiusMeters: 5000, sort: 'distance' })
+    expect(region).toMatchObject({ total: 421, takingOrders: 9, types: [{ type: 'restaurant', count: 420 }, { type: 'farm', count: 1 }] })
+    expect(region.farms.map(place => place.slug)).toEqual(['far-farm'])
+    expect(region.partners.map(place => place.slug)).toEqual(['near-0', 'near-1', 'near-2', 'near-3', 'near-4', 'near-5'])
+    expect(region.farms[0]!.photo).toBeTruthy()
   })
 })
 

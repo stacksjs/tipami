@@ -31,6 +31,12 @@ function expectSearch(sql: string, table: string, index: string): void {
 }
 
 describe('hot foreign keys are indexed', () => {
+  test('an order\'s courier offers, a courier\'s offers and a place\'s list picks are found by index', () => {
+    expectSearch('SELECT id FROM delivery_offers WHERE order_id = 1', 'delivery_offers', 'delivery_offers_order_id_courier_id_index')
+    expectSearch('SELECT id FROM delivery_offers WHERE courier_id = 1', 'delivery_offers', 'delivery_offers_courier_id_order_id_index')
+    expectSearch('SELECT id FROM curated_list_items WHERE business_id = 1', 'curated_list_items', 'curated_list_items_business_id_index')
+  })
+
   test('a tab\'s rounds and a group\'s placed order are found by index', () => {
     expectSearch('SELECT id FROM orders WHERE tab_id = 1', 'orders', 'orders_tab_id_index')
     expectSearch('SELECT id FROM orders WHERE group_order_id = 1', 'orders', 'orders_group_order_id_index')

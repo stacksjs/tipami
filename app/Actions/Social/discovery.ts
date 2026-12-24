@@ -1,3 +1,4 @@
+import { cache } from '@stacksjs/cache'
 import type { Region } from '../Business/regions'
 import { visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
@@ -440,8 +441,53 @@ export async function followedProofForBusinesses(
   return out
 }
 
+interface DishSignal { productId: number, orders: number, picks: number }
+
+/** How far back an order still says what people are eating now. */
+const TRENDING_DAYS = 30
+/** Seconds a market's counts are reused. What can be ordered right now is never cached. */
+const TRENDING_CACHE_SECONDS = 300
+/** More than any rail shows, so dishes that sell out leave others to take their place. */
+const TRENDING_SIGNALS = 200
+
+/** The dishes of a market people have ordered lately or put on their lists, strongest first. */
+async function dishSignals(market: string): Promise<DishSignal[]> {
+  const key = `social:trending-dishes:${market || 'all'}`
+  const cached = await cache.get<DishSignal[]>(key)
+  if (Array.isArray(cached))
+    return cached
+
+  const inMarket = market ? 'AND b.market_id = (SELECT id FROM markets WHERE slug = ?)' : ''
+  const found = await rows(`
+    WITH signals AS (
+      SELECT oi.product_id, COUNT(DISTINCT o.id) AS orders, 0 AS picks
+      FROM orders o
+      JOIN businesses b ON b.id = o.business_id
+      JOIN order_items oi ON oi.order_id = o.id
+      WHERE o.status NOT IN ('CANCELLED', 'REFUNDED') AND julianday(o.created_at) >= julianday('now', '-${TRENDING_DAYS} days') ${inMarket}
+      GROUP BY oi.product_id
+      UNION ALL
+      SELECT p.id, 0, COUNT(*)
+      FROM curated_list_items cli
+      JOIN businesses b ON b.id = cli.business_id
+      JOIN products p ON p.business_id = cli.business_id
+      WHERE trim(cli.recommended_dish) <> '' AND trim(p.name) <> '' AND instr(lower(cli.recommended_dish), lower(p.name)) > 0 ${inMarket}
+      GROUP BY p.id
+    )
+    SELECT product_id, SUM(orders) AS orders, SUM(picks) AS picks FROM signals
+    GROUP BY product_id
+    ORDER BY SUM(orders) + SUM(picks) * 5 DESC, product_id
+    LIMIT ${TRENDING_SIGNALS}
+  `, market ? [market, market] : [])
+
+  const signals = found.map(row => ({ productId: Number(row.product_id), orders: Number(row.orders), picks: Number(row.picks) }))
+  await cache.set(key, signals, TRENDING_CACHE_SECONDS)
+  return signals
+}
+
 /**
- * Most loved / ordered dishes in a market for the homepage Trending Dishes rail.
+ * Most loved / ordered dishes in a market for the homepage Trending Dishes rail,
+ * filled up with dishes from its best rated kitchens while few have been ordered.
  */
 export async function trendingDishes(options: {
   market?: string
@@ -449,49 +495,43 @@ export async function trendingDishes(options: {
 } = {}): Promise<TrendingDish[]> {
   const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 6), 1), 16)
   const market = options.market?.trim() || ''
+  const signals = await dishSignals(market)
 
   const items = await rows(`
-    SELECT
-      p.name AS dish_name,
-      p.price AS price_cents,
-      b.slug AS business_slug,
-      b.name AS business_name,
-      b.type AS business_type,
-      b.cuisine,
-      b.city,
-      b.rating_average,
-      COALESCE(m.currency, 'usd') AS currency,
-      (
-        SELECT COUNT(*) FROM order_items oi
-        JOIN orders o ON o.id = oi.order_id
-        WHERE oi.product_id = p.id
-      ) AS order_mentions,
-      (
-        SELECT COUNT(*) FROM curated_list_items cli
-        WHERE cli.business_id = b.id AND LOWER(cli.recommended_dish) LIKE '%' || LOWER(p.name) || '%'
-      ) AS list_mentions
-    FROM products p
-    JOIN businesses b ON b.id = p.business_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.deleted_at IS NULL
-      AND b.is_partner = 1
-      AND COALESCE(julianday(b.orders_paused_until) > julianday('now'), 0) = 0
-      AND COALESCE(p.is_available, 1) = 1
-      ${market ? 'AND m.slug = ?' : ''}
-    ORDER BY (order_mentions + list_mentions * 5) DESC, b.rating_average DESC, p.id ASC
+    WITH signals AS (
+      SELECT CAST(json_extract(value, '$.productId') AS INTEGER) AS product_id,
+        json_extract(value, '$.orders') AS orders, json_extract(value, '$.picks') AS picks
+      FROM json_each(?)
+    ), orderable AS (
+      SELECT
+        p.id, p.name AS dish_name, p.price AS price_cents,
+        b.slug AS business_slug, b.name AS business_name, b.type AS business_type, b.cuisine, b.city, b.rating_average,
+        COALESCE(m.currency, 'usd') AS currency,
+        COALESCE(signals.orders, 0) AS order_mentions, COALESCE(signals.picks, 0) AS list_mentions,
+        ROW_NUMBER() OVER (
+          PARTITION BY b.id ORDER BY COALESCE(signals.orders, 0) + COALESCE(signals.picks, 0) * 5 DESC, p.id
+        ) AS place_rank
+      FROM businesses b
+      JOIN products p ON p.business_id = b.id
+      LEFT JOIN markets m ON m.id = b.market_id
+      LEFT JOIN signals ON signals.product_id = p.id
+      WHERE b.deleted_at IS NULL
+        AND b.is_partner = 1
+        AND COALESCE(julianday(b.orders_paused_until) > julianday('now'), 0) = 0
+        AND COALESCE(p.is_available, 1) = 1
+        ${market ? 'AND m.slug = ?' : ''}
+    )
+    SELECT * FROM orderable
+    -- One dish a kitchen, so none dominates the rail.
+    WHERE place_rank = 1
+    ORDER BY order_mentions + list_mentions * 5 DESC, rating_average DESC, id
     LIMIT ?
-  `, market ? [market, limit * 3] : [limit * 3])
+  `, [JSON.stringify(signals), ...(market ? [market] : []), limit])
 
-  // Diversify so one restaurant does not dominate every card.
-  const seenBiz = new Set<string>()
-  const picked: TrendingDish[] = []
-  for (const row of items) {
+  return items.map((row) => {
     const slug = String(row.business_slug)
-    if (seenBiz.has(slug) && picked.length < limit)
-      continue
-    seenBiz.add(slug)
     const visual = visualFor({ name: row.dish_name, slug, type: row.business_type, cuisine: row.cuisine })
-    picked.push({
+    return {
       dishName: String(row.dish_name),
       businessSlug: slug,
       businessName: String(row.business_name),
@@ -499,7 +539,7 @@ export async function trendingDishes(options: {
       cuisine: String(row.cuisine ?? ''),
       priceCents: Number(row.price_cents ?? 0),
       currency: String(row.currency ?? 'usd'),
-      mentions: Math.max(1, Number(row.order_mentions ?? 0) + Number(row.list_mentions ?? 0) * 3),
+      mentions: Number(row.order_mentions) + Number(row.list_mentions),
       ratingAverage: Number(row.rating_average ?? 0),
       hue: visual.hue,
       hueEnd: visual.hueEnd,
@@ -507,12 +547,8 @@ export async function trendingDishes(options: {
       photo: visual.photo,
       photoSrcset: visual.photoSrcset,
       photoBlur: visual.photoBlur,
-    })
-    if (picked.length >= limit)
-      break
-  }
-
-  return picked
+    }
+  })
 }
 
 export interface OrderAgainPlace {

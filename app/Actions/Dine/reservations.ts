@@ -6,7 +6,7 @@ import {
   validateReservationRequest,
 } from '../../Shared/commerce-extensions'
 import type { ReservationSlot } from '../../Shared/commerce-extensions'
-import { addDays, isReservableDate, MAX_RESERVATION_DAYS_AHEAD, reservationSlotsForDay } from '../../Shared/reservation-days'
+import { addDays, isReservableDate, MAX_RESERVATION_DAYS_AHEAD, reservationSlotsForDay, seatsFreeFor } from '../../Shared/reservation-days'
 import { currentLocale, t, translateFor } from '../Locale/translate'
 import { notifyRestaurantReservation } from '../Notify/dispatch'
 import type { DiningMetadata } from './dining-metadata'
@@ -113,6 +113,12 @@ function parseDiningDetailsJson(raw: unknown): Record<string, unknown> {
   }
 }
 
+/** `reservationOffer.enabled` below, over a joined `businesses` row `b`. */
+const takesReservationsSql = `(b.is_partner = 1 AND COALESCE(
+  CASE WHEN json_valid(b.dining_details_json) THEN json_extract(b.dining_details_json, '$.acceptsReservations') END,
+  COALESCE(b.offers_dine_in, 0) = 1 OR COALESCE(b.type, 'restaurant') IN ('restaurant', 'bar')
+))`
+
 /** Build the structured dining details, reservation offer, and allergy policy for any business. */
 export function diningProfileFor(business: Record<string, unknown>, currency = 'usd', locale = currentLocale()): BusinessDiningProfile {
   const details = parseDiningDetailsJson(business.dining_details_json)
@@ -205,6 +211,27 @@ export function shapeReservation(row: Record<string, unknown>, businessSlug: str
   }
 }
 
+function minuteOfTime(time: string): number {
+  const [hour, minute] = time.split(':').map(Number)
+  return (hour ?? 0) * 60 + (minute ?? 0)
+}
+
+/** What is still free at a restaurant's tables on one day, by the minute a party would sit down. */
+async function seatsFreeOn(businessId: number, date: string): Promise<(minute: number) => number> {
+  const [tables, booked] = await Promise.all([
+    db.selectFrom('tables').where('business_id', '=', businessId).select(['seats', 'is_active']).execute() as unknown as Promise<Array<{ seats: number | null, is_active: unknown }>>,
+    db.selectFrom('table_reservations')
+      .where('business_id', '=', businessId)
+      .where('reserved_date', '=', date)
+      .where('status', 'in', ['confirmed', 'seated'])
+      .select(['time_slot', 'party_size'])
+      .execute() as unknown as Promise<Array<{ time_slot: string, party_size: number | null }>>,
+  ])
+  const seats = tables.length === 0 ? null : tables.filter(table => Number(table.is_active) === 1).map(table => Number(table.seats ?? 2))
+  const sittings = booked.map(row => ({ startMinute: minuteOfTime(String(row.time_slot)), partySize: Math.max(1, Number(row.party_size ?? 2)) }))
+  return minute => seatsFreeFor(seats, sittings, minute)
+}
+
 export async function reservationSlotsFor(
   slug: string,
   options: { date?: string, day?: number, partySize?: number, now?: Date } = {},
@@ -252,21 +279,10 @@ export async function reservationSlotsFor(
   const currency = String(business.currency ?? 'usd')
   const profile = diningProfileFor(business, currency)
 
-  const [hoursMap, existingRows] = await Promise.all([
+  const [hoursMap, seatsFreeAt] = await Promise.all([
     loadHours([Number(business.id)]),
-    db.selectFrom('table_reservations')
-      .where('business_id', '=', Number(business.id))
-      .where('reserved_date', '=', date)
-      .where('status', 'in', ['confirmed', 'seated'])
-      .select(['time_slot', 'party_size'])
-      .execute() as unknown as Promise<Array<{ time_slot: string, party_size: number }>>,
+    seatsFreeOn(Number(business.id), date),
   ])
-
-  const bookedByTime: Record<string, number> = {}
-  for (const row of existingRows) {
-    const t = String(row.time_slot ?? '')
-    bookedByTime[t] = (bookedByTime[t] ?? 0) + Math.max(1, Number(row.party_size ?? 2))
-  }
 
   const clock = localTime(now, tz)
   const nowMinute = date === today ? clock.minuteOfDay : null
@@ -275,9 +291,8 @@ export async function reservationSlotsFor(
     ? reservationSlotsForDay(hoursMap.get(Number(business.id)) ?? [], date, {
         partySize,
         nowMinute,
-        slotCapacity: SEATS_PER_SLOT,
+        seatsFreeAt,
         use24Hour: currentLocale() !== 'en',
-        bookedByTime,
       })
     : []
 
@@ -341,13 +356,8 @@ export async function createTableReservation(
         return { ok: false as const, status: 409 as const, reason: t('dine_out.reservation_too_many', { count: upcoming.length }), code: 'reservation_too_many' as const }
     }
 
-    const bookedRows = await db.unsafe(`
-      SELECT COALESCE(SUM(party_size), 0) AS seats
-      FROM table_reservations
-      WHERE business_id = ? AND reserved_date = ? AND time_slot = ? AND status IN ('confirmed', 'seated')
-    `, [Number(business.id), valid.date, valid.time]).execute() as unknown as Array<{ seats?: number }>
-    const currentlyBooked = Number(bookedRows[0]?.seats ?? 0)
-    if (currentlyBooked + valid.partySize > SEATS_PER_SLOT)
+    const seatsFreeAt = await seatsFreeOn(Number(business.id), valid.date)
+    if (seatsFreeAt(minuteOfTime(valid.time)) < valid.partySize)
       return { ok: false as const, status: 409 as const, reason: t('dine_out.reservation_time_full') }
 
     await db.insertInto('table_reservations').values({
@@ -388,9 +398,6 @@ async function tellRestaurant(event: 'booked' | 'cancelled', reservation: TableR
     log.warn('[tipami:reservations] the restaurant could not be alerted', { id: reservation.id, event, error: String(error) })
   }
 }
-
-/** How many guests one sitting takes. */
-const SEATS_PER_SLOT = 24
 
 /** How many upcoming confirmed bookings one guest may hold at once, across every restaurant. */
 export const MAX_UPCOMING_RESERVATIONS = 4
@@ -462,6 +469,16 @@ export async function mostBookedDineOut(options: {
   const limit = Math.max(1, Math.min(30, Math.round(Number(options.limit) || 12)))
   const cuisine = String(options.cuisine ?? '').trim().toLowerCase()
 
+  // Ranked over every place in the region before any is left out.
+  const { latitude, longitude } = options.region
+  const nearest = '(b.latitude - ?) * (b.latitude - ?) + (b.longitude - ?) * (b.longitude - ?) * ?'
+  const nearestParams = [latitude, latitude, longitude, longitude, Math.cos(latitude * Math.PI / 180) ** 2]
+  const order = {
+    booked: 'booking_count DESC, b.rating_average DESC, b.rating_count DESC',
+    rating: 'b.rating_average DESC, b.rating_count DESC',
+    distance: '',
+  }[options.sort ?? 'booked']
+
   const rows = await db.unsafe(`
     SELECT
       b.id, b.slug, b.name, b.cuisine, b.type, b.city, b.address,
@@ -478,29 +495,25 @@ export async function mostBookedDineOut(options: {
       GROUP BY business_id
     ) r ON r.business_id = b.id
     WHERE b.deleted_at IS NULL
-      AND b.is_partner = 1
-      AND (b.offers_dine_in = 1 OR b.type IN ('restaurant', 'bar'))
+      AND ${takesReservationsSql}
+      AND (? = '' OR instr(lower(COALESCE(b.cuisine, '')), ?) > 0)
       AND b.latitude BETWEEN ? AND ?
       AND b.longitude BETWEEN ? AND ?
-    LIMIT 180
+    ORDER BY ${order ? `${order}, ` : ''}${nearest}, b.id
+    LIMIT ?
   `, [
+    cuisine,
+    cuisine,
     options.region.latitude - 0.35,
     options.region.latitude + 0.35,
     options.region.longitude - 0.45,
     options.region.longitude + 0.45,
+    ...nearestParams,
+    limit,
   ]).execute() as unknown as Array<Record<string, unknown>>
 
-  const mapped: MostBookedPlaceView[] = []
-  for (const row of rows) {
-    const rowCuisine = String(row.cuisine ?? '')
-    if (cuisine && !rowCuisine.toLowerCase().includes(cuisine))
-      continue
-
+  return rows.map((row) => {
     const currency = String(row.currency ?? options.region.currency ?? 'usd')
-    const profile = diningProfileFor(row, currency)
-    if (!profile.reservationOffer.enabled)
-      continue
-
     const dist = distanceInMeters(
       { latitude: options.region.latitude, longitude: options.region.longitude },
       { latitude: Number(row.latitude), longitude: Number(row.longitude) },
@@ -513,11 +526,11 @@ export async function mostBookedDineOut(options: {
     })
 
     const point = publicCoordinates(row.latitude, row.longitude, row.type)
-    mapped.push({
+    return {
       id: Number(row.id),
       slug: String(row.slug),
       name: String(row.name),
-      cuisine: rowCuisine,
+      cuisine: String(row.cuisine ?? ''),
       type: String(row.type ?? 'restaurant'),
       city: String(row.city ?? ''),
       address: publicAddress(row.address, row.type),
@@ -534,21 +547,10 @@ export async function mostBookedDineOut(options: {
       hue: visual.hue,
       hueEnd: visual.hueEnd,
       icon: visual.icon,
-      bookingCount: Number(row.booking_count ?? 0) + Math.round(Number(row.rating_count ?? 0) * 0.4) + (Number(row.is_partner) === 1 ? 25 : 0),
+      bookingCount: Number(row.booking_count ?? 0),
       currency,
-    })
-  }
-
-  const sort = options.sort ?? 'booked'
-  mapped.sort((a, b) => {
-    if (sort === 'rating')
-      return b.ratingAverage - a.ratingAverage || b.ratingCount - a.ratingCount
-    if (sort === 'distance')
-      return a.distanceMeters - b.distanceMeters
-    return b.bookingCount - a.bookingCount || b.ratingAverage - a.ratingAverage || a.distanceMeters - b.distanceMeters
+    }
   })
-
-  return mapped.slice(0, limit)
 }
 
 /** Hydrate store photos, names, and real-time open/next-available status for the Multi-Store Carts screen. */

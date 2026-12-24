@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database/runtime'
-import { cancelTableReservation, reservationSlotsFor } from '../../app/Actions/Dine/reservations'
+import { resolveRegion } from '../../app/Actions/Business/regions'
+import { cancelTableReservation, mostBookedDineOut, reservationSlotsFor } from '../../app/Actions/Dine/reservations'
 import { setPushTransportForTests } from '../../app/Actions/Notify/dispatch'
-import { addDays, isReservableDate, reservationSlotsForDay } from '../../app/Shared/reservation-days'
+import { addDays, isReservableDate, reservationSlotsForDay, seatsFreeFor } from '../../app/Shared/reservation-days'
 import { isCalendarDate } from '../../app/Shared/commerce-extensions'
 import { factory } from '../support/database'
 import { routeHarness } from '../support/route-harness'
@@ -60,7 +61,7 @@ describe('the calendar', () => {
   })
 
   test('a place that never said when it opens is offered over the usual hours', () => {
-    const slots = reservationSlotsForDay([], '2026-12-04', { partySize: 2, slotCapacity: 24 })
+    const slots = reservationSlotsForDay([], '2026-12-04', { partySize: 2, seatsFreeAt: () => 24 })
     expect([slots[0]?.time, slots.at(-1)?.time]).toEqual(['11:30', '21:00'])
   })
 })
@@ -94,6 +95,56 @@ describe('the times on offer', () => {
     restaurant({ is_partner: 0 })
     expect((await get('/businesses/a-shop/reservations?day=0')).body.data).toMatchObject({ slots: [], profile: { reservationOffer: { enabled: false } } })
     expect((await post('/businesses/a-shop/reservations', booking(), visitor)).status).toBe(409)
+  })
+})
+
+describe('how many a restaurant can seat', () => {
+  test('is what its tables leave free for the whole sitting', () => {
+    const tables = [2, 4, 4]
+    expect(seatsFreeFor(tables, [], at(19))).toBe(10)
+    // Two people at a table for four take the table, not two of its seats.
+    expect(seatsFreeFor(tables, [{ startMinute: at(19), partySize: 2 }, { startMinute: at(19), partySize: 2 }], at(19))).toBe(4)
+    // A party that sat down an hour ago, or will in an hour, is still in the way. One 90 minutes off is not.
+    for (const start of [at(18), at(20)])
+      expect(seatsFreeFor(tables, [{ startMinute: start, partySize: 4 }], at(19))).toBe(6)
+    for (const start of [at(17, 30), at(20, 30)])
+      expect(seatsFreeFor(tables, [{ startMinute: start, partySize: 4 }], at(19))).toBe(10)
+    // Two parties that follow each other share one table.
+    expect(seatsFreeFor(tables, [{ startMinute: at(18), partySize: 4 }, { startMinute: at(19, 30), partySize: 4 }], at(19))).toBe(6)
+    // A big party has several tables put together.
+    expect(seatsFreeFor(tables, [{ startMinute: at(19), partySize: 7 }], at(19))).toBe(2)
+    expect(seatsFreeFor([], [], at(19))).toBe(0)
+  })
+
+  test('a small room fills up, and frees again after the sitting', async () => {
+    const { businessId } = restaurant()
+    const [first] = database.seed('tables', [
+      { business_id: businessId, label: '1', qr_token: 'a'.repeat(32), seats: 4, is_active: 1 },
+      { business_id: businessId, label: '2', qr_token: 'b'.repeat(32), seats: 8, is_active: 0 },
+    ])
+    const slots = async (partySize = 2) => (await reservationSlotsFor('a-shop', { date: '2026-12-08', partySize }))!.slots.map(slot => slot.time)
+    expect(await slots(5)).toEqual([])
+    expect((await post('/businesses/a-shop/reservations', booking({ date: '2026-12-08' }), visitor)).status).toBe(201)
+    expect(await slots()).toEqual(['12:00', '12:30', '13:00', '13:30', '20:30', '21:00', '21:30'])
+    const other = { 'x-visitor': 'v'.repeat(32) }
+    expect((await post('/businesses/a-shop/reservations', booking({ date: '2026-12-08', time: '20:00' }), other)).status).toBe(422)
+    expect((await post('/businesses/a-shop/reservations', booking({ date: '2026-12-08', time: '20:30' }), other)).status).toBe(201)
+    database.connection().query('UPDATE tables SET is_active = 0 WHERE id = ?').run(first!)
+    expect(await slots()).toEqual([])
+  })
+
+  test('the busiest restaurants lead, however many are listed before them', async () => {
+    const { businessId, marketId } = seedShop({ slug: 'far-down-the-list', offers_dine_in: 1, type: 'restaurant', cuisine: 'Thai', latitude: 34.05, longitude: -118.25 })
+    database.seed('businesses', Array.from({ length: 200 }, (_, index) => factory.business({
+      slug: `other-${index}`, market_id: marketId, is_partner: 1, type: 'restaurant', cuisine: 'Pizza', latitude: 34.05, longitude: -118.25, rating_average: 5, rating_count: 900,
+    })))
+    database.connection().query('UPDATE businesses SET id = id + 1000 WHERE id = ?').run(businessId)
+    database.seed('table_reservations', [{ uuid: crypto.randomUUID(), business_id: businessId + 1000, guest_name: 'Ana', party_size: 2, reserved_date: '2026-12-04', time_slot: '19:00', status: 'completed', confirmation_code: 'TP-AAAAAA' }])
+    const region = resolveRegion('los-angeles')
+    expect((await mostBookedDineOut({ region }))[0]).toMatchObject({ slug: 'far-down-the-list', bookingCount: 1 })
+    expect((await mostBookedDineOut({ region, cuisine: 'thai', sort: 'rating' })).map(place => place.slug)).toEqual(['far-down-the-list'])
+    database.connection().query(`UPDATE businesses SET dining_details_json = '{"acceptsReservations":false}' WHERE slug = 'far-down-the-list'`).run()
+    expect(await mostBookedDineOut({ region, cuisine: 'thai' })).toEqual([])
   })
 })
 

@@ -112,7 +112,7 @@ void load()
           <p class="trending-dish-place">{{ dish.businessName }} · {{ dish.city }}</p>
           <p class="trending-dish-meta">
             <span :if="dish.ratingAverage > 0" class="rating-chip"><i class="h-3 w-3 i-hugeicons-star" aria-hidden="true"></i>{{ dish.ratingAverage }}</span>
-            <span>{{ mentionsLabel(dish.mentions) }}</span>
+            <span :if="dish.mentions > 0">{{ mentionsLabel(dish.mentions) }}</span>
           </p>
         </div>
       </a>

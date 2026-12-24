@@ -18,7 +18,7 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { exampleDeliveryReceipt } from '../../app/Actions/Order/example-receipt'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { noteFarmRegion } from '../../app/Actions/Business/farm-regions'
-import { searchBusinesses } from '../../app/Actions/Business/search'
+import { regionOverview } from '../../app/Actions/Business/search'
 import { currencySymbol, LOCATION_COOKIE, regionQueryParams, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 import { localePrefixFor } from '../../app/Shared/locale-path'
@@ -86,25 +86,15 @@ const structuredDataJson = JSON.stringify({
  * its full layout around empty values, in the dev server and in the build
  * alike. So the count and the cards come from one call rather than two.
  */
-const [everything, receipt] = await Promise.all([searchBusinesses({
+const [local, receipt] = await Promise.all([regionOverview({
   latitude: region.latitude,
   longitude: region.longitude,
   radiusMeters: region.radiusMeters,
   sort: 'distance',
-  limit: 400,
 }), exampleDeliveryReceipt(region.market, searchLocale)])
 const receiptMarketLabel = t('storefront_refresh.receipt_market', { region: region.name })
 const receiptScenario = receipt ? t('storefront_refresh.receipt_scenario', { distance: receipt.distance }) : ''
-const localCount = t('storefront_refresh.local_count', { count: everything.length, region: region.name })
-
-/*
- * The three headline numbers describe everything listed, not the sixty this
- * page happens to render. Counting the slice said "4 take orders" when twelve
- * do, and `openNow` was lost entirely in an edit, leaving a stat card with a
- * label and no number above it.
- */
-const partners = everything.filter(business => business.isPartner && !business.ordersPaused)
-const openNow = everything.filter(business => business.openState === 'open')
+const localCount = t('storefront_refresh.local_count', { count: local.total, region: region.name })
 
 /*
  * Three lines that put a number inside a sentence.
@@ -114,11 +104,11 @@ const openNow = everything.filter(business => business.openState === 'open')
  * call sitting in the page as literal text. Anything a template on this page
  * interpolates is a plain value for that reason.
  */
-const seeAllLabel = t('home.see_open', { count: openNow.length })
+const seeAllLabel = t('home.see_open', { count: local.openNow })
 // The activity section's own line, and the market its feed is narrowed to.
 const activityLede = t('activity.lede', { region: region.name })
-const howOrderBody = t('home.how_order_body', { count: partners.length })
-const subscribeBody = t('home.subscribe_body', { count: partners.length })
+const howOrderBody = t('home.how_order_body', { count: local.takingOrders })
+const subscribeBody = t('home.subscribe_body', { count: local.takingOrders })
 
 /*
  * The rows.
@@ -138,25 +128,20 @@ function translateHome(key: string, fallback: string): string {
 const currency = { code: region.currency, symbol: currencySymbol(region) }
 const openCards = []
 
-for (const business of everything) {
-  if (openCards.length >= 6)
-    break
-
-  if (business.openState === 'open' && business.ratingCount > 0) {
-    const info = discoveryListing(business, currency, searchLocale, translateHome)
-    openCards.push({
-      ...business,
-      price: info.price,
-      distance: info.distance,
-      eta: info.eta,
-      deliveryFee: info.deliveryFee,
-    })
-  }
+for (const business of local.open) {
+  const info = discoveryListing(business, currency, searchLocale, translateHome)
+  openCards.push({
+    ...business,
+    price: info.price,
+    distance: info.distance,
+    eta: info.eta,
+    deliveryFee: info.deliveryFee,
+  })
 }
 
 const partnerCards = []
 
-for (const business of partners.slice(0, 6)) {
+for (const business of local.partners) {
   const info = discoveryListing(business, currency, searchLocale, translateHome)
   partnerCards.push({
     ...business,
@@ -171,23 +156,19 @@ for (const business of partners.slice(0, 6)) {
 const initialTonightTab: 'orders' | 'trending' = partnerCards.length > 0 ? 'orders' : 'trending'
 defineClientPayload({ initialTonightTab })
 
-const farmCards = []
+const farmCards = local.farms
 const homeKitchenCards = []
 
-for (const business of everything) {
-  if (business.type === 'farm' && farmCards.length < 3)
-    farmCards.push(business)
-  if (business.type === 'home_kitchen' && homeKitchenCards.length < 6) {
-    const info = discoveryListing(business, currency, searchLocale, translateHome)
-    homeKitchenCards.push({
-      ...business,
-      price: info.price,
-      distance: info.distance,
-      openLabel: info.openLabel,
-      eta: info.eta,
-      deliveryFee: info.deliveryFee,
-    })
-  }
+for (const business of local.homeKitchens) {
+  const info = discoveryListing(business, currency, searchLocale, translateHome)
+  homeKitchenCards.push({
+    ...business,
+    price: info.price,
+    distance: info.distance,
+    openLabel: info.openLabel,
+    eta: info.eta,
+    deliveryFee: info.deliveryFee,
+  })
 }
 
 const homeRegionLinks = regions.map(entry => ({
@@ -219,16 +200,8 @@ const heroLede = farmCards.length > 0 ? t('home.lede_farms') : t('home.lede')
    renders, so the counts match what /discover will actually show. */
 const categories: Array<{ type: string, count: number, label: string, icon: string }> = []
 
-for (const business of everything) {
-  const seen = categories.find(entry => entry.type === business.type)
-
-  if (seen)
-    seen.count = seen.count + 1
-  else
-    categories.push({ type: business.type, count: 1, label: typeLabel(business.type), icon: typeIcon(business.type) })
-}
-
-categories.sort((a, b) => b.count - a.count)
+for (const entry of local.types)
+  categories.push({ ...entry, label: typeLabel(entry.type), icon: typeIcon(entry.type) })
 
 function typeIcon(type: string) {
   if (type === 'restaurant')
@@ -307,7 +280,7 @@ function typeIcon(type: string) {
         regionSlug="{{ region.slug }}"
         :hasFarms="farmCards.length > 0"
         openHref="{{ openHref }}"
-        :openCount="openNow.length"
+        :openCount="local.openNow"
         :place="heroPlace"
         placeMeta="{{ heroPlaceMeta }}"
         placeEta="{{ heroPlaceEta }}"

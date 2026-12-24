@@ -34,6 +34,7 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
       closeMinute: 21 * 60,
       stepMinutes: 30,
       nowMinute: 17 * 60,
+      seatsFreeAt: () => 24,
     })
     expect(slots.length).toBeGreaterThan(0)
     expect(slots[0]?.time).toBe('17:30')

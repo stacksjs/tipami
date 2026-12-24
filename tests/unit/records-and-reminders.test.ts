@@ -105,6 +105,26 @@ test('a kitchen is back in Trending as soon as its pause ends', async () => {
   }
 })
 
+test('Trending counts what was ordered lately and kept, and says no more than that', async () => {
+  const [rye, bun] = database.seed('products', [
+    factory.product({ business_id: businessId, name: 'Rye loaf', price: 700, is_available: 1 }),
+    factory.product({ business_id: businessId, name: 'Plum bun', price: 400, is_available: 1 }),
+  ])
+  const order = (status: string, hours: number) => database.seed('orders', [{
+    uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status, total_amount: 900, currency: 'usd', order_type: 'PICKUP', created_at: sql(hoursAgo(hours)),
+  }])[0]!
+  const line = (order_id: number, product_id: number) => ({ order_id, product_id, quantity: 1, price: 400 })
+  database.seed('order_items', [
+    line(order('DELIVERED', 2), bun!),
+    ...Array.from({ length: 3 }, () => line(order('CANCELLED', 2), rye!)),
+    line(order('DELIVERED', 24 * 40), rye!),
+  ])
+  expect(await trendingDishes({ market: marketSlug })).toMatchObject([{ dishName: 'Plum bun', mentions: 1 }])
+  // Selling out is seen at once, whatever is cached.
+  database.connection().query('UPDATE products SET is_available = 0 WHERE id = ?').run(bun!)
+  expect(await trendingDishes({ market: marketSlug })).toMatchObject([{ dishName: 'Rye loaf', mentions: 0 }])
+})
+
 test('the guards count what is wrong without loading it', async () => {
   const stranger = database.seed('businesses', [factory.business({ slug: 'stranger', is_partner: 0 })])[0]!
   const review = (business_id: number) => ({ uuid: crypto.randomUUID(), business_id, customer_id: customerId, rating: 4, title: 'Fine', body: 'Fine.', is_published: 1 })

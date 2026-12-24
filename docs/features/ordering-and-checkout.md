@@ -62,7 +62,15 @@ Before a delivery order can be quoted or placed, Tipami confirms the destination
 
 A verified lookup returns a normalized address, coordinates, and an HMAC-SHA256 signed `confirmationToken` valid for 30 minutes and bound to the buyer (`userId` or `visitorToken`) and market. Buyers can either pass the token directly at checkout or save it into their address book (`POST /api/addresses`).
 
+## Table Reservations
+
+A party keeps its table for 90 minutes. A time is offered when the tables nobody else has during that sitting seat the whole party. Each booked party takes the smallest table it fits, or several when none is big enough. Only tables marked in use count, so taking one out of service in the table manager also takes its seats off the calendar. A restaurant that has not set up any tables is assumed to have six tables of four. Guests who walk in are not known to the calendar.
+
+The rule is `seatsFreeFor` in `app/Shared/reservation-days.ts`, and booking applies it again inside its own transaction.
+
 ## Placement Idempotency and Lost-Response Recovery
+
+An order that still needs a payment has half an hour to receive it. After that it is cancelled and what it held is released. A bank debit that is already processing is never cancelled for being slow, and one the bank refuses reopens the order for a day (`app/Actions/Order/payment-deadline.ts`).
 
 Before sending `POST /api/orders`, checkout saves a `placementKey` with the buyer's draft. If the response disappears, use the original key and buyer session to check `GET /api/checkout/attempts/{key}`. The response contains `data.state`, a receipt once the order exists, and failure details if placement failed. An unknown key and another buyer's key both return 404.
 

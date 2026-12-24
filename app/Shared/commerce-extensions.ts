@@ -101,8 +101,8 @@ export interface ReservationSlotInput {
   closeMinute?: number
   stepMinutes?: number
   nowMinute?: number | null
-  slotCapacity?: number
-  bookedByTime?: Record<string, number>
+  /** How many seats are free for a party sitting down at this minute of the day. */
+  seatsFreeAt: (minute: number) => number
   use24Hour?: boolean
 }
 
@@ -135,8 +135,6 @@ export function generateReservationSlots(input: ReservationSlotInput): Reservati
   const openMinute = Math.max(0, Math.min(23 * 60, Math.round(input.openMinute ?? 11 * 60 + 30)))
   const closeMinute = Math.max(openMinute + 30, Math.min(24 * 60, Math.round(input.closeMinute ?? 21 * 60 + 30)))
   const step = Math.max(15, Math.min(60, Math.round(input.stepMinutes ?? 30)))
-  const capacity = Math.max(partySize, Math.round(input.slotCapacity ?? 18))
-  const booked = input.bookedByTime ?? {}
   const minAllowedMinute = typeof input.nowMinute === 'number' && Number.isFinite(input.nowMinute)
     ? input.nowMinute + 30
     : -1
@@ -147,8 +145,7 @@ export function generateReservationSlots(input: ReservationSlotInput): Reservati
     if (minAllowedMinute >= 0 && m < minAllowedMinute)
       continue
     const { time, label } = formatReservationTime(m, input.use24Hour)
-    const used = Math.max(0, Number(booked[time] ?? 0))
-    const remaining = Math.max(0, capacity - used)
+    const remaining = input.seatsFreeAt(m)
     if (remaining >= partySize) {
       slots.push({ time, label, seatsAvailable: remaining })
     }

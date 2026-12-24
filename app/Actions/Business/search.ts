@@ -248,6 +248,49 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
   return { data, total: results.length, nextOffset: data.length > 0 && next < results.length ? next : null, closedCount }
 }
 
+/** What a region has, counted over everything in it rather than over one page of cards. */
+export interface RegionOverview {
+  total: number
+  openNow: number
+  takingOrders: number
+  /** Most common first. */
+  types: Array<{ type: string, count: number }>
+  /** The nearest places open now that somebody has rated. */
+  open: BusinessResult[]
+  partners: BusinessResult[]
+  farms: BusinessResult[]
+  homeKitchens: BusinessResult[]
+}
+
+/** The home page's counts and rows from one ranking, reading card details only for the places it shows. */
+export async function regionOverview(query: BusinessSearchQuery): Promise<RegionOverview> {
+  const { results } = await rankedMatches(query)
+  const first = (limit: number, keep: (place: BusinessSearchMatch) => boolean) => results.filter(keep).slice(0, limit)
+  const rows = {
+    open: first(6, place => place.openState === 'open' && place.ratingCount > 0),
+    partners: first(6, place => place.isPartner && !place.ordersPaused),
+    farms: first(3, place => place.type === 'farm'),
+    homeKitchens: first(6, place => place.type === 'home_kitchen'),
+  }
+  const cards = new Map((await pageCards([...new Set(Object.values(rows).flat())])).map(card => [card.id, card]))
+  const shown = (places: BusinessSearchMatch[]) => places.map(place => cards.get(place.id)!)
+
+  const types = new Map<string, number>()
+  for (const place of results)
+    types.set(place.type, (types.get(place.type) ?? 0) + 1)
+
+  return {
+    total: results.length,
+    openNow: results.filter(place => place.openState === 'open').length,
+    takingOrders: results.filter(place => place.isPartner && !place.ordersPaused).length,
+    types: [...types].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count),
+    open: shown(rows.open),
+    partners: shown(rows.partners),
+    farms: shown(rows.farms),
+    homeKitchens: shown(rows.homeKitchens),
+  }
+}
+
 /**
  * The same search as map pins: up to `limit` of the matches in their order,
  * each with only what a pin and its popup draw, so a map can ask for every

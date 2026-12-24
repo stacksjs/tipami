@@ -17199,6 +17199,22 @@
             ],
             "type": "unique",
             "where": "delivery_retry_id IS NOT NULL"
+          },
+          {
+            "name": "delivery_offers_order_id_courier_id_index",
+            "columns": [
+              "order_id",
+              "courier_id"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "delivery_offers_courier_id_order_id_index",
+            "columns": [
+              "courier_id",
+              "order_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -24417,7 +24433,7 @@
       }
     ]
   },
-  "hash": "bc7fef234a682162064f3a8338f93d9d1f7a4183a48dac757b1e91ed430df599",
+  "hash": "68a8a7f6585db06265f421c8e7b833e0a969b340867d563a4cd93b56b6bc8fb4",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-24T03:36:23.058Z"
+  "updatedAt": "2026-12-24T03:41:21.397Z"
 }

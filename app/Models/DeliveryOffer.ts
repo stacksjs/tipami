@@ -15,6 +15,8 @@ export default defineModel({
   traits: { useUuid: true, useTimestamps: true },
 
   indexes: [
+    { name: 'delivery_offers_order_id_courier_id_index', columns: ['order_id', 'courier_id'] },
+    { name: 'delivery_offers_courier_id_order_id_index', columns: ['courier_id', 'order_id'] },
     { name: 'delivery_offers_initial_order_courier_unique', columns: ['order_id', 'courier_id'], unique: true, where: 'delivery_retry_id IS NULL' },
     { name: 'delivery_offers_retry_courier_unique', columns: ['delivery_retry_id', 'courier_id'], unique: true, where: 'delivery_retry_id IS NOT NULL' },
     { name: 'delivery_offers_pending_order_unique', columns: ['order_id'], unique: true, where: "status = 'pending'" },
