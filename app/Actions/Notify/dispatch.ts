@@ -28,7 +28,6 @@ export interface PushPayload {
   title: string
   body: string
   category: 'courier_offer' | 'kitchen_order' | 'kitchen_escalation' | 'order_milestone' | 'reservation' | 'substitution' | 'issue_resolved' | 'waitlist_ready'
-  sound?: string
   data?: Record<string, string | number | boolean>
 }
 
@@ -39,6 +38,9 @@ let customPushTransport: PushTransport | null = null
 export function setPushTransportForTests(transport: PushTransport | null): void {
   customPushTransport = transport
 }
+
+/** Somebody is waiting on the phone to ring now: the system may not hold these back to save battery. */
+const URGENT_PUSHES: ReadonlySet<PushPayload['category']> = new Set(['courier_offer', 'kitchen_order', 'kitchen_escalation'])
 
 const MAX_PUSH_DEVICES_PER_OWNER = 10
 
@@ -195,7 +197,7 @@ async function deliverPushToDevices(
           to: device.token,
           notification: { title, body },
           data: { ...payload.data, category: payload.category },
-          priority: payload.category === 'courier_offer' || payload.category === 'kitchen_escalation' ? 'high' : 'normal',
+          priority: URGENT_PUSHES.has(payload.category) ? 'high' : 'normal',
           ttl,
         })
         if (result.success)
@@ -218,7 +220,7 @@ async function deliverPushToDevices(
           body,
           sound: 'default',
           data: { ...payload.data, category: payload.category },
-          priority: payload.category === 'courier_offer' || payload.category === 'kitchen_escalation' ? 'high' : 'normal',
+          priority: URGENT_PUSHES.has(payload.category) ? 'high' : 'normal',
         })
         if (result.success) {
           sent++
@@ -283,7 +285,6 @@ export async function notifyCourierOffer(courierId: number, summary: {
     title: translateFor('courier.offer_title', locale),
     body: translateFor('native.courier.alerts_open', locale),
     category: 'courier_offer',
-    sound: 'offer_chime.caf',
     data: { offerId: summary.offerId, courierId, expiresAt: summary.expiresAt },
   }))
   return { sent: res.sent }
@@ -322,10 +323,60 @@ export async function notifyKitchenOrder(businessId: number, order: {
     title: translateFor(order.escalated ? 'kitchen.push_waiting_title' : 'kitchen.push_new_title', locale, words),
     body: translateFor(order.escalated ? 'kitchen.push_waiting_body' : 'kitchen.push_new_body', locale, words),
     category: order.escalated ? 'kitchen_escalation' : 'kitchen_order',
-    sound: order.escalated ? 'urgent_kitchen.caf' : 'kitchen_bell.caf',
     data: { orderId: order.orderId, businessId },
   }))
   return { sent: res.sent, failed: res.failed }
+}
+
+/**
+ * Email whoever owns a restaurant, in their market's language, with a link to
+ * its board. Each address gets one email per key, however often the send is
+ * tried. `failed` counts the owners a later try could still reach.
+ */
+async function emailRestaurantOwners(businessId: number, message: {
+  title: (locale: string) => string
+  body: (locale: string) => string
+  idempotencyKey: string
+}): Promise<{ sent: number, failed: number }> {
+  const owners = await db.unsafe(`
+    SELECT DISTINCT u.email, b.name AS business_name, m.timezone FROM businesses b
+    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
+    JOIN users u ON u.id = tm.user_id
+    LEFT JOIN markets m ON m.id = b.market_id
+    WHERE b.id = ?
+  `, [businessId]).execute() as unknown as Array<{ email: string, business_name: string, timezone: string | null }>
+  let sent = 0
+  let failed = 0
+  for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
+    // An account does not record a language, so the owner reads their market's.
+    const locale = String(owner.timezone ?? '') === 'Europe/Berlin' ? 'de' : 'en'
+    const link = `${storefrontOrigin()}/manage`
+    const result = await mail.send({
+      to: owner.email,
+      subject: `${owner.business_name}: ${message.title(locale)}`,
+      text: `${message.body(locale)}\n\n${link}`,
+      html: `<p>${escapeHtml(message.body(locale))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
+      idempotencyKey: `${message.idempotencyKey}-${owner.email}`,
+    }).catch((error) => {
+      log.warn('[tipami:mail] owner email failed', { businessId, error: String(error) })
+      return null
+    })
+    if (result?.success)
+      sent++
+    else
+      failed++
+  }
+  return { sent, failed }
+}
+
+/** Email the owner about an order no kitchen device could be told of. Once per order, however often it is tried. */
+export async function emailKitchenEscalation(businessId: number, order: { orderId: number, itemCount: number }): Promise<{ sent: number, failed: number }> {
+  const words = { id: order.orderId, count: order.itemCount }
+  return emailRestaurantOwners(businessId, {
+    title: locale => translateFor('kitchen.push_waiting_title', locale, words),
+    body: locale => translateFor('kitchen.push_waiting_body', locale, words),
+    idempotencyKey: `tipami-kitchen-escalation-${order.orderId}`,
+  })
 }
 
 /**
@@ -362,27 +413,11 @@ export async function notifyRestaurantReservation(event: 'booked' | 'cancelled',
     pushSent += result.sent
   }
 
-  const owners = await db.unsafe(`
-    SELECT DISTINCT u.email, m.timezone FROM businesses b
-    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
-    JOIN users u ON u.id = tm.user_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.id = ?
-  `, [booking.businessId]).execute() as unknown as Array<{ email: string, timezone: string | null }>
-  let emailSent = 0
-  for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
-    // An account does not record a language, so the owner reads their market's.
-    const locale = String(owner.timezone ?? '') === 'Europe/Berlin' ? 'de' : 'en'
-    const link = `${storefrontOrigin()}/manage`
-    const result = await mail.send({
-      to: owner.email,
-      subject: `${booking.businessName}: ${say(locale, 'title')}`,
-      text: `${say(locale, 'body')}\n\n${link}`,
-      html: `<p>${escapeHtml(say(locale, 'body'))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
-      idempotencyKey: `tipami-reservation-${booking.uuid}-${event}-${owner.email}`,
-    }).catch(() => null)
-    emailSent += result?.success ? 1 : 0
-  }
+  const { sent: emailSent } = await emailRestaurantOwners(booking.businessId, {
+    title: locale => say(locale, 'title'),
+    body: locale => say(locale, 'body'),
+    idempotencyKey: `tipami-reservation-${booking.uuid}-${event}`,
+  })
   return { pushSent, emailSent }
 }
 

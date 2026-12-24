@@ -31,6 +31,14 @@ export default function (): void {
     .withoutOverlapping(120)
     .setTimeZone('UTC')
 
+  // Ring a kitchen for each order the moment it is theirs to make: paid, or
+  // nothing to pay, and not scheduled for later.
+  schedule
+    .job('AnnounceKitchenOrders')
+    .everyFifteenSeconds()
+    .withoutOverlapping(5)
+    .setTimeZone('UTC')
+
   // Alert kitchens when a new order has waited more than 4 minutes unacknowledged.
   schedule
     .job('EscalateUnacknowledgedOrders')

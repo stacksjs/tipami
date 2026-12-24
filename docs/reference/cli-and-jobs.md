@@ -41,10 +41,12 @@ Tipami runs five dedicated database-backed queues in production (`config/cloud.t
 | `ReconcileOrderIssueRefund` | `delivery-refunds` | Settles the refund of an approved order problem |
 | `RewardDeliveredOrder` | `delivery-refunds` | Adds punch-card stamps and referral rewards for a delivered order |
 | `ReconcileWalletTransfer` | `merchant-transfers` | Pays a linked merchant for the part of an order paid with wallet credit |
-| `SendKitchenEscalation` | `order-activity` | Pages a kitchen about an order it has not acknowledged, retrying a failed send |
+| `SendKitchenOrderPush` | `order-activity` | Rings a kitchen's devices for one new order, retrying a failed send |
+| `SendKitchenEscalation` | `order-activity` | Pages a kitchen about an order it has not acknowledged; emails the restaurant's owner once when no device was reached. Retries a send that can still succeed, and fails for good when there is nobody to tell |
 | `PushOrderActivity` | `order-activity` | Updates the Live Activity on the buyer's lock screen |
 | `ReconcileDineShareRefund` | `dine-refunds` | Processes and verifies Stripe refunds for paid dine-in table check shares |
 | `RollCsaBoxes` | Default (scheduled) | Runs hourly in UTC via `app/Scheduler.ts`; reconciles Stripe CSA billing, resumes paused shares, and schedules boxes at `05:00` local market time |
+| `AnnounceKitchenOrders` | Default (scheduled) | Runs every 15 seconds in UTC; queues one `SendKitchenOrderPush` for each order that has become the kitchen's to make: paid, or nothing to pay, and not scheduled for later |
 | `EscalateUnacknowledgedOrders` | Default (scheduled) | Runs every 2 minutes in UTC; alerts kitchens when a ready-now paid order waits more than 4 minutes unacknowledged (skips future scheduled and unpaid orders) |
 | `ReconcileCourierTransfers` | Default (scheduled) | Runs every minute in UTC; reconciles pending courier Stripe transfers |
 | `PublishRecurringSurplusBags` | Default (scheduled) | Runs every 30 minutes in UTC; republishes recurring Rescue Bags, notifies savers, and expires past-window bags |

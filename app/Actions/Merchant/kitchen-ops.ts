@@ -1,12 +1,15 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { itemOptionLabels } from '../Order/item-options'
+import { JobPermanentFailError } from '@stacksjs/queue'
 import { storeJob } from '@stacksjs/queue/utils'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
-import { notifyKitchenOrder } from '../Notify/dispatch'
+import { emailKitchenEscalation, notifyKitchenOrder } from '../Notify/dispatch'
+import { scheduledHandoff } from '../Order/order-times'
 import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { removedItemIds } from '../Order/substitution-credit'
+import { AWAITING_PAYMENT, kitchenActionAt } from './board'
 
 /**
  * Kitchen operations toolkit for busy restaurants:
@@ -14,6 +17,7 @@ import { removedItemIds } from '../Order/substitution-credit'
  *   or add +10/+20/+30m prep buffer so quotes stay honest).
  * - Network thermal printer configuration + ESC/POS kitchen ticket payload
  *   builder (compatible with Craft native TCP-9100 printing and web print).
+ * - One push per order when it becomes the kitchen's to make.
  * - Automatic escalation for unacknowledged orders (> 4 minutes in PENDING).
  * - Actionable merchant analytics (top dishes by thumbs-up %, repeat buyers,
  *   promo ROI, peak hours, and transparent commission savings).
@@ -285,6 +289,102 @@ export async function kitchenTicketForOrder(
   }
 }
 
+/**
+ * Tell each kitchen about the orders that have just become its to make.
+ *
+ * An order gets there by many roads: placed with nothing left to pay, a card
+ * payment confirmed by webhook or by a later check, a wallet transfer, a round
+ * at a table, or a scheduled order whose preparation time has come. Rather
+ * than a call on each of them, this reads the one rule the board itself shows
+ * an order by (`AWAITING_PAYMENT`, `kitchenActionAt`), and only sees orders
+ * whose placing has committed.
+ *
+ * Each order is announced once: the conditional UPDATE is the claim, and the
+ * push is a job written with it. An order the kitchen has already started
+ * needs none, and a farm box is packed on its day rather than on a bell.
+ */
+export async function announceKitchenOrders(now = new Date()): Promise<{ announcedOrderIds: number[] }> {
+  const waiting = await db.unsafe(`
+    SELECT orders.id, orders.status, orders.order_type, orders.scheduled_for, businesses.prep_time_minutes,
+      EXISTS (SELECT 1 FROM push_devices AS device WHERE device.business_id = orders.business_id AND device.active = 1) AS has_device
+    FROM orders
+    JOIN businesses ON businesses.id = orders.business_id
+    LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
+    WHERE orders.status = 'PENDING'
+      AND orders.kitchen_notified_at IS NULL
+      AND orders.kitchen_acknowledged_at IS NULL
+      AND COALESCE((${AWAITING_PAYMENT}), 0) = 0
+      AND NOT EXISTS (SELECT 1 FROM csa_boxes WHERE csa_boxes.order_id = orders.id)
+    ORDER BY orders.id ASC
+  `).execute() as Array<{ id: number, status: string, order_type: string | null, scheduled_for: unknown, prep_time_minutes: number | null, has_device: number }>
+
+  const announcedOrderIds: number[] = []
+  for (const order of waiting) {
+    const actionAt = kitchenActionAt(scheduledHandoff(order.scheduled_for, order.order_type), order.status, order.order_type, order.prep_time_minutes)
+    if (actionAt !== null && actionAt > now.valueOf())
+      continue
+
+    const claimed = await db.transaction(async () => {
+      const rows = await db.unsafe(`
+        UPDATE orders SET kitchen_notified_at = ?
+        WHERE id = ? AND status = 'PENDING' AND kitchen_notified_at IS NULL AND kitchen_acknowledged_at IS NULL
+        RETURNING id
+      `, [now.toISOString(), Number(order.id)]).execute() as unknown[]
+      if (rows.length === 0)
+        return false
+      // Claimed with no device too: one signed up later is not rung for orders already on the board.
+      if (Number(order.has_device) === 1) {
+        await storeJob('SendKitchenOrderPush', {
+          queue: KITCHEN_ESCALATION_QUEUE,
+          payload: { orderId: Number(order.id) } satisfies KitchenOrderPushPayload,
+          maxTries: KITCHEN_ORDER_PUSH_TRIES,
+          backoff: [10, 30],
+        })
+      }
+      return true
+    }, sqliteWriteOptions())
+    if (claimed)
+      announcedOrderIds.push(Number(order.id))
+  }
+  return { announcedOrderIds }
+}
+
+/** An order still waiting for the kitchen, with what an alert about it says. */
+async function unacknowledgedOrder(orderId: number): Promise<{ id: number, businessId: number, orderType: string, itemCount: number, farmBox: boolean } | null> {
+  const [order] = await db.unsafe(`
+    SELECT orders.id, orders.business_id, orders.order_type,
+      (SELECT COALESCE(SUM(quantity), 1) FROM order_items WHERE order_id = orders.id) AS item_count,
+      EXISTS (SELECT 1 FROM csa_boxes WHERE csa_boxes.order_id = orders.id) AS farm_box
+    FROM orders
+    WHERE orders.id = ? AND orders.status = 'PENDING' AND orders.kitchen_acknowledged_at IS NULL
+  `, [Number(orderId)]).execute() as Array<{ id: number, business_id: number, order_type: string | null, item_count: number | null, farm_box: number }>
+  return order
+    ? {
+        id: Number(order.id),
+        businessId: Number(order.business_id),
+        orderType: String(order.order_type ?? 'PICKUP'),
+        itemCount: Math.max(1, Number(order.item_count ?? 1)),
+        farmBox: Number(order.farm_box) === 1,
+      }
+    : null
+}
+
+/**
+ * Ring the kitchen's devices for a new order, from the job
+ * `announceKitchenOrders` queued with its claim. A send that reached none of
+ * them for a reason that can pass is retried; a kitchen that still hears
+ * nothing is escalated a few minutes later.
+ */
+export async function sendKitchenOrderPush(payload: KitchenOrderPushPayload): Promise<{ sent: number, skipped?: 'resolved' }> {
+  const order = await unacknowledgedOrder(payload.orderId)
+  if (!order)
+    return { sent: 0, skipped: 'resolved' }
+  const { sent, failed } = await notifyKitchenOrder(order.businessId, { orderId: order.id, orderType: order.orderType, itemCount: order.itemCount })
+  if (sent === 0 && failed > 0)
+    throw new Error(`New order push for order ${order.id} reached none of ${failed} device(s); retrying`)
+  return { sent }
+}
+
 export async function escalateUnacknowledgedOrders(
   now = new Date(),
   thresholdSeconds = 240,
@@ -351,44 +451,48 @@ export async function escalateUnacknowledgedOrders(
 export const KITCHEN_ESCALATION_QUEUE = 'order-activity'
 export const KITCHEN_ESCALATION_TRIES = 5
 
+export const KITCHEN_ORDER_PUSH_TRIES = 3
+
 export interface KitchenEscalationPayload {
   orderId: number
 }
 
+export interface KitchenOrderPushPayload {
+  orderId: number
+}
+
 /**
- * Page the kitchen about an order it has not acknowledged.
+ * Page the kitchen about an order it has not acknowledged, and the owner by
+ * email when no device of the kitchen's could be reached.
  *
  * Run by the `SendKitchenEscalation` job that `escalateUnacknowledgedOrders`
  * queued with its claim. An order the kitchen has acknowledged, or that is no
- * longer waiting, needs no page by the time this runs. When the kitchen has
- * devices and the send reached none of them for a reason that can pass (a
- * transport error, a refusal, a timeout), this throws so the queue tries again
- * with backoff. An unconfigured platform or a dead token is not retried: no
- * later attempt would reach it.
+ * longer waiting, needs no page by the time this runs, and neither does a farm
+ * box, which has its whole day to be packed.
+ *
+ * It counts as delivered only when a phone or an owner was actually told.
+ * Anything that can pass (a transport error, a refusal, a timeout, a mail
+ * server away) throws, so the queue tries again with backoff. When there is
+ * nobody to tell at all, no later try would change that: the job fails for
+ * good and stays among the failed jobs, where it can be seen.
  */
-export async function sendKitchenEscalation(payload: KitchenEscalationPayload): Promise<{ sent: number, skipped?: 'resolved' }> {
-  const order = await db.selectFrom('orders')
-    .where('id', '=', Number(payload.orderId))
-    .select(['id', 'business_id', 'order_type', 'status', 'kitchen_acknowledged_at'] as never)
-    .executeTakeFirst() as { id: number, business_id: number, order_type: string | null, status: string, kitchen_acknowledged_at: string | null } | undefined
-  if (!order || order.status !== 'PENDING' || order.kitchen_acknowledged_at)
+export async function sendKitchenEscalation(payload: KitchenEscalationPayload): Promise<{ sent: number, emailed?: number, skipped?: 'resolved' | 'farm_box' }> {
+  const order = await unacknowledgedOrder(payload.orderId)
+  if (!order)
     return { sent: 0, skipped: 'resolved' }
+  if (order.farmBox)
+    return { sent: 0, skipped: 'farm_box' }
 
-  const items = await db.unsafe(
-    'SELECT COALESCE(SUM(quantity), 1) AS item_count FROM order_items WHERE order_id = ?',
-    [Number(order.id)],
-  ).execute() as Array<{ item_count: number | null }>
+  const pushed = await notifyKitchenOrder(order.businessId, { orderId: order.id, orderType: order.orderType, itemCount: order.itemCount, escalated: true })
+  if (pushed.sent > 0)
+    return { sent: pushed.sent }
 
-  const result = await notifyKitchenOrder(Number(order.business_id), {
-    orderId: Number(order.id),
-    orderType: String(order.order_type ?? 'PICKUP'),
-    itemCount: Math.max(1, Number(items[0]?.item_count ?? 1)),
-    escalated: true,
-  })
-  if (result.sent === 0 && result.failed > 0)
-    throw new Error(`Kitchen escalation for order ${order.id} reached none of ${result.failed} device(s); retrying`)
-
-  return { sent: result.sent }
+  const emailed = await emailKitchenEscalation(order.businessId, { orderId: order.id, itemCount: order.itemCount })
+  if (emailed.sent > 0)
+    return { sent: 0, emailed: emailed.sent }
+  if (pushed.failed > 0 || emailed.failed > 0)
+    throw new Error(`Kitchen escalation for order ${order.id} reached none of ${pushed.failed} device(s) and ${emailed.failed} owner(s); retrying`)
+  throw new JobPermanentFailError(`Kitchen escalation for order ${order.id}: business ${order.businessId} has no device and no owner to tell`)
 }
 
 export async function merchantAnalytics(slug: string, windowDays = 30, now = new Date()): Promise<MerchantAnalyticsReport | null> {
