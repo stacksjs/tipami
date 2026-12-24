@@ -10,7 +10,10 @@ export const homePathPrefix = String($props.homePathPrefix || '')
 
 <section class="home-section" aria-labelledby="home-pillars">
   <div class="home-section-heading">
-    <h2 id="home-pillars" class="storefront-heading">{{ t('storefront_refresh.pillars_title') }}</h2>
+    <div class="inline-lead-group">
+      <h2 id="home-pillars">{{ t('storefront_refresh.pillars_title') }}.</h2>
+      <p class="inline-lead-muted"> {{ t('home.bento_pillars_muted') }}</p>
+    </div>
   </div>
 
   <div class="home-pillars">

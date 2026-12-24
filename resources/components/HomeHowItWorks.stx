@@ -10,7 +10,10 @@ export const orderBody = String($props.orderBody || '')
 </script>
 
 <section class="home-section">
-  <h2 class="storefront-heading">{{ t('home.how_lead') }} <span>{{ t('home.how_rest') }}</span></h2>
+  <div class="inline-lead-group">
+    <h2>{{ t('home.how_lead') }} {{ t('home.how_rest') }}.</h2>
+    <p class="inline-lead-muted"> {{ t('home.bento_how_muted') }}</p>
+  </div>
 
   <div class="home-how">
     <div class="home-how-step">
