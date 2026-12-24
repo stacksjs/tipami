@@ -443,6 +443,18 @@ function menuAnchor(name: string): string {
                   class="mt-2 storefront-cta-small storefront-secondary">{{ t('common.retry') }}</button>
               </section>
 
+              {{-- No warnings on a dish reads as "safe", so it is said when they could not be worked out. --}}
+              <p :if="dietaryCheck() === 'slow'" x-cloak role="status" class="mt-5 p-4 text-[14px] rounded-[1rem] web-bg-paper-sunken" data-testid="menu-allergens-checking">{{ t('story.place_allergens_checking') }}</p>
+              <div :if="dietaryCheck() === 'failed'" x-cloak role="alert" class="flex flex-wrap gap-3 items-center justify-between mt-5 p-4 rounded-[1rem] web-bg-accent-soft" data-testid="menu-allergens-failed">
+                <p class="flex basis-60 flex-1 gap-2 items-start text-[14px]">
+                  <i class="flex-none mt-0.5 h-4 w-4 i-hugeicons-alert-02 web-text-accent" aria-hidden="true"></i>
+                  <span>{{ t('story.place_allergens_failed') }}</span>
+                </p>
+                <button type="button" class="!min-h-11 pill" :disabled="dietaryChecking()" :aria-busy="dietaryChecking() ? 'true' : 'false'" @click="retryDietary()">
+                  <span :if="dietaryChecking()">{{ t('common.loading') }}</span><span :if="!dietaryChecking()">{{ t('common.retry') }}</span>
+                </button>
+              </div>
+
               <div class="place-menu-controls place-menu-controls-sticky">
                 <nav class="place-section-nav" aria-label="{{ t('place.menu_sections') }}">
                   @foreach (vm.menu as section)

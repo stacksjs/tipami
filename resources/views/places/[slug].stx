@@ -252,6 +252,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       import { say } from '../../functions/i18n'
       import { localPath } from '../../functions/local-path'
       import { qrDataUri } from '../../functions/qr'
+      import { createViewerDietary } from '../../functions/viewer-dietary'
       import { ACCOUNT_CHANGED, apiGet, authToken, money, send, WALLET_CHANGED } from '../../functions/session'
       import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../functions/coop-pass'
       import { scheduledTimeLabel } from '../../../app/Shared/order-time'
@@ -268,7 +269,12 @@ defineClientPayload({ galleryPhotos, takesReservations })
       const menuDietFilter = state('')
       const activeSection = state('')
       const lightboxIndex = state<number | null>(null)
-      const viewerDietary = state<{ dietaryTags: string[], allergenExclusions: string[] }>({ dietaryTags: [], allergenExclusions: [] })
+      // Whose warnings the menu carries. Not knowing is said above the dishes: see viewer-dietary.ts.
+      const viewerDietaryCheck = createViewerDietary(state, () => {
+        if (menuDietFilter() === 'my_diet' || menuDietFilter() === 'hide_allergens')
+          menuDietFilter.set('')
+      })
+      const { viewer: viewerDietary, check: dietaryCheck, checking: dietaryChecking, retry: retryDietary } = viewerDietaryCheck
       const hasViewerDietary = derived(() => viewerDietary().dietaryTags.length > 0)
       const hasViewerAllergens = derived(() => viewerDietary().allergenExclusions.length > 0)
 
@@ -314,24 +320,6 @@ defineClientPayload({ galleryPhotos, takesReservations })
         return idx !== null && galleryPhotos[idx] ? galleryPhotos[idx] : null
       })
 
-      async function loadViewerDietary() {
-        if (!authToken()) {
-          viewerDietary.set({ dietaryTags: [], allergenExclusions: [] })
-          return
-        }
-        try {
-          const res = await apiGet('/api/profile', 'no-store')
-          if (!res.ok)
-            return
-          const body = await res.json()
-          viewerDietary.set({
-            dietaryTags: Array.isArray(body?.data?.dietaryTags) ? body.data.dietaryTags : [],
-            allergenExclusions: Array.isArray(body?.data?.allergenExclusions) ? body.data.allergenExclusions : [],
-          })
-        }
-        catch {}
-      }
-
       function dishBadgesFor(id: number) {
         if (!menuReady())
           return { matches: [] as string[], warnings: [] as string[] }
@@ -346,14 +334,15 @@ defineClientPayload({ galleryPhotos, takesReservations })
         return say('story.place_allergen_warn', 'Contains {allergen} (avoid list)').replace('{allergen}', allergen)
       }
 
-      useEventListener(ACCOUNT_CHANGED, () => { void loadViewerDietary() })
+      useEventListener(ACCOUNT_CHANGED, viewerDietaryCheck.accountChanged)
+      onDestroy(viewerDietaryCheck.stop)
       onDestroy(bindLightboxKeyboard({
         isOpen: () => lightboxIndex() !== null,
         close: closeLightbox,
         prev: () => stepLightbox(-1),
         next: () => stepLightbox(1),
       }))
-      void loadViewerDietary()
+      void viewerDietaryCheck.ask()
       const reviews = state<Awaited<ReturnType<typeof reviewsFor>>['data']>([])
       const reviewPage = state({ page: 1, hasMore: false, loadingMore: false, error: '' })
       // How the reviews are ordered and what they are searched for. The server
