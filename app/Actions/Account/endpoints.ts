@@ -1,6 +1,7 @@
 import type { RouteRequest } from '../Request/route-request'
 import { accountState } from './session'
 import { response } from '@stacksjs/router'
+import { isOfferDeviceId } from '../Courier/offer-notifications'
 import { customerForBuyer, linkVisitorToUser } from '../Visitor/identity'
 import { businessesFor, can, teamRoleCan } from './access'
 import { meState } from './surfaces'
@@ -120,6 +121,11 @@ export async function postAccountLink(request: any) {
   return response.json({ data: await linkVisitorToUser(userId, visitorOf(request)) })
 }
 
+/**
+ * `POST /api/push/register` - sign this phone up for its owner's orders
+ * (unless `orders` is false) and, with `businessId`, for a kitchen's, or bring
+ * an earlier sign-up up to date. `deviceId` is the phone's own random UUID.
+ */
 export async function postPushRegister(request: any) {
   const body = await readJsonBody(request)
   const viewer = await viewerOf(request)
@@ -135,8 +141,10 @@ export async function postPushRegister(request: any) {
   }
   const userId = viewer?.id ?? null
   const visitor = visitorOf(request)
-  const customerId = await customerForBuyer(visitor, userId)
+  // A kitchen's phone rings for its orders, not for what its operator eats.
+  const customerId = body.orders === false ? null : await customerForBuyer(visitor, userId)
   const res = await registerPushDevice({
+    deviceId: isOfferDeviceId(body.deviceId) ? body.deviceId.toLowerCase() : null,
     userId,
     customerId,
     businessId,
@@ -149,13 +157,17 @@ export async function postPushRegister(request: any) {
   return response.json({ data: { ok: true } })
 }
 
+/** `POST /api/push/unregister` - by `deviceId`, or by `token` as the person it is registered to. */
 export async function postPushUnregister(request: any) {
   const body = await readJsonBody(request)
   const viewer = await viewerOf(request)
   const userId = viewer?.id ?? null
   const visitor = visitorOf(request)
-  const customerId = await customerForBuyer(visitor, userId)
+  const deviceId = isOfferDeviceId(body.deviceId) ? body.deviceId.toLowerCase() : null
+  // The phone's own ID needs nobody signed in, and makes no customer of a phone that is leaving.
+  const customerId = deviceId ? null : await customerForBuyer(visitor, userId)
   const res = await unregisterPushDevice({
+    deviceId,
     userId,
     customerId,
     platform: body.platform === 'android' || body.platform === 'web' ? body.platform : 'ios',

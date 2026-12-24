@@ -44,19 +44,22 @@ export async function registerCourierOfferDevice(device: OfferDevice, token: str
 
     const now = new Date().toISOString()
     const others = await db.selectFrom('push_devices').where('platform', '=', platform).where('token', '=', token)
-      .where('uuid', '!=', deviceId).select(['uuid']).execute()
+      .where('uuid', '!=', deviceId).select(['uuid', 'user_id', 'customer_id', 'business_id']).execute()
+    // The same person's order and kitchen alerts on this phone move with its token.
+    const kept = others.find(other => other.user_id === userId)
+    const alerts = kept ? { customer_id: kept.customer_id, business_id: kept.business_id } : {}
     for (const other of others) {
       await db.updateTable('push_devices').set({ active: 0, token: revokedToken(other.uuid), updated_at: now })
         .where('uuid', '=', other.uuid).execute()
     }
 
     if (existing) {
-      await db.updateTable('push_devices').set({ token, locale, active: 1, updated_at: now })
+      await db.updateTable('push_devices').set({ ...alerts, token, locale, active: 1, updated_at: now })
         .where('uuid', '=', deviceId).execute()
     }
     else {
       await db.insertInto('push_devices').values({
-        uuid: deviceId, user_id: userId, courier_id: courierId, platform, token, locale, active: 1,
+        uuid: deviceId, user_id: userId, courier_id: courierId, ...alerts, platform, token, locale, active: 1,
       }).execute()
     }
     return true

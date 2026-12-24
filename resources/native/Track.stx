@@ -5,6 +5,7 @@ import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Ord
 import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { nativeOrderAlerts } from '../functions/native-order-alerts'
 import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { isMacosDesktop } from '../functions/native-desktop'
@@ -67,6 +68,9 @@ const error = state(code ? '' : 'native.tracking.missing_code')
 /** When the order on screen was last read, once a newer read has failed. */
 const staleSince = state('')
 let orderReadAt = 0
+// Following an order of their own is when a buyer is first asked about notifications.
+const orderAlerts = nativeOrderAlerts(craft, api.origin)
+let alertsOffered = false
 const editingDelivery = state(false)
 const savingDelivery = state(false)
 const deliveryError = state('')
@@ -275,6 +279,10 @@ async function refresh(view: TrackingView, showLoading = false) {
     }
     if (!closed())
       openUpdates(view)
+    if (snapshot.handoff?.mine && !closed() && !alertsOffered) {
+      alertsOffered = true
+      void orderAlerts.enable(buyer, { orders: true }).catch(() => { alertsOffered = false })
+    }
   }
   catch {
     if (buyer && !await currentBuyer(view, buyer))
@@ -1354,6 +1362,7 @@ onMount(() => {
   const stopDisappear = craft.navigation.onDisappear(stopTracking)
   const stopState = craft.lifecycle.onStateChange(state => state === 'background' ? pauseTracking() : resumeTracking())
   const stopSession = onNativeSessionChange(craft, () => {
+    alertsOffered = false
     stopTracking()
     closeThread()
     startTracking()

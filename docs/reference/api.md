@@ -146,7 +146,7 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `POST /api/account/link` | Bearer + Visitor | Merge current browser visitor history onto the signed-in account |
 | `GET /api/account/export` | Bearer | Download everything the account holds |
 | `DELETE /api/account` | Bearer | Delete the account |
-| `POST /api/push/register`, `POST /api/push/unregister` | Visitor / User | Turn push alerts on or off for a device |
+| `POST /api/push/register`, `POST /api/push/unregister` | Visitor / User | Sign a phone up for its owner's orders and, with `businessId` (permission `business.board`), a kitchen's; take it back by the phone's own `deviceId` or by its token |
 | `GET /api/loyalty`, `POST /api/loyalty/{slug}/redeem` | Visitor / User | Punch cards, wallet credit and pass, and redeeming a full card |
 | `POST /api/membership/activate`, `POST /api/membership/cancel` | Bearer | Buy or confirm the Co-op Pass, and end it |
 | `GET /api/referrals`, `GET/POST /api/referrals/code`, `POST /api/referrals/redeem` | Visitor / User | Referral rewards, your code, and using someone else's |

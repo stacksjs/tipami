@@ -167,6 +167,8 @@ declare global {
   const MAC_PERMISSIONS: typeof autoImports.MAC_PERMISSIONS
   const nativeText: typeof autoImports.nativeText
   const nativeMessages: typeof autoImports.nativeMessages
+  const nativeOrderAlerts: typeof autoImports.nativeOrderAlerts
+  const runNativeOrderAlerts: typeof autoImports.runNativeOrderAlerts
   const useNativePullRefresh: typeof autoImports.useNativePullRefresh
   const refreshNativeRegions: typeof autoImports.refreshNativeRegions
   const readNativeRegions: typeof autoImports.readNativeRegions

@@ -54,6 +54,7 @@ export const actions = {
   'Actions/Business/farm-regions': '../../../app/Actions/Business/farm-regions.ts',
   'Actions/Business/featured-regions': '../../../app/Actions/Business/featured-regions.ts',
   'Actions/Business/geo': '../../../app/Actions/Business/geo.ts',
+  'Actions/Business/geocoder': '../../../app/Actions/Business/geocoder.ts',
   'Actions/Business/hours': '../../../app/Actions/Business/hours.ts',
   'Actions/Business/identity': '../../../app/Actions/Business/identity.ts',
   'Actions/Business/imagery': '../../../app/Actions/Business/imagery.ts',

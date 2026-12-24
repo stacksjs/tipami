@@ -9,6 +9,7 @@ import type { ManageItem, ManageView } from '../../app/Actions/Merchant/manage'
 import type { MerchantReferralSummary } from '../../app/Actions/Merchant/referrals'
 import { clockLabel } from '../../app/Shared/order-time'
 import { createNativeApi, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { nativeOrderAlerts } from '../functions/native-order-alerts'
 import { nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
@@ -219,6 +220,19 @@ function orderBadgeText(order: BoardOrder): string {
   return order.orderType
 }
 
+const orderAlerts = nativeOrderAlerts(craft, api.origin)
+let ringingFor = 0
+
+/** Whoever opens a board they may work is asked once whether this phone may ring for its orders. */
+function ringForNewOrders(session: Parameters<typeof orderAlerts.enable>[0], business: { id: number, slug: string }) {
+  const id = Number(business.id)
+  if (!id || ringingFor === id)
+    return
+  ringingFor = id
+  // A sign-up that failed is tried again the next time the board loads.
+  void orderAlerts.enable(session, { kitchen: { id, slug: business.slug } }).catch(() => { ringingFor = 0 })
+}
+
 async function load(refresh = false) {
   const version = ++loadVersion
   const reportVersion = ++analyticsVersion
@@ -293,6 +307,8 @@ async function load(refresh = false) {
       staleSince.set('')
     }
     showBoard(boardRes, statusRes)
+    if (boardRes?.ok)
+      ringForNewOrders(session, loadedManage.business)
     season.set(sharesRes?.ok ? (sharesRes.body?.data as Season) : null)
     if (reportVersion === analyticsVersion)
       showReport(analyticsRes?.ok ? analyticsRes.body?.data : null, targetSlug, days)
@@ -940,6 +956,7 @@ onMount(() => {
       pins.set({})
   })
   const unsubSession = onNativeSessionChange(craft, () => {
+    ringingFor = 0
     pins.set({})
     pinErrors.set({})
     loadVersion++
