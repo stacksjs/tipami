@@ -915,6 +915,27 @@ describe('couriers and deliveries over HTTP', () => {
     expect((await get(courierPath, headers)).body.data.offer).not.toBeNull()
   })
 
+  test('a courier on the way to a home kitchen is not shown leading there', async () => {
+    const { headers, courierId, orderId, pickup, trackingPath } = await deliveryWithCourier()
+    const { trackingPosition } = await import('../../app/Actions/Order/api')
+    expect((await post(pickup + '/start', {}, headers)).status).toBe(200)
+    expect((await post(`/courier/${courierId}/ping`, { latitude: 34.04, longitude: -118.43, heading: 78, accuracy: 20 }, headers)).status).toBe(200)
+    expect((await get(trackingPath)).body.data.courier).toMatchObject({ latitude: 34.04, longitude: -118.43 })
+
+    database.connection().query("UPDATE businesses SET type = 'home_kitchen' WHERE id = (SELECT business_id FROM orders WHERE id = ?)").run(orderId)
+    const hidden = { latitude: null, longitude: null, heading: null, lastPingAt: null, positionValidForMs: 0 }
+    const snapshot = (await get(trackingPath)).body.data
+    expect(snapshot.courier).toMatchObject(hidden)
+    expect(snapshot.courier.name).toBeTruthy()
+    expect(snapshot.roadLeg).toBeNull()
+    expect((await trackingPosition(orderId))!.courier).toMatchObject(hidden)
+
+    // Once the food is collected the courier is heading for the buyer.
+    database.connection().query("UPDATE delivery_stops SET status = 'completed' WHERE order_id = ? AND type = 'pickup'").run(orderId)
+    database.connection().query("UPDATE delivery_stops SET status = 'en_route' WHERE order_id = ? AND type = 'dropoff'").run(orderId)
+    expect((await get(trackingPath)).body.data.courier).toMatchObject({ latitude: 34.04, longitude: -118.43 })
+  })
+
   test('streams changes only to the matching tracking code and closes a revoked subscription', async () => {
     const { headers, courierId, orderId, pickup, trackingPath } = await deliveryWithCourier()
     const { publishTrackingChange } = await import('../../app/Actions/Order/tracking-stream')

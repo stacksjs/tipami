@@ -17,6 +17,7 @@ import { publishTrackingChange } from './tracking-stream'
 import { marketTimezone } from '../Business/business-hours'
 import { t } from '../Locale/translate'
 import { visualFor } from '../Business/identity'
+import { hidesAddress, publicCoordinates, publicLocation } from '../Business/privacy'
 import { livePositionMaxAge } from '../Courier/pings'
 import { currentRetry, retryRoundExhausted } from '../Delivery/issues'
 import { coordinates, requestRoadRoute, roadEngine, sameRoadLeg } from '../Delivery/road-routing'
@@ -186,7 +187,7 @@ export async function trackOrder(token: string, buyer?: { visitorToken: unknown,
   if (!tracked)
     return null
 
-  const { snapshot, customerId, rateable } = tracked
+  const { snapshot, customerId, rateable, pickupPoint } = tracked
   const own = buyer && customerId !== null
     ? (await customerIdsForBuyer(buyer.visitorToken, buyer.userId)).includes(customerId)
     : false
@@ -205,7 +206,7 @@ export async function trackOrder(token: string, buyer?: { visitorToken: unknown,
   const items = await trackedOrderItems(tracked.orderId, tracked.orderUuid, own)
   // A question about the food, and what was credited, are the buyer's.
   const substitutions = own ? (await orderSubstitutionsFor(tracked.orderId)).filter(row => row.status !== 'withdrawn') : []
-  const seen = { ...snapshot, items, substitutions, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
+  const seen = { ...snapshot, ...(own && pickupPoint ? { business: pickupPoint } : {}), items, substitutions, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
   if (own)
     return seen
 
@@ -250,6 +251,7 @@ async function deliveryProgress(order: Record<string, unknown>) {
     SELECT stop.id, stop.latitude AS stop_latitude, stop.longitude AS stop_longitude,
       stop.delivery_route_id, stop.type, stop.status, stop.eta_at, stop.arrived_at, stop.notified_nearby_at,
       delivery.status AS route_status, delivery.started_at AS route_started_at, delivery.vehicle_type, markets.slug AS market_slug,
+      businesses.type AS business_type,
       courier.name AS courier_name, courier.latitude,
       courier.longitude, courier.heading, courier.last_ping_at, retry.id AS retry_id, release.id AS release_id,
       EXISTS (
@@ -283,6 +285,7 @@ async function deliveryProgress(order: Record<string, unknown>) {
     route_started_at: string | null
     position_on_route: number
     market_slug: string | null
+    business_type: string | null
     vehicle_type: string | null
     courier_name: string | null
     latitude: number | null
@@ -307,7 +310,10 @@ async function deliveryProgress(order: Record<string, unknown>) {
   const remaining = recorded + livePositionMaxAge - Date.now()
   // The privacy rule: a position is shared only from a fix the courier took
   // on this order's active run, after it started, and only while it is fresh.
-  const canSharePosition = openStop?.route_status === 'active' && Number(openStop.position_on_route) === 1
+  // On the way to a home kitchen it would lead to the cook's front door, so
+  // sharing starts once the food has been collected.
+  const leadsToHome = openStop?.type === 'pickup' && hidesAddress(openStop.business_type)
+  const canSharePosition = openStop?.route_status === 'active' && Number(openStop.position_on_route) === 1 && !leadsToHome
     && recorded >= started && remaining > 0
     && openStop.latitude != null && openStop.longitude != null
 
@@ -432,9 +438,8 @@ async function readTrackedOrder(token: string) {
       ? {
           name: String(business.name),
           slug: String(business.slug),
-          address: `${business.address}, ${business.city}`,
-          latitude: Number(business.latitude),
-          longitude: Number(business.longitude),
+          address: publicLocation(business.address, business.city, business.type),
+          ...publicCoordinates(business.latitude, business.longitude, business.type),
         }
       : null,
     stop: stop
@@ -452,6 +457,15 @@ async function readTrackedOrder(token: string) {
   }
   return {
     snapshot,
+    // Where the food is, for the one person who is coming to collect it. A
+    // home cook's street is on nobody else's copy: see Business/privacy.ts.
+    pickupPoint: snapshot.business && business && order.order_type === 'PICKUP' && isActive
+      ? {
+          ...snapshot.business,
+          address: publicLocation(business.address, business.city, null),
+          ...publicCoordinates(business.latitude, business.longitude, null),
+        }
+      : null,
     orderUuid: String(order.uuid),
     // Keep the code out of shared snapshots, notifications and completed orders.
     dropoffPinCode: handingOver && order.dropoff_pin_code
@@ -469,7 +483,7 @@ async function readTrackedOrder(token: string) {
 /** The business an order was placed at, with its market's time zone. */
 async function trackedOrderBusiness(orderId: number): Promise<Record<string, unknown> | undefined> {
   const [business] = await db.unsafe(`
-    SELECT businesses.name, businesses.slug, businesses.address, businesses.city,
+    SELECT businesses.name, businesses.slug, businesses.type, businesses.address, businesses.city,
       businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
     FROM orders
     JOIN businesses ON businesses.id = orders.business_id

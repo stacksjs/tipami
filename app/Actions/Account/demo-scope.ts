@@ -17,7 +17,10 @@ import type { Viewer } from './access'
  *   - **orders** at those businesses;
  *   - **couriers** whose account is a seeded one (an `@tipami.test` address);
  *   - **claims** whose claimant address is on a reserved domain (RFC 2606/6761),
- *     which no real person can receive mail at.
+ *     which no real person can receive mail at. Those it may read and reject;
+ *     approving one changes a listing, so that also needs the listing to be
+ *     the demo's (`mayApproveClaim`). Anybody can file a claim under such an
+ *     address, and against any real place.
  *
  * And when this deployment takes real payments, nothing that moves money at
  * all: a payout, a refund or a transfer there is real whatever it belongs to.
@@ -188,6 +191,24 @@ export async function mayActOn(viewer: Viewer | null, target: DemoTarget | null)
   if (target.money && stripeMode() === 'live')
     return false
   return await targetIsDemo(target) !== false
+}
+
+/**
+ * Whether this viewer may approve that claim. Approving hides the listing,
+ * rewrites its contact details or hands it to the claimant, and a claim for a
+ * place not listed yet publishes a new one. The claimant's address says
+ * nothing about whose listing that is, so the demo operator approves only
+ * claims on a business the seed invented. A claim that does not exist is the
+ * caller's own "not found".
+ */
+export async function mayApproveClaim(viewer: Viewer | null, claimId: number): Promise<boolean> {
+  if (!confinedToDemo(viewer))
+    return true
+  const claim = await db.selectFrom('claims').where('id', '=', claimId).select(['business_id'])
+    .executeTakeFirst() as { business_id: number | null } | undefined
+  if (!claim)
+    return true
+  return claim.business_id != null && await targetIsDemo({ business: Number(claim.business_id) }) === true
 }
 
 /**

@@ -1145,6 +1145,34 @@ describe('what the buyer tells the courier', () => {
     expect(Date.parse(buyer!.arrival!.latest)).toBeGreaterThan(Date.parse(buyer!.arrival!.earliest))
   })
 
+  test('a home cook\'s front door is on no delivery, and only on the copy of the buyer who is collecting', async () => {
+    const home = { type: 'home_kitchen', address: '12 Quiet Lane', city: 'Mar Vista', latitude: 34.01954, longitude: -118.49123 }
+    const approximate = { address: 'Mar Vista', latitude: 34.02, longitude: -118.49, approximate: true }
+    const { businessId, productId } = deliveryShop()
+    database.connection().query('UPDATE businesses SET type = ?, address = ?, city = ?, latitude = ?, longitude = ?, offers_pickup = 1 WHERE id = ?')
+      .run(home.type, home.address, home.city, home.latitude, home.longitude, businessId)
+    const { slug } = database.connection().query<{ slug: string }, [number]>('SELECT slug FROM businesses WHERE id = ?').get(businessId)!
+
+    // Anybody can read a menu.
+    expect((await menuFor(slug))!.business).toMatchObject({ latitude: 34.02, longitude: -118.49, approximate: true })
+
+    const delivery = confirmedDelivery(businessId)
+    const delivered = await placeOrder(order(delivery, [{ productId, quantity: 2 }])) as any
+    const buyer = { visitorToken: delivery.visitorToken, userId: null }
+    expect((await trackOrder(delivered.trackingToken))!.business).toMatchObject(approximate)
+    expect((await trackOrder(delivered.trackingToken, buyer))!.business).toMatchObject(approximate)
+
+    const collector = { visitorToken: 'pickupbuyerbrowser12345', userId: null }
+    const collected = await placeOrder(order({ visitorToken: collector.visitorToken, fulfilment: 'pickup' }, [{ productId, quantity: 2 }])) as any
+    expect((await trackOrder(collected.trackingToken))!.business).toMatchObject(approximate)
+    expect((await trackOrder(collected.trackingToken, collector))!.business)
+      .toMatchObject({ address: '12 Quiet Lane, Mar Vista', latitude: home.latitude, longitude: home.longitude, approximate: false })
+
+    // Nobody is coming any more.
+    database.connection().query("UPDATE orders SET status = 'CANCELLED' WHERE id = ?").run(collected.orderId)
+    expect((await trackOrder(collected.trackingToken, collector))!.business).toMatchObject(approximate)
+  })
+
   test('the buyer can correct it until it is handed over, and nobody else can', async () => {
     const { businessId, productId } = deliveryShop()
     const delivery = confirmedDelivery(businessId)

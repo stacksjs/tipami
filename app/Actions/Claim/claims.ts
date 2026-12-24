@@ -3,7 +3,7 @@ import { db, parseSqlDateTime, sqlDateTime, sqliteWriteOptions } from '@stacksjs
 import { mail } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
 import type { Viewer } from '../Account/access'
-import { mayActOn } from '../Account/demo-scope'
+import { mayActOn, mayApproveClaim } from '../Account/demo-scope'
 import { hidesAddress, publicAddress } from '../Business/privacy'
 import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } from '../Business/regions'
 import { t, translateFor } from '../Locale/translate'
@@ -127,6 +127,7 @@ type ClaimRefusalCode
     | 'claim_decided'
     | 'verification_invalid'
     | 'demo_scope'
+    | 'demo_scope_approve'
     | 'verification_expired'
     | 'mail_limit'
 
@@ -873,6 +874,8 @@ export async function decideClaim(claimId: number, decision: 'approved' | 'rejec
   // hands somebody's business, and its payouts, to whoever filed it.
   if (operator !== undefined && !await mayActOn(operator, { claim: Number(claimId) }))
     return refusal('demo_scope')
+  if (operator !== undefined && decision === 'approved' && !await mayApproveClaim(operator, Number(claimId)))
+    return refusal('demo_scope_approve')
 
   return await db.transaction(async () => {
     const claim = await db.selectFrom('claims')

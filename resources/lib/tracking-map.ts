@@ -41,7 +41,7 @@ const SHOP_GLYPH = '<i class="h-4 w-4 i-hugeicons-restaurant-01" style="color: v
 
 export function setupTrackingMap(
   element: HTMLElement,
-  business: MapPosition & { name: string },
+  business: MapPosition & { name: string, approximate?: boolean },
   destination: MapPosition | null,
   destinationLabel: string,
   roadEndpoint: string,
@@ -56,9 +56,13 @@ export function setupTrackingMap(
     return null
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  // A home kitchen's position is rounded to about a kilometre, so it is drawn
+  // as an area, and further out: a dot would name the wrong house.
+  const approximate = business.approximate === true
+  const shopZoom = approximate ? 13 : 16
   const map = new TsMap(element, {
     center: shop,
-    zoom: 16,
+    zoom: shopZoom,
     maxZoom: 19,
     zoomControl: false,
     attributionControl: false,
@@ -74,10 +78,17 @@ export function setupTrackingMap(
     subtitle: subtitle || undefined,
     iconHtml: subtitle ? SHOP_GLYPH : undefined,
     placement: subtitle ? 'top-left' : 'top-right',
-    showPin: true,
+    showPin: !approximate,
     pinVariant: 'dot',
     className: 'tracking-map-callout',
   })
+
+  if (approximate) {
+    new Marker(shop, {
+      interactive: false,
+      icon: divIcon({ className: 'pin-wrap', html: '<span class="pin-area"></span>', iconSize: [96, 96], iconAnchor: [48, 48] }),
+    }).addTo(map)
+  }
 
   const shopMarker = new Marker(shop, {
     title: business.name,
@@ -116,7 +127,7 @@ export function setupTrackingMap(
     if (pts.length > 1)
       map.fitBounds(pts, { padding: [52, 52], maxZoom: 16, animate: !reducedMotion.matches })
     else
-      map.setView(shopPoint, 16, { animate: !reducedMotion.matches })
+      map.setView(shopPoint, shopZoom, { animate: !reducedMotion.matches })
     cameraMoved = false
   }
 

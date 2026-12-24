@@ -6,6 +6,7 @@ import DeliveryRouteModel from '../../app/Models/DeliveryRoute'
 import CsaPlanModel from '../../app/Models/CsaPlan'
 import BusinessReviewModel from '../../app/Models/BusinessReview'
 import ReviewVoteModel from '../../app/Models/ReviewVote'
+import securityConfig from '../../config/security'
 import { refreshDatabase } from '../support/database'
 
 /** Who reaches which dashboard surface: route groups gated by role, the public demo operator kept to its own data, and generated model routes restricted to administrators. */
@@ -37,6 +38,19 @@ describe('the dashboard grants by role', () => {
     const sidebar = dashboardConfig.nav.flatMap(group => group.items)
     for (const item of sidebar.filter(entry => entry.href.startsWith('/models')))
       expect({ href: item.href, roles: item.roles }).toEqual({ href: item.href, roles: ['admin'] })
+  })
+
+  test('every model whose generated API is published is for administrators, reads and writes', async () => {
+    const published: readonly string[] = securityConfig.api.models
+    for (const name of published) {
+      const model = (await import(`../../app/Models/${name}`)).default as any
+      const middleware = model.traits?.useApi?.middleware ?? []
+      for (const list of Array.isArray(middleware) ? [middleware] : [middleware.read ?? [], middleware.write ?? []])
+        expect({ name, list }).toEqual({ name, list: expect.arrayContaining(['auth', 'role:admin']) })
+    }
+    // Neither shorthand, which would publish models nobody has looked at.
+    expect(published).not.toContain('own')
+    expect(published).not.toContain('all')
   })
 
   test('core operational models restrict auto-generated useApi routes to role:admin', () => {

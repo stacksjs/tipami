@@ -3619,6 +3619,7 @@ claim_errors:
   verification_invalid: Deze bevestigingslink is ongeldig of al gebruikt.
   verification_expired: Deze bevestigingslink is verlopen. Stuur de aanvraag opnieuw voor een nieuwe link.
   demo_scope: "De demo-operator kan alleen over de eigen claims van de demo beslissen. Een echte claim heeft een beheerder nodig."
+  demo_scope_approve: "De demo-operator kan alleen claims op de eigen plekken van de demo goedkeuren. Deze zou een echte vermelding wijzigen en heeft daarom een beheerder nodig."
   mail_limit: "We hebben vandaag al meerdere bevestigingsmails naar dit adres gestuurd. Gebruik de nieuwste of probeer het morgen opnieuw."
 
 claim_mail:

@@ -3622,6 +3622,7 @@ claim_errors:
   verification_invalid: That confirmation link is not valid, or it was already used.
   verification_expired: That confirmation link has expired. Send the claim again to get a new one.
   demo_scope: "The demo operator can decide only the demo's own claims. A real claim needs an administrator."
+  demo_scope_approve: "The demo operator can approve only claims on the demo's own places. This one would change a real listing, so it needs an administrator."
   mail_limit: "We have already sent this address several confirmation emails today. Use the latest one, or try again tomorrow."
 
 claim_mail:

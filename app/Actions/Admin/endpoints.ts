@@ -53,7 +53,7 @@ export async function postClaimDecision(request: any) {
   )
 
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, result.code === 'demo_scope' ? 403 : 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'demo_scope' || result.code === 'demo_scope_approve' ? 403 : 422)
 
   return response.json({ data: { ok: true } })
 }

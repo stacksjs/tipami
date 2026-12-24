@@ -564,6 +564,31 @@ describe('operations over HTTP', () => {
     expect((await post(`/claims/${real.body.data.claimId}/rejected`, {}, admin)).status).toBe(200)
   })
 
+  test('the public demo operator cannot change a real listing through a claim filed under a demo address', async () => {
+    mailFake()
+    const { businessId } = seedShop({ is_partner: 0, phone: '+1 310 555 0100' })
+    const demo = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const [demoPlace] = database.seed('businesses', [factory.business({ slug: 'aster-and-ash', is_partner: 1 })])
+    const file = async (intent: string, email: string) => (await post('/businesses/a-shop/claim', {
+      name: 'A Stranger', email, intent, phone: '+1 900 555 0199',
+    })).body.data.claimId as number
+    const removal = await file('remove_listing', 'x@a.test')
+    const takeover = await file('claim_manage', 'y@a.test')
+    // The form refuses a partner place, so the demo's own claims are seeded.
+    const pending = { status: 'pending', claimant_name: 'Demo Owner', claimant_email: 'owner@example.invalid' }
+    const [onDemo] = database.seed('claims', [{
+      ...pending, business_id: demoPlace!, message: '[[tipami-claim:{"intent":"update_info","phone":"+1 900 555 0199"}]]\n',
+    }])
+    const [proposal] = database.seed('claims', [{ ...pending, business_id: null, message: '', proposed_listing: '{"name":"Nowhere"}' }])
+
+    for (const id of [removal, takeover, proposal])
+      expect(await post(`/claims/${id}/approved`, {}, demo)).toMatchObject({ status: 403, body: { code: 'demo_scope_approve' } })
+    assertDatabaseHas('businesses', { id: businessId, deleted_at: null, is_claimed: 0, phone: '+1 310 555 0100' })
+    expect((await post(`/claims/${takeover}/rejected`, {}, demo)).status).toBe(200)
+    expect((await post(`/claims/${onDemo}/approved`, {}, demo)).status).toBe(200)
+    assertDatabaseHas('businesses', { id: demoPlace!, phone: '+1 900 555 0199' })
+  })
+
   test('the public demo operator records payouts only for the demo\'s own places', async () => {
     const [realId, demoId] = database.seed('businesses', [
       factory.business({ slug: 'a-real-kitchen' }),

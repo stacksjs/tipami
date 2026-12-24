@@ -3619,6 +3619,7 @@ claim_errors:
   verification_invalid: Dieser Bestätigungslink ist ungültig oder wurde schon benutzt.
   verification_expired: Dieser Bestätigungslink ist abgelaufen. Schick den Antrag erneut, um einen neuen zu bekommen.
   demo_scope: "Der Demo-Operator kann nur über die eigenen Anträge der Demo entscheiden. Ein echter Antrag braucht eine Administratorin oder einen Administrator."
+  demo_scope_approve: "Der Demo-Operator kann nur Anträge für die eigenen Orte der Demo annehmen. Dieser würde einen echten Eintrag ändern und braucht deshalb eine Administratorin oder einen Administrator."
   mail_limit: "An diese Adresse sind heute schon mehrere Bestätigungsmails gegangen. Nimm die neueste oder versuche es morgen wieder."
 
 claim_mail:

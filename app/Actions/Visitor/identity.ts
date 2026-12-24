@@ -61,11 +61,16 @@ async function findOrCreateCustomer(email: string, name: string, userId?: number
       .executeTakeFirst()
 
     if (existing) {
-      if (userId || existing.user_id == null)
+      // An account's record is found by its owner, never by its address alone:
+      // whoever wrote that address first would otherwise receive the account's
+      // orders. A guest's record has no owner.
+      const owner = existing.user_id == null ? null : Number(existing.user_id)
+      if (owner === (userId ?? null))
         return Number(existing.id)
 
-      // Older links kept the browser's address on the now account-owned row.
-      // Retire it before creating a new guest profile for the signed-out browser.
+      // Somebody else's row holds this address: an older link that kept the
+      // browser's address on the now account-owned row, or a row that took an
+      // account's address. Retire the address before creating the right row.
       await db.updateTable('customers')
         .set({ email: linkedVisitorEmail(Number(existing.id)) })
         .where('id', '=', Number(existing.id))

@@ -23,9 +23,15 @@ import { schema } from '@stacksjs/validation'
  *
  * `showAtCheckout` lists the code under Promotions at checkout. It starts off:
  * a code printed on a flyer for one neighbourhood is the restaurant's to hand
- * out, and listing it to everyone would hand it out for them.
+ * out, and listing it to everyone would hand it out for them. For the same
+ * reason the generated API, which the framework opens to every signed-in
+ * account, is for administrators here.
  */
 export default extendModel(FrameworkCoupon, {
+  traits: {
+    useApi: { uri: 'coupons', middleware: ['auth', 'role:admin'] },
+  },
+
   belongsTo: ['Business', 'Product'],
 
   attributes: {

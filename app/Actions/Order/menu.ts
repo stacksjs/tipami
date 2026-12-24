@@ -11,6 +11,7 @@ import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { dishIcon, visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
+import { publicCoordinates } from '../Business/privacy'
 import type { AllergyPolicyView } from '../Dine/reservations'
 import { diningProfileFor } from '../Dine/reservations'
 import { currentLocale, translateFor } from '../Locale/translate'
@@ -289,8 +290,7 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
       offersDelivery: Number(business.offers_delivery) === 1,
       offersPickup: Number(business.offers_pickup) === 1,
       offersDineIn: Number(business.offers_dine_in) === 1,
-      latitude: Number(business.latitude),
-      longitude: Number(business.longitude),
+      ...publicCoordinates(business.latitude, business.longitude, business.type),
       ...businessVisual,
       iconClass: `i-hugeicons-${businessVisual.icon}`,
     },

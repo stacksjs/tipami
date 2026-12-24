@@ -8,6 +8,21 @@ import type { SecurityConfig } from '@stacksjs/types'
  * have any questions, feel free to reach out via Discord or GitHub Discussions.
  */
 export default {
+  api: {
+    /**
+     * The models whose generated REST API is published, all of them for
+     * administrators only. The site and the apps use the routes in `routes/`,
+     * so a model that is not named here publishes nothing: adding `useApi` to
+     * a model, or extending a framework model that has it, opens no route until
+     * somebody decides so here. `tests/unit/dashboard-access.test.ts` holds
+     * every name to the administrator role.
+     */
+    models: [
+      'BusinessReview', 'Category', 'Coupon', 'Courier', 'CsaPlan', 'Customer',
+      'DeliveryRoute', 'DeliveryStop', 'LedgerEntry', 'Payment', 'Product', 'ReviewVote',
+    ],
+  },
+
   /**
    * An AWS WAF, built from these settings when the app is deployed to AWS.
    * Tipami runs on a Hetzner server, where nothing reads them, so it is off
