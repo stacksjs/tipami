@@ -369,6 +369,46 @@ export async function syncMembershipSubscription(
   return current?.stripe_subscription_id === subscription.id ? 'active' : 'inactive'
 }
 
+/**
+ * Ask Stripe about every subscription whose paid period ended without word of
+ * its renewal. The pass gives no benefits meanwhile, but only Stripe knows
+ * whether the subscription renewed, is retrying a card or has ended: a pass
+ * written off here would go on being billed with nothing left to cancel it by.
+ */
+export async function syncOverduePasses(now = Date.now(), stripe?: MembershipStripe): Promise<{ synced: number, unresolved: number }> {
+  const overdue = await db.unsafe(`
+    SELECT id, stripe_subscription_id AS subscriptionId FROM membership_passes
+    WHERE status = 'active' AND stripe_subscription_id IS NOT NULL
+      AND (current_period_end IS NULL OR julianday(current_period_end) IS NULL OR julianday(current_period_end) < julianday(?))
+    ORDER BY julianday(updated_at) LIMIT 20
+  `, [sqlNow(now)]).execute() as Array<{ id: number, subscriptionId: string }>
+  if (!overdue.length || (!stripe && !shareBillingConfigured()))
+    return { synced: 0, unresolved: 0 }
+
+  const provider = stripe ?? await stripeMembershipProvider()
+  let synced = 0
+  let unresolved = 0
+  for (const pass of overdue) {
+    // Moved to the back of the line first, so one that keeps failing holds up no other.
+    await db.updateTable('membership_passes').set({ updated_at: sqlNow(now) } as never).where('id', '=', pass.id).execute()
+    try {
+      await syncMembershipSubscription(await provider.retrieveSubscription(pass.subscriptionId), now, provider)
+      synced++
+    }
+    catch (error) {
+      if ((error as { code?: string }).code === 'resource_missing') {
+        await db.updateTable('membership_passes').set({ status: 'expired' } as never)
+          .where('id', '=', pass.id).where('status', '=', 'active').execute()
+        synced++
+        continue
+      }
+      unresolved++
+      log.warn('An overdue Co-op Pass could not be checked with Stripe', { passId: pass.id, error })
+    }
+  }
+  return { synced, unresolved }
+}
+
 /** Write what Stripe says about one subscription to its pass. An object means the pass is live. */
 async function recordMembershipSubscription(
   subscription: Stripe.Subscription,

@@ -729,6 +729,12 @@ merchant_tabs:
   outside: "Buiten Tipami afgerekend"
 
 dine_refunds:
+  try_again: "Opnieuw proberen"
+  try_again_confirm: "Vraag Stripe deze terugbetaling opnieuw te doen, naar dezelfde kaart."
+  restaurant_paid: "Restaurant betaalde de gast"
+  restaurant_paid_confirm: "Het restaurant gaf de gast dit bedrag zelf. Tipami telt het op bij wat het restaurant tegoed heeft."
+  platform_paid: "Tipami betaalde de gast"
+  platform_paid_confirm: "Je hebt de gast dit bedrag buiten Stripe gestuurd. Bevestig pas als het geld weg is."
   title: Betalingen in het restaurant
   bill: Rekening
   bill_number: Rekeningnummer
@@ -1482,6 +1488,8 @@ shares:
   load_failed: "Je oogstaandelen konden niet worden geladen."
 
 earnings:
+  dine_refund_paid_directly: "Terugbetaling die het restaurant aan de gast deed"
+  courier_transfer_withdrawn: "Er is niets verzonden, en de rekening of het saldo van de koerier is sindsdien gewijzigd. De overboeking is gesloten, je kunt een nieuwe sturen."
   number_locale: nl-NL
   farm_box: "Kist van een boerderijaandeel"
   kitchen_tip: "Fooi voor de keuken"

@@ -1,5 +1,6 @@
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
+import { syncOverduePasses } from '../Actions/Loyalty/membership-pass'
 import { runMarketplaceHousekeeping } from '../Actions/Maintenance/housekeeping'
 import { reconcileAbandonedGroupCards } from '../Actions/Order/group-abandonment'
 import { expireOverdueCheckouts } from '../Actions/Order/wallet-checkout'
@@ -17,8 +18,9 @@ export default new Job({
     if (cards.unresolved)
       log.warn('[job] Abandoned group cards still require reconciliation', cards)
     const checkouts = await expireOverdueCheckouts()
-    const total = checkouts.expired + cards.cancelled + cards.refunded + summary.waitlistNoShows + summary.expiredGroupOrders + summary.expiredSurplusReservations + summary.expiredMembershipPasses + summary.prunedCourierPings
+    const passes = await syncOverduePasses()
+    const total = checkouts.expired + passes.synced + cards.cancelled + cards.refunded + summary.waitlistNoShows + summary.expiredGroupOrders + summary.expiredSurplusReservations + summary.expiredMembershipPasses + summary.prunedCourierPings
     if (total > 0)
-      log.info('[job] RunMarketplaceHousekeeping completed', { ...summary, cards, checkouts })
+      log.info('[job] RunMarketplaceHousekeeping completed', { ...summary, cards, checkouts, passes })
   },
 })

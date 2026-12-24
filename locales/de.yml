@@ -729,6 +729,12 @@ merchant_tabs:
   outside: "Außerhalb von Tipami beglichen"
 
 dine_refunds:
+  try_again: "Erneut versuchen"
+  try_again_confirm: "Diese Erstattung bei Stripe noch einmal auf dieselbe Karte anfordern."
+  restaurant_paid: "Restaurant hat den Gast bezahlt"
+  restaurant_paid_confirm: "Das Restaurant hat dem Gast diesen Betrag selbst gegeben. Tipami rechnet ihn dem Guthaben des Restaurants zu."
+  platform_paid: "Tipami hat den Gast bezahlt"
+  platform_paid_confirm: "Du hast dem Gast diesen Betrag außerhalb von Stripe geschickt. Bestätige erst, wenn das Geld unterwegs ist."
   title: Zahlungen im Restaurant
   bill: Rechnung
   bill_number: Rechnungsnummer
@@ -1482,6 +1488,8 @@ shares:
   load_failed: "Deine Ernteanteile konnten nicht geladen werden."
 
 earnings:
+  dine_refund_paid_directly: "Vom Restaurant an den Gast gezahlte Erstattung"
+  courier_transfer_withdrawn: "Es wurde nichts gesendet, und Konto oder Guthaben des Kuriers haben sich seitdem geändert. Die Überweisung wurde geschlossen, du kannst eine neue senden."
   number_locale: de-DE
   farm_box: "Kiste aus dem Hofanteil"
   kitchen_tip: "Trinkgeld für die Küche"

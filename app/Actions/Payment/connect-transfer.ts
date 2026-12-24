@@ -51,6 +51,25 @@ export async function confirmConnectTransfer(
   return await record()
 }
 
+/** How long Stripe answers a repeated request with its first answer. A little under its own 24 hours. */
+export const replaySeconds = 23 * 60 * 60
+
+/** Long after any request still on its way would have reached Stripe. */
+const quietSeconds = 15 * 60
+
+/**
+ * Whether an attempt Stripe holds no transfer for is certain never to become
+ * one: nothing may send it any more (its quote ran out, or repeating it is no
+ * longer safe) or Stripe refused it, and enough time has passed since.
+ *
+ * Only then can an operator start another attempt under a new idempotency key.
+ * The caller has just listed the transfer group and found it empty.
+ */
+export function attemptIsDead(attempt: { startedAt: number, fxExpiresAt: number | null, refused: boolean }, now: number): boolean {
+  const lastSend = attempt.refused ? attempt.startedAt : Math.min(attempt.startedAt + replaySeconds, attempt.fxExpiresAt ?? Number.POSITIVE_INFINITY)
+  return now >= lastSend + quietSeconds
+}
+
 /** Stripe refused a transfer because the platform's balance is short right now; it can be sent once funds arrive. */
 export function insufficientTransferBalance(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'balance_insufficient')

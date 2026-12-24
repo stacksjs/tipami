@@ -24,6 +24,10 @@ export default defineModel({
     amountCents: { required: true, validation: { rule: schema.number().min(1) } },
     currency: { required: true, validation: { rule: schema.string().max(3) } },
     allocation: { nullable: true, validation: { rule: schema.string() } },
+    /** Attempts that never paid the guest back. Each has its own idempotency key. */
+    attempt: { required: true, default: 0, validation: { rule: schema.number().min(0) } },
+    /** Who paid the guest back another way, once Stripe could not. */
+    settledOutsideBy: { nullable: true, validation: { rule: schema.enum(['restaurant', 'platform']) } },
     requestedAt: { required: true, validation: { rule: schema.number().min(1) } },
     checkNumber: { required: true, default: 0, validation: { rule: schema.number().min(0) } },
     stripeRefundId: { nullable: true, validation: { rule: schema.string().max(255) } },

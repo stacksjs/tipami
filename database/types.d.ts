@@ -690,6 +690,8 @@ declare module '@stacksjs/database' {
       fx_quote_id: string | null
       fx_expires_at: number | null
       started_at: number | null
+      attempt: number
+      withdrawn_at: number | null
       stripe_transfer_id: string | null
       next_reconcile_at: number | null
       review_reason: "provider_refused" | "retries_exhausted" | "records_mismatch" | "provider_unavailable" | null
@@ -1004,6 +1006,8 @@ declare module '@stacksjs/database' {
       amount_cents: number
       currency: string
       allocation: string | null
+      attempt: number
+      settled_outside_by: "restaurant" | "platform" | null
       requested_at: number
       check_number: number
       stripe_refund_id: string | null
@@ -1788,6 +1792,7 @@ declare module '@stacksjs/database' {
       transfer_fx_quote_id: string | null
       transfer_fx_expires_at: number | null
       transfer_started_at: number | null
+      transfer_attempt: number
       transfer_state: "awaiting_balance" | "awaiting_confirmation" | "review" | "settled" | null
       transfer_review_reason: "provider_refused" | "retries_exhausted" | "records_mismatch" | "provider_unavailable" | null
       transfer_review_detail: string | null

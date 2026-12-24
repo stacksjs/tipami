@@ -108,6 +108,12 @@ export const operationLabels = {
   transferUnconfirmed: t('marketplace.transfer_unconfirmed'),
   retryRefund: t('marketplace.retry_refund'),
   retryRefundConfirm: t('marketplace.retry_refund_confirm'),
+  retryDineRefund: t('dine_refunds.try_again'),
+  retryDineRefundConfirm: t('dine_refunds.try_again_confirm'),
+  dineRestaurantPaid: t('dine_refunds.restaurant_paid'),
+  dineRestaurantPaidConfirm: t('dine_refunds.restaurant_paid_confirm'),
+  dinePlatformPaid: t('dine_refunds.platform_paid'),
+  dinePlatformPaidConfirm: t('dine_refunds.platform_paid_confirm'),
   reversalHandled: t('payment_reversals.handled'),
   reversalHandledConfirm: t('payment_reversals.handled_confirm'),
   dineBill: t('dine_refunds.bill'),
@@ -179,6 +185,7 @@ export const operationLabels = {
     awaiting_confirmation: t('earnings.courier_transfer_pending'),
     review: t('earnings.courier_transfer_review'),
     settled: t('earnings.courier_transfer_sent'),
+    withdrawn: t('earnings.courier_transfer_withdrawn'),
   },
   entriesShown: t('earnings.entries_shown', { count: '{count}' }),
   listingPage: t('marketplace.listing_page', { page: '{page}' }),
@@ -717,7 +724,12 @@ defineClientPayload({ operationLabels, serverSetupCopy, showListingConnect })
           <p :if="check.state === 'review'" role="status" class="mt-1 font-medium text-gray-900 text-sm dark:text-white">{{ dineRefundReason(check.reason) }}</p>
           <p :if="check.state === 'review' && check.reasonDetail" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ t('payment_review.detail') }}: <code>{{ check.reasonDetail }}</code></p>
         </div>
-        <Button :if="check.state === 'review' && check.reason !== 'ledger' && check.reason !== 'failed'" variant="secondary" @click="askDineRefundCheck(check)">{{ t('dine_refunds.recheck') }}</Button>
+        <div :if="check.state === 'review'" class="flex flex-wrap gap-2">
+          <Button :if="check.reason !== 'failed'" variant="secondary" @click="askDineRefundCheck(check)">{{ t('dine_refunds.recheck') }}</Button>
+          <Button :if="check.reason === 'failed'" variant="secondary" @click="askDineRefundCheck(check)">{{ t('dine_refunds.try_again') }}</Button>
+          <Button :if="check.reason === 'failed'" variant="secondary" @click="askDineRefundSettled(check, 'restaurant')">{{ t('dine_refunds.restaurant_paid') }}</Button>
+          <Button :if="check.reason === 'failed'" variant="secondary" @click="askDineRefundSettled(check, 'platform')">{{ t('dine_refunds.platform_paid') }}</Button>
+        </div>
       </article>
     </div>
   </section>
@@ -2520,20 +2532,35 @@ async function recheckDestinationPayment(orderId: number) {
   working.set(false)
 }
 
-function askDineRefundCheck(check: DineRefund) {
-  const details = [
+function dineRefundDetails(check: DineRefund): string {
+  return [
     check.businessName,
     `${labels.dineBill} #${check.tabId}`,
     `${labels.dineTable} ${check.tableName}`,
     `${labels.dineShare} ${check.shareNumber}`,
     amount(check.amountCents, check.currency),
   ].join(' · ')
+}
+
+function askDineRefundCheck(check: DineRefund) {
   mutationError.set('')
   task.set({
     path: `/api/admin/dine-refunds/${check.id}/recheck`,
-    title: labels.recheckDineRefund + '?',
-    label: labels.recheckDineRefund,
-    description: `${details}. ${labels.recheckDineRefundConfirm}`,
+    title: (check.reason === 'failed' ? labels.retryDineRefund : labels.recheckDineRefund) + '?',
+    label: check.reason === 'failed' ? labels.retryDineRefund : labels.recheckDineRefund,
+    description: `${dineRefundDetails(check)}. ${check.reason === 'failed' ? labels.retryDineRefundConfirm : labels.recheckDineRefundConfirm}`,
+  })
+}
+
+function askDineRefundSettled(check: DineRefund, by: 'restaurant' | 'platform') {
+  const label = by === 'restaurant' ? labels.dineRestaurantPaid : labels.dinePlatformPaid
+  mutationError.set('')
+  task.set({
+    path: `/api/admin/dine-refunds/${check.id}/settled`,
+    body: { by },
+    title: label + '?',
+    label,
+    description: `${dineRefundDetails(check)}. ${by === 'restaurant' ? labels.dineRestaurantPaidConfirm : labels.dinePlatformPaidConfirm}`,
   })
 }
 

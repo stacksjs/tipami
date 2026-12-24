@@ -23,6 +23,10 @@ export default defineModel({
     fxQuoteId: { nullable: true, validation: { rule: schema.string().max(255) } },
     fxExpiresAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     startedAt: { nullable: true, validation: { rule: schema.number().min(1) } },
+    /** Attempts Stripe never turned into a transfer. Each has its own idempotency key. */
+    attempt: { required: true, default: 0, validation: { rule: schema.number().min(0) } },
+    /** Closed without a transfer: nothing was sent and it no longer fits what the courier is owed. */
+    withdrawnAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     stripeTransferId: { nullable: true, validation: { rule: schema.string().max(255) } },
     nextReconcileAt: { nullable: true, default: 0, validation: { rule: schema.number().min(0) } },
     /** Why the transfer went to review (see `PaymentReviewReason`), while it is there. */

@@ -6,7 +6,7 @@ import { beginDinePayment, dinePaymentStatus, recordDinePayment } from '../../ap
 import type { DinePaymentProvider } from '../../app/Actions/Dine/billing'
 import type { DineRefundProvider } from '../../app/Actions/Dine/refunds'
 import { allocateDineRefund } from '../../app/Actions/Dine/refund-allocation'
-import { marketplaceDineRefunds, recheckDineRefund, reconcileDineShareRefund, recordDineRefundEvent, requestDineRefund, restaurantDinePayments } from '../../app/Actions/Dine/refunds'
+import { marketplaceDineRefunds, recheckDineRefund, reconcileDineShareRefund, recordDineRefundEvent, requestDineRefund, restaurantDinePayments, settleDineRefundOutside } from '../../app/Actions/Dine/refunds'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
 import { settleShareOutside } from '../../app/Actions/Dine/settle-outside'
 import { sessionForToken } from '../../app/Actions/Dine/tables'
@@ -403,13 +403,94 @@ describe('dine-in share refunds', () => {
     await Promise.all([recordDineRefundEvent(failed), recordDineRefundEvent(failed)])
     await recordDineRefundEvent(succeeded)
     expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'failed', reasonDetail: 'refund_failed: expired_or_canceled_card' }])
-    expect(await recheckDineRefund(refundId)).toBe(false)
     expect(await dinePaymentStatus(payment!.id, buyer)).toMatchObject({ refund: { status: 'failed' } })
     expect(await dinePaymentStatus('cs_test_tab2', otherBuyer)).toMatchObject({ status: 'paid', refund: null })
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'refund', amount_cents: 876, description_key: 'dine_refund_failed' })
     expect(database.connection().query(
       "SELECT COUNT(*) AS entries, SUM(amount_cents) AS cents FROM ledger_entries WHERE kind = 'refund'",
     ).get()).toEqual({ entries: 6, cents: 0 })
+  })
+
+  /** A share whose refund Stripe accepted and then could not deliver. */
+  async function failedRefund() {
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
+    originalLedger(orderId, businessId)
+    await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
+    const [payment] = await payTwoShares(code, tabId, secret)
+    const [userId] = database.seed('users', [{ name: 'Operator', email: 'operator@example.invalid', password: 'x' }])
+    const [, first] = await restaurantDinePayments('bills-test-kitchen', tabId)
+    await requestDineRefund('bills-test-kitchen', Number(first!.id), userId!)
+    const { id } = database.connection().query<{ id: number }, []>('SELECT id FROM dine_share_refunds').get()!
+    const held: ProviderRefund[] = []
+    const provider: DineRefundProvider = {
+      checkout: async () => payment!,
+      refunds: async () => held,
+      create: async (paymentId, amount, reference, attempt) => {
+        const refund = { id: `re_attempt${attempt}`, amount, currency: 'usd', payment_intent: paymentId, status: 'succeeded',
+          metadata: { tipamiDineRefund: reference, ...(attempt ? { tipamiDineRefundAttempt: String(attempt) } : {}) } }
+        held.push(refund)
+        return refund
+      },
+    }
+    await reconcileDineShareRefund(id, 0, 0, false, async () => provider)
+    held[0]!.status = 'failed'
+    await recordDineRefundEvent(held[0]!)
+    expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'failed' }])
+    const check = () => database.connection().query<{ check_number: number }, []>('SELECT check_number FROM dine_share_refunds').get()!.check_number
+    return { id, userId: userId!, businessId: businessId!, held, check, load: async () => provider }
+  }
+  const refunded = () => database.connection().query(
+    'SELECT party_type, SUM(amount_cents) AS cents FROM ledger_entries WHERE kind = \'refund\' GROUP BY party_type HAVING cents <> 0 ORDER BY party_type',
+  ).all()
+  const wholeShare = [{ party_type: 'business', cents: -876 }, { party_type: 'platform', cents: -25 }, { party_type: 'tax', cents: -100 }]
+
+  test('a refund Stripe could not deliver is asked for again as a new attempt', async () => {
+    const { id, held, check, load } = await failedRefund()
+    expect(refunded()).toEqual([])
+    expect(await recheckDineRefund(id)).toBe(true)
+    await reconcileDineShareRefund(id, check(), 0, false, load)
+    expect(held.map(refund => refund.id)).toEqual(['re_attempt0', 're_attempt1'])
+    expect(refunded()).toEqual(wholeShare)
+    // The first attempt's failure, delivered late, says nothing about the second.
+    await recordDineRefundEvent(held[0]!)
+    assertDatabaseHas('dine_share_refunds', { id, state: 'refunded', stripe_refund_id: 're_attempt1', attempt: 1 })
+    expect(refunded()).toEqual(wholeShare)
+  })
+
+  test.each(['restaurant', 'platform'] as const)('a guest the %s paid back another way is settled once', async (by) => {
+    const { id, userId, businessId } = await failedRefund()
+    const before = Number((await statementFor('business', businessId))?.balanceCents)
+    expect(await settleDineRefundOutside(id, by, userId)).toBe(true)
+    expect(await settleDineRefundOutside(id, by, userId)).toBe(false)
+    expect(refunded()).toEqual(wholeShare)
+    // Stripe left the guest's 10.01 with Tipami. A restaurant that paid from its till is owed it.
+    expect(Number((await statementFor('business', businessId))?.balanceCents)).toBe(before - 876 + (by === 'restaurant' ? 1001 : 0))
+    assertDatabaseHas('dine_share_refunds', { id, state: 'refunded', settled_outside_by: by, user_id: userId })
+    expect(await marketplaceDineRefunds()).toEqual([])
+  })
+
+  test('a refund Stripe never received is sent again only once its first request is long forgotten', async () => {
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
+    originalLedger(orderId, businessId)
+    await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
+    const [payment] = await payTwoShares(code, tabId, secret)
+    const [userId] = database.seed('users', [{ name: 'Operator', email: 'operator@example.invalid', password: 'x' }])
+    const [, first] = await restaurantDinePayments('bills-test-kitchen', tabId)
+    await requestDineRefund('bills-test-kitchen', Number(first!.id), userId!)
+    const stripe = refundFixture(payment!)
+    const { id, requested_at: requested } = database.connection().query<{ id: number, requested_at: number }, []>('SELECT id, requested_at FROM dine_share_refunds').get()!
+    await reconcileDineShareRefund(id, 0, 0, true, stripe.load)
+    expect(await marketplaceDineRefunds()).toMatchObject([{ reason: 'confirmation' }])
+
+    expect(await recheckDineRefund(id, requested + 3600)).toBe(true)
+    assertDatabaseHas('dine_share_refunds', { id, attempt: 0 })
+    await reconcileDineShareRefund(id, 2, 0, true, stripe.load)
+    expect(stripe.created()).toBe(0)
+
+    expect(await recheckDineRefund(id, requested + 26 * 3600)).toBe(true)
+    assertDatabaseHas('dine_share_refunds', { id, attempt: 1 })
+    await reconcileDineShareRefund(id, 4, 0, false, stripe.load)
+    expect(stripe.created()).toBe(1)
   })
 
   test('uses the original item assignments across rounds for both diner allocations', async () => {

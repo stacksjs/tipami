@@ -40,7 +40,7 @@ function setup(currency: 'usd' | 'eur' = 'usd') {
   completedDelivery(courierId, currency, false, 200)
   const transfers = new Map<string, WalletTransfer>()
   const readiness = async () => ({ state: 'ready' as const, stripeAccountId: account, payoutsEnabled: true, settlementCurrency: currency })
-  const controls = { funds: 1000, sends: 0, loseResponse: false, recipientCents: 1000, sourceCurrency: currency, failBeforeCreate: false }
+  const controls = { funds: 1000, sends: 0, loseResponse: false, recipientCents: 1000, sourceCurrency: currency, failBeforeCreate: false, attempts: [] as number[] }
   const provider: CourierTransferProvider = {
     funding: async (_account, _currency, cents) => controls.funds ? ({
       currency: controls.sourceCurrency, cents,
@@ -49,8 +49,9 @@ function setup(currency: 'usd' | 'eur' = 'usd') {
     }) : null,
     available: async () => controls.funds,
     list: async group => ({ has_more: false, data: transfers.has(group) ? [transfers.get(group)!] : [] }),
-    createCourier: async (destination, group, request, funding) => {
+    createCourier: async (destination, group, request, funding, attempt) => {
       controls.sends++
+      controls.attempts.push(attempt)
       expect(destination).toBe(account)
       if (controls.failBeforeCreate)
         throw new Error('request outcome unknown')
@@ -232,4 +233,38 @@ test('resumes a durable reservation after the initiating process exits and overl
   expect(processed.reduce((sum, count) => sum + count, 0)).toBe(1)
   expect(controls.sends).toBe(1)
   expect(await courierStripeTransferTotals(courierId)).toEqual([{ currency: 'usd', pendingCents: 0, sentCents: 1000 }])
+})
+
+test('an operator can restart a transfer that never reached Stripe, under a new key, once nothing can still arrive', async () => {
+  const { controls, courierId, send, reconcile } = setup()
+  const request = crypto.randomUUID()
+  controls.failBeforeCreate = true
+  expect(await send(request)).toEqual({ ok: true, state: 'awaiting_confirmation' })
+  controls.failBeforeCreate = false
+  const window = 23 * 3600
+  // The schedule gives up on it, and so does an operator while a request could still be on its way.
+  expect(await reconcile(1000 + window)).toBe(1)
+  expect(await send(request, 1000, 1000 + window + 60)).toEqual({ ok: true, state: 'review' })
+  expect(controls.sends).toBe(1)
+
+  expect(await send(request, 1000, 1000 + window + 15 * 60)).toEqual({ ok: true, state: 'settled' })
+  expect(controls.attempts).toEqual([0, 1])
+  expect(await courierStripeTransferTotals(courierId)).toEqual([{ currency: 'usd', pendingCents: 0, sentCents: 1000 }])
+})
+
+test('a transfer that no longer fits is closed, so the courier can be paid what they are owed now', async () => {
+  const { controls, courierId, send, reconcile } = setup()
+  const request = crypto.randomUUID()
+  controls.failBeforeCreate = true
+  await send(request)
+  controls.failBeforeCreate = false
+  database.seed('ledger_entries', [{
+    uuid: crypto.randomUUID(), order_id: null, party_type: 'courier', party_id: courierId, kind: 'adjustment', currency: 'usd', amount_cents: -300,
+  }])
+  expect(await reconcile(90000)).toBe(1)
+  expect(await send(request, 1000, 90000)).toEqual({ ok: true, state: 'withdrawn' })
+  expect(await send(request, 1000, 90001)).toEqual({ ok: true, state: 'withdrawn' })
+  expect(controls.sends).toBe(1)
+  expect((await statementFor('courier', courierId, 'usd'))?.courierTransfer).toEqual({ eligibleCents: 700, pending: null })
+  expect(await courierStripeTransferTotals(courierId)).toEqual([])
 })

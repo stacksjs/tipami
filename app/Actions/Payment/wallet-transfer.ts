@@ -7,7 +7,7 @@ import { orderWalletCents } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment, merchantTransferGroup } from './order-connect'
 import type { ConnectTransferState, ExpectedConnectTransfer } from './connect-transfer'
-import { confirmConnectTransfer, connectTransferMatches, insufficientTransferBalance } from './connect-transfer'
+import { attemptIsDead, confirmConnectTransfer, connectTransferMatches, insufficientTransferBalance, replaySeconds } from './connect-transfer'
 import { readConnectRecipient, stripeWalletTransfers } from './wallet-transfer-provider'
 import type { PaymentReviewReason, ProviderFailure } from './provider-error'
 import { PAYMENT_REVIEW_REASONS, PaymentInconsistencyError, paymentReviewNote, reportProviderFailure } from './provider-error'
@@ -16,12 +16,13 @@ export { walletTransferObjectId } from './wallet-transfer-provider'
 
 export type WalletTransferState = ConnectTransferState
 type ActivePlan = OrderConnectPayment & { uuid: string, wallet_credit_cents: number, cash_cents: number }
-const replaySeconds = 23 * 60 * 60
+/** Why an operator rechecked a transfer: Stripe refused it, or never confirmed it. */
+export type Renewal = 'refused' | 'lapsed'
 const retryDelays = [15, 60, 120, 300, 900, 1800, 3600]
 
-async function enqueueTransfer(orderId: number, attempt: number, delay: number): Promise<void> {
+async function enqueueTransfer(orderId: number, attempt: number, delay: number, renew?: Renewal): Promise<void> {
   await storeJob('ReconcileWalletTransfer', {
-    queue: 'merchant-transfers', payload: { orderId, attempt }, delay, maxTries: 5, backoff: [5, 15, 60, 300],
+    queue: 'merchant-transfers', payload: { orderId, attempt, renew }, delay, maxTries: 5, backoff: [5, 15, 60, 300],
   })
 }
 
@@ -140,10 +141,25 @@ async function confirmTransfer(transfer: WalletTransfer, plan: ActivePlan, group
   }, sqliteWriteOptions()))
 }
 
-async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvider, now: () => number): Promise<WalletTransferState> {
+/** Forget an attempt that provably never became a transfer, so the next one starts under a new idempotency key. */
+async function renewAttempt(plan: OrderConnectPayment, now: number, renewal: Renewal): Promise<OrderConnectPayment> {
+  if (!plan.transfer_started_at
+    || !attemptIsDead({ startedAt: plan.transfer_started_at, fxExpiresAt: plan.transfer_fx_expires_at ?? null, refused: renewal === 'refused' }, now))
+    return plan
+  await db.updateTable('order_connect_payments').set({
+    transfer_attempt: plan.transfer_attempt + 1, transfer_started_at: null, transfer_funding_currency: null, transfer_funding_cents: null,
+    transfer_fx_quote_id: null, transfer_fx_expires_at: null,
+  }).where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).where('transfer_attempt', '=', plan.transfer_attempt).execute()
+  return await orderConnectPayment(plan.order_id) ?? plan
+}
+
+/** `renew` is an operator rechecking a transfer in review: see `attemptIsDead`. */
+async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvider, now: () => number, renew: Renewal | undefined): Promise<WalletTransferState> {
   const group = merchantTransferGroup(plan)
   const previous = await provider.list(group)
-  const latest = await orderConnectPayment(plan.order_id)
+  let latest = await orderConnectPayment(plan.order_id)
+  if (latest && renew && !latest.stripe_transfer_id && !previous.has_more && !previous.data.length)
+    latest = await renewAttempt(latest, now(), renew)
   if (!samePlan(latest, plan))
     return 'review'
   if (latest.stripe_transfer_id)
@@ -159,6 +175,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
     return 'review'
 
   let started = latest.transfer_started_at
+  let attempt = latest.transfer_attempt
   // Once persisted, cancellation must assume Stripe may have received the request.
   // Check the balance first so an unsent quote can be replaced on the next run.
   const candidate = funding ?? await provider.funding(plan.stripe_account_id, plan.currency, plan.merchant_cents)
@@ -170,6 +187,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
       return 'review'
     funding = walletTransferFunding(current)
     started = current.transfer_started_at
+    attempt = current.transfer_attempt
   }
   if (!funding || !started)
     return 'review'
@@ -185,7 +203,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
 
   let transfer: WalletTransfer
   try {
-    transfer = await provider.create(plan.stripe_account_id, group, plan.uuid, funding)
+    transfer = await provider.create(plan.stripe_account_id, group, plan.uuid, funding, attempt)
   }
   catch (error) {
     // The balance can change between the last read and Stripe's decision.
@@ -209,6 +227,7 @@ export async function reconcileWalletTransfer(
   orderId: number,
   loadProvider: () => Promise<WalletTransferProvider | null> = stripeWalletTransfers,
   now = () => Math.floor(Date.now() / 1000),
+  renew?: Renewal,
 ): Promise<WalletTransferState | null> {
   const plan = await orderConnectPayment(orderId)
   if (!plan?.uuid || !isSeparateTransferPlan(plan) || plan.wallet_credit_cents === null || plan.cash_cents === null)
@@ -221,7 +240,7 @@ export async function reconcileWalletTransfer(
   const provider = await loadProvider()
   let failure: ProviderFailure | null = null
   const state = provider
-    ? await attemptTransfer(active, provider, now).catch((error) => {
+    ? await attemptTransfer(active, provider, now, renew).catch((error) => {
       // A transient failure may have reached Stripe; the next attempt lists the
       // transfer group before sending anything. A refused request goes to review.
       failure = reportProviderFailure('Merchant wallet transfer attempt failed', error, { orderId, connectPaymentId: plan.id })
@@ -250,8 +269,8 @@ export async function reconcileWalletTransfer(
   return state
 }
 
-export async function runWalletTransferJob(orderId: number, attempt: number): Promise<void> {
-  const state = await reconcileWalletTransfer(orderId)
+export async function runWalletTransferJob(orderId: number, attempt: number, renew?: Renewal): Promise<void> {
+  const state = await reconcileWalletTransfer(orderId, undefined, undefined, renew)
   if (state !== 'awaiting_balance' && state !== 'awaiting_confirmation')
     return
   const delay = retryDelays[attempt]
@@ -312,7 +331,7 @@ export async function recheckWalletTransfer(orderId: number): Promise<boolean> {
     if (plan.transfer_state === 'review') {
       await db.updateTable('order_connect_payments').set({ transfer_state: 'awaiting_confirmation', transfer_review_reason: null, transfer_review_detail: null })
         .where('id', '=', plan.id).execute()
-      await enqueueTransfer(orderId, 0, 0)
+      await enqueueTransfer(orderId, 0, 0, plan.transfer_review_reason === 'provider_refused' ? 'refused' : 'lapsed')
     }
     return true
   }, sqliteWriteOptions())

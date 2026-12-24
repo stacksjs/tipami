@@ -730,6 +730,12 @@ merchant_tabs:
   outside: "Settled outside Tipami"
 
 dine_refunds:
+  try_again: "Try again"
+  try_again_confirm: "Ask Stripe for this refund again, to the same card."
+  restaurant_paid: "Restaurant paid the guest"
+  restaurant_paid_confirm: "The restaurant gave the guest this amount itself. Tipami adds it to what the restaurant is owed."
+  platform_paid: "Tipami paid the guest"
+  platform_paid_confirm: "You sent the guest this amount outside Stripe. Only confirm once the money has left."
   title: Dine-in payments
   bill: Bill
   bill_number: Bill number
@@ -1484,6 +1490,8 @@ shares:
   load_failed: "Your farm shares could not be loaded."
 
 earnings:
+  dine_refund_paid_directly: "Refund the restaurant paid to the guest"
+  courier_transfer_withdrawn: "Nothing was sent, and the courier's account or balance has changed since. The transfer was closed, so you can send a new one."
   number_locale: en-US
   farm_box: "Farm share box"
   kitchen_tip: "Tip for the kitchen"

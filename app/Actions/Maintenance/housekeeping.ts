@@ -22,7 +22,7 @@ export interface HousekeepingSummary {
  *    and take off parties nobody called within `WAITLIST_HOURS`.
  * 2. Cancel abandoned open and locked group orders after a day or at the scheduled preparation cutoff.
  * 3. Expire uncollected surplus bag reservations whose pickup window is over.
- * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
+ * 4. Mark demo passes whose `current_period_end` has elapsed as `expired`. A subscription ends when Stripe says so (`syncOverduePasses`).
  * 5. Close listing claims whose confirmation mail was never answered.
  * 6. Delete courier position fixes older than the retention period
  *    (`courierPingRetentionDays`), in its own transaction so a large backlog
@@ -108,6 +108,7 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
     const passRows = await db.unsafe(`
       SELECT id FROM membership_passes
       WHERE status = 'active'
+        AND stripe_subscription_id IS NULL
         AND current_period_end IS NOT NULL
         AND current_period_end != ''
         AND julianday(current_period_end) < julianday(?)

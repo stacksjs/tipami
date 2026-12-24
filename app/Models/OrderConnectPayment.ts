@@ -37,6 +37,8 @@ export default defineModel({
     transferFxQuoteId: { nullable: true, validation: { rule: schema.string().max(255) } },
     transferFxExpiresAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     transferStartedAt: { nullable: true, validation: { rule: schema.number().min(1) } },
+    /** Attempts Stripe never turned into a transfer. Each has its own idempotency key. */
+    transferAttempt: { required: true, default: 0, validation: { rule: schema.number().min(0) } },
     transferState: { nullable: true, validation: { rule: schema.enum(['awaiting_balance', 'awaiting_confirmation', 'review', 'settled']) } },
     /** Why the transfer went to review (see `PaymentReviewReason`), while it is there. */
     transferReviewReason: { nullable: true, validation: { rule: schema.enum(['provider_refused', 'retries_exhausted', 'records_mismatch', 'provider_unavailable']) } },

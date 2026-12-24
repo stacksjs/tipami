@@ -1,5 +1,5 @@
 import { response } from '@stacksjs/router'
-import { marketplaceDineRefunds, recheckDineRefund } from '../Dine/refunds'
+import { marketplaceDineRefunds, recheckDineRefund, settleDineRefundOutside } from '../Dine/refunds'
 import { cancellationPaymentForOrder, cancellationPayments, retryCancellationPayment } from '../Order/cancel'
 import { readCancellationRefundEvidence } from '../Order/refund'
 import { can } from '../Account/access'
@@ -166,6 +166,23 @@ export async function postAdminDineRefundRecheck(request: RouteRequest<'/admin/d
     return response.json({ message: t('dine_refunds.unavailable') }, 409)
 
   return response.json({ data: { ok: true } }, 202)
+}
+
+export async function postAdminDineRefundSettled(request: RouteRequest<'/admin/dine-refunds/{id}/settled'>) {
+  const viewer = await viewerOf(request)
+  if (!viewer || !can(viewer, 'payments.review'))
+    return refuse(viewer)
+
+  const id = Number(request?.getParam?.('id'))
+  if (!await mayActOn(viewer, { dineRefund: id, money: true }))
+    return demoRefusal()
+  const { by } = await readJsonBody(request)
+  if (by !== 'restaurant' && by !== 'platform')
+    return response.json({ message: t('dine_refunds.unavailable') }, 422)
+  if (!Number.isSafeInteger(id) || id < 1 || !await settleDineRefundOutside(id, by, viewer.id))
+    return response.json({ message: t('dine_refunds.unavailable') }, 409)
+
+  return response.json({ data: { ok: true } })
 }
 
 export async function getAdminPaymentReversals(request: RouteRequest<'/admin/payment-reversals'>) {

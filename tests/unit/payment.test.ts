@@ -1198,6 +1198,21 @@ describe('Stripe destination checkout', () => {
     expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 330)).toBe('awaiting_balance')
     expect(sent).toEqual(['fxq_test2', 'fxq_test2'])
     expect(quotes).toBe(2)
+
+    // The quote ran out with nothing sent. The schedule leaves that to a person, who can start over with a new one.
+    const attempts: number[] = []
+    provider.create = async (_account, _group, _order, _funding, attempt) => {
+      attempts.push(attempt)
+      throw new Error('The connection closed')
+    }
+    const later = now + 600 + 15 * 60
+    expect(await reconcileWalletTransfer(orderId, async () => provider, () => later)).toBe('review')
+    expect(attempts).toEqual([])
+    expect(await recheckWalletTransfer(orderId)).toBe(true)
+    provider.funding = async () => ({ currency: 'usd', cents: 1070, fxQuote: 'fxq_test3', fxExpiresAt: later + 300 })
+    expect(await reconcileWalletTransfer(orderId, async () => provider, () => later, 'lapsed')).toBe('awaiting_confirmation')
+    expect(attempts).toEqual([1])
+    expect(await orderConnectPayment(orderId)).toMatchObject({ transfer_attempt: 1, transfer_fx_quote_id: 'fxq_test3', transfer_started_at: later })
   })
 
   test('recovers a lost EUR transfer response and posts exactly one verified merchant payout', async () => {

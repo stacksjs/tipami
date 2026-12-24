@@ -19736,6 +19736,27 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 500
+          },
+          {
+            "name": "attempt",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
+          },
+          {
+            "name": "settled_outside_by",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "restaurant",
+              "platform"
+            ]
           }
         ],
         "indexes": [
@@ -20362,6 +20383,15 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 500
+          },
+          {
+            "name": "transfer_attempt",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
           }
         ],
         "indexes": [
@@ -22153,6 +22183,23 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 500
+          },
+          {
+            "name": "attempt",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
+          },
+          {
+            "name": "withdrawn_at",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -24344,7 +24391,7 @@
       }
     ]
   },
-  "hash": "e2ec7c671f52c061369be69129ae3d1ba944a1e8dc8e4c9bc252f387af60d852",
+  "hash": "bc7fef234a682162064f3a8338f93d9d1f7a4183a48dac757b1e91ed430df599",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-24T03:27:12.634Z"
+  "updatedAt": "2026-12-24T03:36:23.058Z"
 }

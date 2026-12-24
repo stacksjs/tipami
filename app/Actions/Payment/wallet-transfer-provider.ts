@@ -16,7 +16,8 @@ export interface WalletTransferProvider {
   funding: (account: string, currency: Currency, amount: number) => Promise<TransferFunding | null>
   available: (currency: Currency) => Promise<number>
   list: (group: string) => Promise<{ data: WalletTransfer[], has_more: boolean }>
-  create: (account: string, group: string, order: string, funding: TransferFunding) => Promise<WalletTransfer>
+  /** `attempt` counts the attempts Stripe never turned into a transfer, so each has its own idempotency key. */
+  create: (account: string, group: string, order: string, funding: TransferFunding, attempt: number) => Promise<WalletTransfer>
   recipientPayment: (account: string, payment: string) => Promise<WalletRecipientPayment>
 }
 
@@ -87,11 +88,11 @@ export async function stripeWalletTransfers(): Promise<WalletTransferProvider & 
     return balance.available
   }
 
-  async function createTransfer(account: string, group: string, reference: string, funding: TransferFunding, purpose: 'wallet' | 'courier'): Promise<WalletTransfer> {
+  async function createTransfer(account: string, group: string, reference: string, funding: TransferFunding, attempt: number, purpose: 'wallet' | 'courier'): Promise<WalletTransfer> {
     const metadata: Stripe.MetadataParam = purpose === 'wallet' ? { tipamiConnectOrder: reference } : { tipamiCourierTransfer: reference }
     const params = { destination: account, transfer_group: group, amount: funding.cents,
       currency: funding.currency, source_type: 'card' as const, metadata }
-    const options = { ...opts, idempotencyKey: stacksIdempotencyKey(`tipami.${purpose}-transfer`, reference) }
+    const options = { ...opts, idempotencyKey: stacksIdempotencyKey(`tipami.${purpose}-transfer`, reference, ...(attempt ? [String(attempt)] : [])) }
     return funding.fxQuote
       ? stripe.rawRequest('POST', '/v1/transfers', { ...params, fx_quote: funding.fxQuote }, { ...options, apiVersion: fxVersion })
       : stripe.transfers.create(params, options)
@@ -127,8 +128,8 @@ export async function stripeWalletTransfers(): Promise<WalletTransferProvider & 
     },
     available: async currency => stripeCardBalance(await balances(), currency),
     list: group => stripe.transfers.list({ transfer_group: group, limit: 2 }, opts),
-    create: (account, group, order, funding) => createTransfer(account, group, order, funding, 'wallet'),
-    createCourier: (account, group, request, funding) => createTransfer(account, group, request, funding, 'courier'),
+    create: (account, group, order, funding, attempt) => createTransfer(account, group, order, funding, attempt, 'wallet'),
+    createCourier: (account, group, request, funding, attempt) => createTransfer(account, group, request, funding, attempt, 'courier'),
     recipientPayment: (account, payment) => stripe.charges.retrieve(payment, { expand: ['balance_transaction'] }, { ...opts, stripeAccount: account }),
     reversals: id => stripe.transfers.listReversals(id, { limit: 100, expand: ['data.balance_transaction'] }, opts),
     async reverse(transfer, amount, reference, reason) {

@@ -2,7 +2,8 @@ import type { Stripe } from '@stacksjs/payments'
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { config } from '@stacksjs/config'
 import type { MembershipStripe } from '../../app/Actions/Loyalty/membership-pass'
-import { activateMembershipPass, activePass, cancelMembershipPass, confirmMembershipCheckout, membershipPassBilling, syncMembershipSubscription } from '../../app/Actions/Loyalty/membership-pass'
+import { activateMembershipPass, activePass, cancelMembershipPass, confirmMembershipCheckout, membershipPassBilling, syncMembershipSubscription, syncOverduePasses } from '../../app/Actions/Loyalty/membership-pass'
+import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
 import { receiveShareBillingWebhook } from '../../app/Actions/Csa/billing'
 import { assertDatabaseHas, refreshDatabase } from '../support/database'
 
@@ -320,6 +321,46 @@ describe('one account pays for one pass', () => {
     const { userId, stripe, first } = await suspendedMember()
     expect(await cancelMembershipPass(userId, stripe.provider, now)).toEqual({ ok: true, endsAt: null })
     expect(stripe.ended).toEqual([{ id: first.id, credit: false }])
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'cancelled' })
+  })
+})
+
+describe('a period that ends without word from Stripe', () => {
+  const after = periodEnd * 1000 + 3600_000
+
+  async function overdueMember() {
+    const userId = seedUser()
+    const stripe = fakeStripe()
+    await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)
+    const sub = stripe.pay('cs_test_coop1')
+    await syncMembershipSubscription(sub, now, stripe.provider)
+    return { userId, stripe, sub }
+  }
+
+  test('a renewal whose webhook was missed goes on, and can still be cancelled', async () => {
+    const { userId, stripe, sub } = await overdueMember()
+    await runMarketplaceHousekeeping(new Date(after))
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'active' })
+    expect(await activePass(userId, after)).toBeNull()
+
+    const renewed = { ...sub, items: { ...sub.items, data: [{ current_period_end: periodEnd + 30 * 86_400 }] } } as unknown as Stripe.Subscription
+    stripe.subscriptions.set(sub.id, renewed)
+    expect(await syncOverduePasses(after, stripe.provider)).toEqual({ synced: 1, unresolved: 0 })
+    expect(await activePass(userId, after)).toMatchObject({ active: true })
+    expect(await syncOverduePasses(after, stripe.provider)).toEqual({ synced: 0, unresolved: 0 })
+    expect(await cancelMembershipPass(userId, stripe.provider, after)).toMatchObject({ ok: true })
+    expect(stripe.subscriptions.get(sub.id)?.cancel_at_period_end).toBe(true)
+  })
+
+  test('one Stripe ended or no longer knows is closed, and an outage changes nothing', async () => {
+    const { userId, stripe, sub } = await overdueMember()
+    const retrieve = stripe.provider.retrieveSubscription
+    stripe.provider.retrieveSubscription = async () => { throw new Error('Stripe is down') }
+    expect(await syncOverduePasses(after, stripe.provider)).toEqual({ synced: 0, unresolved: 1 })
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'active' })
+    stripe.provider.retrieveSubscription = retrieve
+    stripe.subscriptions.set(sub.id, { ...sub, status: 'canceled' } as Stripe.Subscription)
+    expect(await syncOverduePasses(after, stripe.provider)).toEqual({ synced: 1, unresolved: 0 })
     assertDatabaseHas('membership_passes', { user_id: userId, status: 'cancelled' })
   })
 })
