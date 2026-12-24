@@ -6,11 +6,11 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { nativeMoney } from '../../resources/functions/native-api'
 import { orderDayLabel, orderSlotLabel } from '../../app/Shared/order-time'
 import { acceptanceCopy, acceptanceLocales } from './support/locales'
-import { buyerSchedule, dish, restaurant, slug } from './support/demo-kitchen'
+import { buyerSchedule, dish, iosDishSteps, restaurant, slug } from './support/demo-kitchen'
 import { openIosDestination } from './support/ios-navigation'
 
 export async function prepareIosLocalization(database: Database, origin: string, languages: readonly AcceptanceLocale[] = acceptanceLocales) {
-  const schedule = await buyerSchedule(origin)
+  const [schedule, addDish] = await Promise.all([buyerSchedule(origin), iosDishSteps(origin)])
   const dayControl = `native-schedule-day-${schedule.date}`
   const slotControl = `native-schedule-slot-${schedule.slot}`
   const orders: Array<{ locale: string, id: number, code: string, totalCents: number, scheduledFor: string }> = []
@@ -53,8 +53,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       { command: 'valueid', id: 'native-menu-search', text: dish },
       { command: 'return' },
       { command: 'expectexact', text: dish, seconds: 25 },
-      { command: 'scrollto', text: copy.t('cart.add') },
-      { command: 'tapexact', text: copy.t('cart.add') },
+      ...addDish(copy.t('cart.add')),
       { command: 'labelid', id: 'native-dish-add-cta', text: copy.t('native.basket.add') },
       { command: 'tapid', text: 'native-dish-add-cta' },
       // A failed assertion retains the accessibility tree, including offscreen controls.

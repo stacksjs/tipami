@@ -78,7 +78,7 @@ const buyer = includesJourney('buyer') ? await prepareBuyerSessionJourney(databa
 const localization = includesJourney('localization') ? await prepareIosLocalization(database, origin, language ? [language] : acceptanceLocales) : undefined
 const community = requestedJourney === 'community' ? await prepareIosCommunity(origin) : null
 const groupOrder = requestedJourney === 'group-order' ? await prepareIosGroupOrder(origin) : undefined
-const offline = requestedJourney === 'offline' ? prepareIosOfflineCatalog(language ? [language] : acceptanceLocales) : undefined
+const offline = requestedJourney === 'offline' ? await prepareIosOfflineCatalog(origin, language ? [language] : acceptanceLocales) : undefined
 const referral = requestedJourney === 'referral' ? await prepareIosReferral(databasePath, origin) : undefined
 const orderSupport = requestedJourney === 'order-support' ? await prepareIosOrderSupport(databasePath, origin) : undefined
 let device: string | undefined

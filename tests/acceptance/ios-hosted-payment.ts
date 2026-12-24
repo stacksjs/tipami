@@ -9,7 +9,7 @@ import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import mobile from '../../config/mobile'
 import { nativeMoney } from '../../resources/functions/native-api'
-import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './support/demo-kitchen'
+import { buyerSchedule, city, confirmation, dish, iosDishSteps, restaurant, slug, street } from './support/demo-kitchen'
 import { groupFundingCard, waitForGroupSettlement } from './hosted-group'
 import { hostedGroup } from './ios-hosted-group'
 import { createHostedPaymentHandoffTracker } from './ios-hosted-payment-probes'
@@ -45,7 +45,7 @@ const total = 1_103
 const tip = 200
 const buyerEmail = 'customer@tipami.test'
 const note = 'iOS checkout QA ' + crypto.randomUUID().slice(0, 8)
-const schedule = await buyerSchedule(origin)
+const [schedule, addDish] = await Promise.all([buyerSchedule(origin), iosDishSteps(origin)])
 const notice = await fetch(origin + '/api/payment/notice', { redirect: 'error', signal: AbortSignal.timeout(20_000) })
 assert.equal(notice.status, 200)
 assert.equal((await notice.json()).data?.sandbox, true, 'Use the hosted Stripe sandbox')
@@ -127,8 +127,7 @@ const steps: SimulatorStep[] = group?.steps ?? [
   { command: 'openurl', url: `tipami://places/${slug}` },
   { command: 'expectexact', text: restaurant, seconds: 35 },
   ...enter('native-menu-search', dish),
-  { command: 'scrollto', text: 'Add' },
-  { command: 'tapexact', text: 'Add' },
+  ...addDish('Add'),
   { command: 'labelid', id: 'native-dish-add-cta', text: 'Add to basket' },
   { command: 'tapid', text: 'native-dish-add-cta' },
   ...press('native-review-checkout'),

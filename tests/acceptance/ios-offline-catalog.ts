@@ -4,11 +4,12 @@ import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { acceptanceCopy } from './support/locales'
-import { dish, restaurant, slug } from './support/demo-kitchen'
+import { dish, iosDishSteps, restaurant, slug } from './support/demo-kitchen'
 import { openIosDestination } from './support/ios-navigation'
 import { createOfflineCatalogProbe } from './offline-catalog'
 
-export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
+export async function prepareIosOfflineCatalog(origin: string, locales: readonly AcceptanceLocale[]) {
+  const addDish = await iosDishSteps(origin)
   const steps: SimulatorStep[] = []
   const checkpoints = new Map<string, () => void | Promise<void>>()
   const probe = createOfflineCatalogProbe()
@@ -120,8 +121,7 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
     { command: 'valueid', id: 'native-menu-search', text: dish },
     { command: 'return' },
     { command: 'expectexact', text: dish, seconds: 25 },
-    { command: 'scrollto', text: menuCopy.t('cart.add') },
-    { command: 'tapexact', text: menuCopy.t('cart.add') },
+    ...addDish(menuCopy.t('cart.add')),
     { command: 'tapid', text: 'native-dish-add-cta' },
     { command: 'expectexact', text: basket, seconds: 20 },
     { command: 'tapid', text: 'native-review-checkout' },

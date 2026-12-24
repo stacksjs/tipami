@@ -2,6 +2,38 @@ import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import { acceptanceCopy, acceptanceLocales } from '../acceptance/support/locales'
 import { prepareIosLocalization } from '../acceptance/ios-localization'
+import { prepareIosOfflineCatalog } from '../acceptance/ios-offline-catalog'
+import { dish } from '../acceptance/support/demo-kitchen'
+
+function demoKitchen(request: Request, days: Array<{ date: string, slots: string[] }>): Response {
+  return Response.json({ data: new URL(request.url).pathname.endsWith('/menu')
+    ? { sections: [{ items: [{ id: 2, name: dish }] }] }
+    : { days, timeZone: 'Europe/Amsterdam' } })
+}
+
+test('the iPhone journeys open the dish by its own button, never the first text containing "Add"', async () => {
+  const slot = new Date(Date.now() + 3 * 86400000).toISOString()
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: request => demoKitchen(request, [{ date: slot.slice(0, 10), slots: [slot] }]) })
+  const database = new Database(':memory:')
+  try {
+    const labels = acceptanceLocales.map(locale => acceptanceCopy(locale).t('cart.add'))
+    const localized = await prepareIosLocalization(database, server.url.origin)
+    const offline = await prepareIosOfflineCatalog(server.url.origin, acceptanceLocales)
+    for (const { steps } of [localized, offline]) {
+      expect(steps.filter(step => step.command === 'scrollto' && labels.includes(step.text))).toEqual([])
+      const scrolled = steps.findIndex(step => step.command === 'scrollto' && step.text === 'native-menu-item-action-2')
+      expect(scrolled).toBeGreaterThan(-1)
+      const [label, tap] = steps.slice(scrolled + 1, scrolled + 3)
+      expect(label).toMatchObject({ command: 'labelid', id: 'native-menu-item-action-2' })
+      expect(labels).toContain((label as { text: string }).text)
+      expect(tap).toEqual({ command: 'tapid', text: 'native-menu-item-action-2' })
+    }
+  }
+  finally {
+    database.close()
+    server.stop(true)
+  }
+})
 
 test('localized pickups confirm each submission, including the Dutch retry, and leave backgrounded review unsent', async () => {
   const slot = new Date(Date.now() + 3 * 86400000).toISOString()
@@ -9,7 +41,7 @@ test('localized pickups confirm each submission, including the Dutch retry, and 
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: () => Response.json({ data: { days, timeZone: 'Europe/Amsterdam' } }),
+    fetch: request => demoKitchen(request, days),
   })
   const database = new Database(':memory:')
   try {
@@ -40,7 +72,7 @@ test('iOS distinguishes unsent Dutch checkout from receipt reads after confirmat
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: () => Response.json({ data: { days: [{ date: slot.slice(0, 10), slots: [slot] }], timeZone: 'Europe/Amsterdam' } }),
+    fetch: request => demoKitchen(request, [{ date: slot.slice(0, 10), slots: [slot] }]),
   })
   const database = new Database(':memory:')
   try {
