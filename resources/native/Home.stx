@@ -401,17 +401,20 @@ onMount(() => {
       </View>
     </ScrollView>
 
-    <Pressable
-      testID="native-home-search"
-      :class="ui.searchRow"
-      @click="craft.navigation.open('/search?region=' + encodeURIComponent(regionSlug()))"
-    >
-      <Icon symbol="magnifyingglass" class="h-5 w-5 text-fg-soft" />
-      <Text class="flex-1 text-[17px] text-fg-soft" :text="copy.t('search_hub.placeholder')" />
+    <!-- Side by side, never one inside the other: a press reaches every Pressable around it. -->
+    <View :class="ui.searchRow">
+      <Pressable
+        class="flex-1 flex-row gap-3 items-center min-h-[52px]"
+        testID="native-home-search"
+        @click="craft.navigation.open('/search?region=' + encodeURIComponent(regionSlug()))"
+      >
+        <Icon symbol="magnifyingglass" class="h-5 w-5 text-fg-soft" />
+        <Text class="flex-1 text-[17px] text-fg-soft" :text="copy.t('search_hub.placeholder')" />
+      </Pressable>
       <Pressable class="items-center justify-center h-11 w-11 bg-accent-soft rounded-[11px]" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
         <Icon symbol="cart.fill" :class="ui.iconGlyphAccent" />
       </Pressable>
-    </Pressable>
+    </View>
 
     <ScrollView horizontal class="mt-3 px-4" showsHorizontalScrollIndicator="false" testID="native-home-quick-categories">
       <View class="flex-row gap-2">
