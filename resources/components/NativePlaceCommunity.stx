@@ -61,7 +61,7 @@ function replies(question: CommunityQuestion) {
 
 <Text :class="ui.sectionHeader" :text="title()" testID="native-place-community-title" />
 <View :show="signedIn()" :class="ui.card" class="gap-2.5">
-  <TextInput :class="ui.input" maxLength="300" :placeholder="t('community.ask_placeholder')" :value="askDraft()" @input="emit('askDraft', nativeInputText($event))" testID="native-community-ask-input" />
+  <TextInput :class="ui.input" maxLength="300" :accessibilityLabel="t('community.ask_placeholder')" :placeholder="t('community.ask_placeholder')" :value="askDraft()" @input="emit('askDraft', nativeInputText($event))" testID="native-community-ask-input" />
   <Button :disabled="busy() || loading() || askDraft().trim().length < 8" :class="ui.action" :title="t('community.ask')" testID="native-community-ask" @click="emit('ask')" />
 </View>
 <Pressable :show="!signedIn() && !loading()" :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" testID="native-community-sign-in" @click="emit('signIn')">
@@ -110,7 +110,7 @@ function replies(question: CommunityQuestion) {
         </Pressable>
       </View>
       <View :if="answeringId() === question.id" class="gap-2">
-        <TextInput :class="ui.textarea" multiline="true" maxLength="1000" :placeholder="t('community.answer_placeholder')" :value="answerDraft()" @input="emit('answerDraft', nativeInputText($event))" :testID="'native-community-reply-input-' + question.id" />
+        <TextInput :class="ui.textarea" multiline="true" maxLength="1000" :accessibilityLabel="t('community.answer_placeholder')" :placeholder="t('community.answer_placeholder')" :value="answerDraft()" @input="emit('answerDraft', nativeInputText($event))" :testID="'native-community-reply-input-' + question.id" />
         <Button :disabled="busy() || loading() || answerDraft().trim().length < 2" :class="ui.action" :title="t('community.answer')" :testID="'native-community-reply-submit-' + question.id" @click="emit('reply', question.id)" />
       </View>
     </View>

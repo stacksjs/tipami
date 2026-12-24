@@ -101,10 +101,10 @@ function pickDiet(id: MenuDietFilter) {
   />
   <ScrollView horizontal showsHorizontalScrollIndicator="false" testID="native-menu-diet-filters">
     <View class="flex-row gap-2">
-      <Pressable :class="diet() === 'all' ? ui.chipActive : ui.chip" @click="pickDiet('all')">
+      <Pressable :class="diet() === 'all' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: diet() === 'all' }" @click="pickDiet('all')">
         <Text :class="diet() === 'all' ? ui.chipActiveText : ui.chipText" :text="t('studio.all')" />
       </Pressable>
-      <Pressable :for="filter in dietFilters" :key="filter.id" :class="diet() === filter.id ? ui.chipActive : ui.chip" @click="pickDiet(filter.id)">
+      <Pressable :for="filter in dietFilters" :key="filter.id" :class="diet() === filter.id ? ui.chipActive : ui.chip" :accessibilityState="{ selected: diet() === filter.id }" @click="pickDiet(filter.id)">
         <Text :class="diet() === filter.id ? ui.chipActiveText : ui.chipText" :text="t(filter.label)" />
       </Pressable>
     </View>

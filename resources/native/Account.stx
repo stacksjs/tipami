@@ -540,7 +540,7 @@ onMount(() => {
 
       <TextInput
         :class="ui.input"
-        :placeholder="copy.t('home.subscribe_label')"
+        :accessibilityLabel="copy.t('home.subscribe_label')" :placeholder="copy.t('home.subscribe_label')"
         keyboardType="email-address"
         autoCapitalize="none"
         x-model="email"
@@ -548,7 +548,7 @@ onMount(() => {
       />
       <TextInput
         :class="ui.input"
-        :placeholder="copy.t('account.password')"
+        :accessibilityLabel="copy.t('account.password')" :placeholder="copy.t('account.password')"
         secureTextEntry="true"
         x-model="password"
         testID="native-account-password"
@@ -656,6 +656,7 @@ onMount(() => {
           </View>
           <Pressable
             :class="taster.isFollowing ? ui.chipActive : ui.chip"
+            :accessibilityState="{ selected: Boolean(taster.isFollowing) }"
             :disabled="followBusyHandle() === taster.handle"
             @click="toggleSuggestedFollow(taster.handle, taster.isFollowing)"
           >

@@ -97,13 +97,14 @@ function dayLabel(): string {
           :for="slot in slots()"
           :key="slot.time"
           :class="selected() === slot.time ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: selected() === slot.time }"
           @click="emit('slot', slot.time)"
         >
           <Text :class="selected() === slot.time ? ui.chipActiveText : ui.chipText" :text="slot.label" />
         </Pressable>
       </View>
     </ScrollView>
-    <TextInput :class="ui.input" :placeholder="t('account.your_name')" :value="guestName()" @input="emit('guestName', nativeInputText($event))" testID="native-res-guest-name" />
+    <TextInput :class="ui.input" :accessibilityLabel="t('account.your_name')" :placeholder="t('account.your_name')" :value="guestName()" @input="emit('guestName', nativeInputText($event))" testID="native-res-guest-name" />
     <Text :show="error()" :text="error()" :class="ui.danger" />
     <Button :class="ui.action" :disabled="busy()" :title="t('dine_out.confirm_cta')" testID="native-res-submit" @click="emit('submit')" />
   </View>

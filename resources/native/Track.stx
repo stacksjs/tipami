@@ -1461,7 +1461,7 @@ onMount(() => {
             <View :show="changeKind() === 'tip'" class="gap-2">
               <Text :text="(changeAccount()?.tipCents ?? 0) > 0 ? copy.t('order_changes.tip_already', { amount: changeMoney(changeAccount()?.tipCents ?? 0) }) : copy.t('order_changes.tip_none')" :class="ui.caption" />
               <View class="flex-row flex-wrap gap-2">
-                <Pressable :for="preset in changeTipPresets()" :key="preset.percent" :class="changeTipPercent() === preset.percent ? ui.chipActive : ui.chip"
+                <Pressable :for="preset in changeTipPresets()" :key="preset.percent" :class="changeTipPercent() === preset.percent ? ui.chipActive : ui.chip" :accessibilityState="{ selected: changeTipPercent() === preset.percent }"
                   :disabled="changeSubmitting()" :testID="'native-track-change-tip-' + preset.percent" @click="chooseChangeTip(preset.percent, preset.cents)"
                 >
                   <Text :class="changeTipPercent() === preset.percent ? ui.chipActiveText : ui.chipText" :text="preset.percent + '% · ' + changeMoney(preset.cents)" />
@@ -1475,7 +1475,7 @@ onMount(() => {
 
             <View :show="changeKind() === 'address'" class="gap-2">
               <Text :text="copy.t('order_changes.address_saved')" :class="ui.body" class="font-semibold" />
-              <Pressable :for="address in changeAddresses()" :key="address.id" :class="changeAddressId() === address.id ? ui.chipActive : ui.chip"
+              <Pressable :for="address in changeAddresses()" :key="address.id" :class="changeAddressId() === address.id ? ui.chipActive : ui.chip" :accessibilityState="{ selected: changeAddressId() === address.id }"
                 :disabled="changeSubmitting()" :testID="'native-track-change-address-' + address.id" @click="chooseChangeAddress(address.id)"
               >
                 <Text :class="changeAddressId() === address.id ? ui.chipActiveText : ui.chipText" :text="address.label + ' · ' + address.line" />

@@ -259,6 +259,7 @@ onMount(() => {
           <Pressable
             class="flex-1"
             :class="activeSection() === 'config' ? ui.chipActive : ui.chip"
+            :accessibilityState="{ selected: activeSection() === 'config' }"
             testID="native-admin-tab-config"
             @click="activeSection.set('config')"
           >
@@ -267,6 +268,7 @@ onMount(() => {
           <Pressable
             class="flex-1"
             :class="activeSection() === 'claims' ? ui.chipActive : ui.chip"
+            :accessibilityState="{ selected: activeSection() === 'claims' }"
             testID="native-admin-tab-claims"
             @click="activeSection.set('claims')"
           >
@@ -296,27 +298,27 @@ onMount(() => {
             <Text :text="copy.t('desktop_app.ops_thresholds_title')" class="font-semibold text-[18px] text-fg" />
             <View class="gap-1.5">
               <Text :text="copy.t('tipami_features.admin_loyalty_target')" :class="ui.caption" />
-              <TextInput :class="ui.input" keyboardType="number-pad" :value="loyaltyTarget" @input="loyaltyTarget.set($event)" />
+              <TextInput :accessibilityLabel="copy.t('tipami_features.admin_loyalty_target')" :class="ui.input" keyboardType="number-pad" :value="loyaltyTarget" @input="loyaltyTarget.set($event)" />
             </View>
             <View class="gap-1.5">
               <Text :text="copy.t('tipami_features.admin_loyalty_percent')" :class="ui.caption" />
-              <TextInput :class="ui.input" keyboardType="number-pad" :value="loyaltyPercent" @input="loyaltyPercent.set($event)" />
+              <TextInput :accessibilityLabel="copy.t('tipami_features.admin_loyalty_percent')" :class="ui.input" keyboardType="number-pad" :value="loyaltyPercent" @input="loyaltyPercent.set($event)" />
             </View>
             <View class="gap-1.5">
               <Text :text="copy.t('tipami_features.admin_surplus_min')" :class="ui.caption" />
-              <TextInput :class="ui.input" keyboardType="number-pad" :value="surplusMinDiscount" @input="surplusMinDiscount.set($event)" />
+              <TextInput :accessibilityLabel="copy.t('tipami_features.admin_surplus_min')" :class="ui.input" keyboardType="number-pad" :value="surplusMinDiscount" @input="surplusMinDiscount.set($event)" />
             </View>
             <View class="gap-1.5">
               <Text :text="copy.t('tipami_features.admin_locals_five')" :class="ui.caption" />
-              <TextInput :class="ui.input" keyboardType="number-pad" :value="localsMinFiveStar" @input="localsMinFiveStar.set($event)" />
+              <TextInput :accessibilityLabel="copy.t('tipami_features.admin_locals_five')" :class="ui.input" keyboardType="number-pad" :value="localsMinFiveStar" @input="localsMinFiveStar.set($event)" />
             </View>
             <View class="gap-1.5">
               <Text :text="copy.t('tipami_features.admin_ref_usd')" :class="ui.caption" />
-              <TextInput :class="ui.input" keyboardType="number-pad" :value="merchantBonusUsd" @input="merchantBonusUsd.set($event)" />
+              <TextInput :accessibilityLabel="copy.t('tipami_features.admin_ref_usd')" :class="ui.input" keyboardType="number-pad" :value="merchantBonusUsd" @input="merchantBonusUsd.set($event)" />
             </View>
             <View class="gap-1.5">
               <Text :text="copy.t('tipami_features.admin_ref_eur')" :class="ui.caption" />
-              <TextInput :class="ui.input" keyboardType="number-pad" :value="merchantBonusEur" @input="merchantBonusEur.set($event)" />
+              <TextInput :accessibilityLabel="copy.t('tipami_features.admin_ref_eur')" :class="ui.input" keyboardType="number-pad" :value="merchantBonusEur" @input="merchantBonusEur.set($event)" />
             </View>
             <Button
               :class="ui.action"

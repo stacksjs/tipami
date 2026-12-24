@@ -177,6 +177,7 @@ onMount(() => {
           :key="entry.slug"
           :testID="'native-community-region-' + entry.slug"
           :class="regionSlug() === entry.slug ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: regionSlug() === entry.slug }"
           @click="switchRegion(entry.slug)"
         >
           <Text :class="regionSlug() === entry.slug ? ui.chipActiveText : ui.chipText" :text="entry.name" />
@@ -188,6 +189,7 @@ onMount(() => {
       <Pressable
         testID="native-community-everyone"
         :class="scope() === 'everyone' ? ui.chipActive : ui.chip"
+        :accessibilityState="{ selected: scope() === 'everyone' }"
         @click="switchScope('everyone')"
       >
         <Text :class="scope() === 'everyone' ? ui.chipActiveText : ui.chipText" :text="copy.t('social.scope_everyone')" />
@@ -195,6 +197,7 @@ onMount(() => {
       <Pressable
         testID="native-community-following"
         :class="scope() === 'following' ? ui.chipActive : ui.chip"
+        :accessibilityState="{ selected: scope() === 'following' }"
         @click="switchScope('following')"
       >
         <Text :class="scope() === 'following' ? ui.chipActiveText : ui.chipText" :text="copy.t('social.scope_following')" />
@@ -231,6 +234,7 @@ onMount(() => {
             <Pressable
               :show="!taster.isMe"
               :class="taster.isFollowing ? ui.chipActive : ui.pill"
+              :accessibilityState="{ selected: Boolean(taster.isFollowing) }"
               :disabled="busyHandle() === taster.handle"
               @click="toggleFollow(taster)"
             >
@@ -304,7 +308,7 @@ onMount(() => {
         </View>
         <Text :show="item.excerpt" :text="item.excerpt" class="leading-relaxed text-[15px] text-fg-strong" />
         <View :show="item.kind === 'review'" class="flex-row gap-3 items-center justify-between pt-3 border-line border-t">
-          <Pressable :show="item.reviewId" :class="item.voted ? ui.chipActive : ui.pill" :disabled="votingId() === item.reviewId" @click="toggleHelpful(item)">
+          <Pressable :show="item.reviewId" :class="item.voted ? ui.chipActive : ui.pill" :accessibilityState="{ selected: Boolean(item.voted) }" :disabled="votingId() === item.reviewId" @click="toggleHelpful(item)">
             <Text :class="item.voted ? ui.chipActiveText : ui.pillText" :text="helpfulText(item)" />
           </Pressable>
           <Pressable :show="item.place" @click="openPlace(item.place.slug)">

@@ -1201,6 +1201,7 @@ onMount(() => {
           <Text :class="ui.titleStrong" :text="copy.t('order.address')" />
           <Pressable :for="address in addresses()" :key="address.id"
             :class="savedAddress()?.id === address.id ? ui.chipActive : ui.chip"
+            :accessibilityState="{ selected: savedAddress()?.id === address.id }"
             @click="chooseAddress(address)"
           >
             <Text :class="savedAddress()?.id === address.id ? ui.chipActiveText : ui.chipText" :text="address.label + ' · ' + address.line" />
@@ -1259,7 +1260,7 @@ onMount(() => {
 
         <View :show="fulfilment() === 'dine_in'" class="gap-2">
           <Text :class="ui.titleStrong" :text="copy.t('native.table.title')" />
-          <TextInput :class="ui.input" :placeholder="copy.t('native.checkout.table_code')" x-model="tableCode" />
+          <TextInput :class="ui.input" :accessibilityLabel="copy.t('native.checkout.table_code')" :placeholder="copy.t('native.checkout.table_code')" x-model="tableCode" />
           <Text :class="ui.caption" :text="copy.t('native.checkout.table_bill_help')" />
         </View>
 
@@ -1320,7 +1321,7 @@ onMount(() => {
             <TextInput :class="ui.input" maxLength="80" :placeholder="copy.t('cart.gift_recipient')" :accessibilityLabel="copy.t('cart.gift_recipient')" x-model="giftRecipient" testID="native-checkout-gift-recipient" />
             <TextInput :class="ui.input" keyboardType="phone-pad" maxLength="32" :placeholder="copy.t('cart.gift_phone')" :accessibilityLabel="copy.t('cart.gift_phone')" x-model="contactPhone" testID="native-checkout-gift-phone" />
           </View>
-          <TextInput :class="ui.textarea" multiline="true" maxLength="300" :placeholder="copy.t('cart.gift_placeholder')" x-model="giftMessage" testID="native-checkout-gift-message" />
+          <TextInput :class="ui.textarea" multiline="true" maxLength="300" :accessibilityLabel="copy.t('cart.gift_placeholder')" :placeholder="copy.t('cart.gift_placeholder')" x-model="giftMessage" testID="native-checkout-gift-message" />
         </View>
 
         <View class="gap-1.5">

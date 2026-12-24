@@ -268,10 +268,10 @@ onMount(() => {
 
     <View :show="person()?.isMe && editing()" :class="ui.card" class="gap-3 mt-3" testID="native-person-edit-form">
       <Text :text="copy.t('profile.bio_label')" :class="ui.caption" />
-      <TextInput :class="ui.textarea" multiline="true" maxLength="280" :placeholder="copy.t('profile.bio_placeholder')" x-model="bio" testID="native-person-bio" />
+      <TextInput :class="ui.textarea" multiline="true" maxLength="280" :accessibilityLabel="copy.t('profile.bio_label')" :placeholder="copy.t('profile.bio_placeholder')" x-model="bio" testID="native-person-bio" />
       <Text :text="copy.t('profile.city_label')" :class="ui.caption" />
-      <TextInput :class="ui.input" maxLength="80" x-model="city" testID="native-person-city" />
-      <Pressable class="flex-row gap-3 items-center justify-between py-1" testID="native-person-public" @click="isPublic.set(!isPublic())">
+      <TextInput :accessibilityLabel="copy.t('profile.city_label')" :class="ui.input" maxLength="80" x-model="city" testID="native-person-city" />
+      <Pressable class="flex-row gap-3 items-center justify-between py-1" :accessibilityState="{ checked: isPublic() }" testID="native-person-public" @click="isPublic.set(!isPublic())">
         <View class="flex-1 gap-0.5">
           <Text :text="copy.t('profile.public_label')" :class="ui.title" />
           <Text :text="copy.t('profile.public_hint')" :class="ui.caption" />
