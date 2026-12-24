@@ -867,6 +867,8 @@ courier:
   tips: Trinkgeld
   away: "{distance} entfernt"
   not_a_courier: Dieses Konto fährt keine Bestellungen aus.
+  console_failed: "Die Kurieransicht konnte nicht geladen werden."
+  shift_failed: "Deine Schicht konnte nicht geändert werden. Versuche es erneut."
 
 footer:
   tagline: "Dein Freund fürs Essen. Restaurants, Cafés und Höfe in {regions}."
@@ -1005,6 +1007,10 @@ kitchen:
   stale: "Seit {time} nicht aktualisiert. Diese Bestellungen sind vielleicht nicht mehr aktuell. Neuer Versuch läuft."
   signed_out: "Du wurdest abgemeldet, daher steht diese Übersicht seit {time} still. Melde dich erneut an, um neue Bestellungen zu sehen."
   board_failed: "Die Übersicht konnte nicht geladen werden."
+  sound_blocked: "Dein Browser hält den Ton zurück. Tippe irgendwohin, um ihn zu erlauben."
+  new_order: "Neue Bestellung #{id}"
+  new_orders: "{count} neue Bestellungen: {orders}"
+  sound: "Ton bei neuen Bestellungen"
 
 review_code:
   title: "QR-Code für Bewertungen"
@@ -1175,6 +1181,8 @@ manage:
   share_plan_opened: "Abo-Plan für Mitglieder geöffnet."
   share_plan_paused: "Für neue Mitglieder geschlossen. Bestehende Mitglieder bekommen ihre Kisten weiter."
   load_failed: "Dein Restaurant konnte nicht geladen werden."
+  fulfilment_failed: "Die Bestellarten konnten nicht geändert werden. Versuche es erneut."
+  season_load_failed: "Deine Hofsaison konnte nicht geladen werden."
 
 admin:
   title: Betrieb
@@ -2019,18 +2027,7 @@ operator:
 # Die Saison aus Sicht des Hofes: Kisten zu packen, und für wen.
 season:
   title: Die Saison
-  boxes_next: Kisten zu packen
-  members_active: Mitglieder
-  members_paused: pausiert
-  per_box: "{amount} pro Kiste"
-  active_count: "{count} in diesem Abo"
-  paused_count: "{count} pausiert"
-  next_box: "Nächste Kiste {date}"
   paused_until: "Pausiert bis {date}"
-  boxes_delivered: "{count} geliefert"
-  member_unnamed: Ein Mitglied
-  status_active: Aktiv
-  status_paused: Pausiert
 
 server_setup:
   title: 'Auf diesem Server nicht eingerichtet'
@@ -2775,6 +2772,8 @@ studio:
   back_home: "Zur Startseite"
   browse_discover: "Orte entdecken"
   closed_to_new: "Für neue Mitglieder geschlossen"
+  name_required: "Gib der Kiste einen Namen."
+  price_range: "Gib einen Preis von {min} bis {max} ein."
 
 activity:
   title_lead: "Neues"
@@ -3604,7 +3603,7 @@ order_flow:
   home_filter_offers: Angebote
   home_filter_fast: Unter 30 Min.
   home_filter_best: Top bewertet
-  home_pass_toast: "Spare {percent}% beim Jahres-Co-op-Pass"
+  home_pass_toast: "Co-op-Pass: keine Grundliefergebühr bei Bestellungen ab {min}"
 
 location:
   pick_city: Stadt oder Land wählen
@@ -3806,6 +3805,10 @@ merchant_growth:
   remove_photo: "Foto entfernen"
   confirm_remove_photo: "Dieses Foto endgültig entfernen?"
   photo_removed: "Foto entfernt."
+  analytics_load_failed: "Die letzten 30 Tage konnten nicht geladen werden."
+  printer_load_failed: "Der gespeicherte Drucker konnte nicht geladen werden und lässt sich gerade nicht ändern."
+  waitlist_load_failed: "Die Warteliste konnte nicht geladen werden und lässt sich gerade nicht ändern."
+  photos_load_failed: "Deine Fotos konnten nicht geladen werden."
 
 membership_pass:
   unavailable: Der Co-op-Pass ist gerade nicht verfügbar.
@@ -3814,6 +3817,27 @@ membership_pass:
   not_confirmed: Stripe hat die Zahlung für den Co-op-Pass noch nicht bestätigt.
   subscription_taken: Dieses Abo gehört zu einem anderen Konto.
   cancel_failed: Der Co-op-Pass konnte nicht gekündigt werden. Versuch es noch einmal.
+  load_failed: "Dein Co-op-Pass konnte nicht geladen werden."
+  benefits: "Bei Bestellungen ab {min}: keine Grundliefergebühr, {percent}% weniger Servicegebühr und kostenlose Prioritätslieferung. Entfernungsgebühren können weiterhin anfallen."
+  renews: "Verlängert sich am {date} für {price}."
+  ends: "Endet am {date}. Es wird nichts mehr abgebucht, und danach kannst du wieder beitreten."
+  demo_until: "Kostenloser Demo-Pass bis {date}. Er endet von selbst."
+  renewing: "Dein bezahlter Monat ist am {date} zu Ende gegangen. Der Pass geht weiter, sobald Stripe die Verlängerung bestätigt."
+  suspended: "Die letzte Zahlung hat nicht geklappt, deshalb ruht der Pass. Zahle noch einmal, um einen neuen Monat zu starten, oder beende den Pass."
+  status_ends: "Endet bald"
+  status_renewing: "Verlängerung offen"
+  status_suspended: "Zahlung fehlgeschlagen"
+  pay_again: "Noch einmal zahlen"
+  check_again: "Zahlung noch einmal prüfen"
+  joined: "Dein Co-op-Pass ist aktiv."
+  cancel: "Pass kündigen"
+  cancel_later: "Du behältst den Pass bis {date}. Danach endet er, und es wird nichts mehr abgebucht."
+  cancel_now: "Der Pass endet sofort, und es wird nichts mehr abgebucht."
+  cancel_yes: "Ja, Pass kündigen"
+  cancel_no: "Pass behalten"
+  cancelled: "Der Pass ist gekündigt."
+  cancelled_until: "Gekündigt. Du behältst den Pass bis {date}."
+  cancel_renewing: "Der Pass verlängert sich nicht mehr. Wenn Stripe schon einen neuen Monat abgebucht hat, behältst du den Pass bis zu dessen Ende."
 
 order_errors:
   business_required: "Eine Bestellung braucht ein Geschäft."
@@ -3997,6 +4021,10 @@ owner_dash:
   feature_waitlist: "Live-Warteliste vor Ort"
   feature_waitlist_hint: "Laufkundschaft kann sich online auf die Warteliste setzen"
   load_failed: "Deine gespeicherte Geschichte und Stempelkarte konnten nicht geladen werden und lassen sich gerade nicht ändern."
+  features_load_failed: "Die Funktionseinstellungen konnten nicht geladen werden."
+  bags_load_failed: "Die Retter-Tüten konnten nicht geladen werden."
+  bags_empty: "Noch keine Retter-Tüten eingestellt."
+  referrals_load_failed: "Deine Empfehlungen konnten nicht geladen werden."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
@@ -4275,3 +4303,36 @@ payment_reversals:
   handled: "Als erledigt markieren"
   handled_confirm: "Der Eintrag verschwindet aus dieser Liste und kommt zurück, wenn Stripe eine Änderung meldet. Die Buchung bleibt bestehen."
   unavailable: "Dieser Eintrag wurde bereits erledigt. Aktualisiere die Liste."
+
+password_reset:
+  forgot_link: "Passwort vergessen?"
+  forgot_title: "Passwort vergessen?"
+  forgot_intro: "Gib die E-Mail-Adresse deines Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort wählst."
+  send_link: "Link senden"
+  email_invalid: "Gib deine E-Mail-Adresse ein, zum Beispiel name@example.com."
+  sent: "Wenn es zu dieser Adresse ein Konto gibt, ist ein Link dorthin unterwegs."
+  sent_hint: "Er gilt eine Stunde. Nach ein paar Minuten noch nichts da? Schau im Spam-Ordner nach. Wenn du dich mit Google oder Apple anmeldest, brauchst du kein Passwort."
+  send_again: "Andere Adresse oder noch einmal senden"
+  send_failed: "Der Link konnte nicht gesendet werden. Versuch es noch einmal."
+  too_many: "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal."
+  back_to_sign_in: "Zurück zur Anmeldung"
+  reset_title: "Neues Passwort wählen"
+  reset_intro: "Wenn du es speicherst, werden alle Geräte abgemeldet, die mit deinem Konto angemeldet sind."
+  checking: "Dein Link wird geprüft…"
+  check_failed: "Dein Link konnte nicht geprüft werden."
+  link_spent: "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an, um dein Passwort zu wählen."
+  request_new: "Neuen Link anfordern"
+  new_password: "Neues Passwort"
+  repeat_password: "Neues Passwort wiederholen"
+  password_hint: "Mindestens 8 Zeichen."
+  too_short: "Nimm mindestens 8 Zeichen."
+  mismatch: "Die beiden Passwörter sind nicht gleich."
+  refused: "Wähle ein anderes Passwort. Dieses ist zu leicht zu erraten oder wurde schon benutzt."
+  save: "Passwort speichern"
+  save_failed: "Das Passwort konnte nicht gespeichert werden. Versuch es noch einmal."
+  done: "Dein neues Passwort ist gespeichert. Melde dich damit an."
+  mail_subject: "Neues Passwort für Tipami wählen"
+  mail_intro: "Du hast ein neues Passwort für dein Tipami-Konto angefordert. Öffne diesen Link, um es zu wählen:"
+  mail_action: "Neues Passwort wählen"
+  mail_expires: "Der Link gilt einmal, in den nächsten {minutes} Minuten."
+  mail_ignore: "Das warst nicht du? Dann ignoriere diese Mail. Dein Passwort bleibt gleich."

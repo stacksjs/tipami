@@ -19,6 +19,9 @@ const slug = useReactiveProp('slug', '')
 const ui = useReactiveProp<Record<string, string>>('ui', {})
 const currency = useReactiveProp('currency', 'usd')
 
+/** Whether the saved bags and reservations were read, so an empty list means there are none. */
+const bagsLoaded = state(false)
+const bagsFailed = state(false)
 const bags = state<SurplusBagView[]>([])
 const reservations = state<SurplusReservationView[]>([])
 const bagTitle = state('')
@@ -33,23 +36,29 @@ const bagSaving = state(false)
 const redeemCodeInput = state('')
 const redeemingCode = state(false)
 
-async function loadBags(slugValue: string) {
-  const enc = encodeURIComponent(slugValue)
-  try {
-    const [sRes, resvRes] = await Promise.all([
-      apiGet(`/api/businesses/${enc}/surplus?all=1`, 'no-store'),
-      apiGet(`/api/merchant/${enc}/surplus/reservations`, 'no-store'),
-    ])
-    if (sRes.ok) {
-      const body = await sRes.json().catch(() => ({}))
-      bags.set(Array.isArray(body?.data) ? body.data : [])
-    }
-    if (resvRes.ok) {
-      const body = await resvRes.json().catch(() => ({}))
-      reservations.set(Array.isArray(body?.data) ? body.data : [])
-    }
+async function loadBags() {
+  const wanted = slug()
+  if (!wanted)
+    return
+  const enc = encodeURIComponent(wanted)
+  const read = async <T>(url: string): Promise<T[] | null> => {
+    const res = await apiGet(url, 'no-store').catch(() => null)
+    const body = res?.ok ? await res.json().catch(() => null) : null
+    return Array.isArray(body?.data) ? body.data : null
   }
-  catch {}
+  bagsFailed.set(false)
+  const [listed, reserved] = await Promise.all([
+    read<SurplusBagView>(`/api/businesses/${enc}/surplus?all=1`),
+    read<SurplusReservationView>(`/api/merchant/${enc}/surplus/reservations`),
+  ])
+  if (wanted !== slug())
+    return
+  if (listed)
+    bags.set(listed)
+  if (reserved)
+    reservations.set(reserved)
+  bagsLoaded.set(Boolean(listed && reserved))
+  bagsFailed.set(!listed || !reserved)
 }
 
 async function createBag() {
@@ -79,6 +88,9 @@ async function createBag() {
     bagTitle.set('')
     bagDesc.set('')
     showToast(ui().bagPublished, 'success')
+  }
+  catch {
+    showToast(ui().bagFailed, 'warning')
   }
   finally {
     bagSaving.set(false)
@@ -116,6 +128,9 @@ async function redeemPickupCode(codeOverride?: string) {
     redeemCodeInput.set('')
     showToast(ui().pickupMarked.replace('{code}', code), 'success')
   }
+  catch {
+    showToast(ui().pickupFailed, 'warning')
+  }
   finally {
     redeemingCode.set(false)
   }
@@ -127,7 +142,10 @@ effect(() => {
   if (!current || loadedFor === current)
     return
   loadedFor = current
-  void loadBags(current)
+  bags.set([])
+  reservations.set([])
+  bagsLoaded.set(false)
+  void loadBags()
 })
 </script>
 
@@ -183,6 +201,11 @@ effect(() => {
         <button type="submit" :disabled="bagSaving()" class="storefront-cta-small">{{ ui().rescueCreateBtn }}</button>
       </div>
     </form>
+
+    <div :if="bagsFailed()" x-cloak>
+      <ScreenState message="{{ t('owner_dash.bags_load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="loadBags()" />
+    </div>
+    <p :if="bagsLoaded() && !bags().length" x-cloak class="text-[13.5px] web-text-ink-soft">{{ t('owner_dash.bags_empty') }}</p>
 
     <div :if="reservations().length > 0" class="space-y-2">
       <p class="font-semibold text-[13px] tracking-[0.1em] uppercase web-text-ink-soft">{{ t('tipami_features.rescue_history_title') }}</p>

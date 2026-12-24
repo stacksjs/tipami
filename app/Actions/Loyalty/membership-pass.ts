@@ -449,6 +449,7 @@ async function recordMembershipSubscription(
       stripe_subscription_id: subscription.id,
       stripe_customer_id: customerId,
       ...(periodEnd != null ? { current_period_end: new Date(periodEnd).toISOString() } : {}),
+      cancel_at_period_end: subscription.cancel_at_period_end || subscription.cancel_at != null ? 1 : 0,
       updated_at: sqlNow(now),
     } as never).where('id', '=', Number(row.id)).execute()
 

@@ -33,6 +33,7 @@ const clientStrings = JSON.stringify({
   'courier.offer_title': t('courier.offer_title'),
   'courier.shift_end': t('courier.shift_end'),
   'courier.shift_start': t('courier.shift_start'),
+  'courier.shift_failed': t('courier.shift_failed'),
   'courier.vehicle_bicycle': t('courier.vehicle_bicycle'),
   'courier.vehicle_motor': t('courier.vehicle_motor'),
   'courier.vehicle_save_error': t('courier.vehicle_save_error'),
@@ -78,9 +79,15 @@ const operatorNothing = t('courier.not_a_courier')
     <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
   </div>
 
-  @include('operator-empty')
+  <div :if="!consoleFailed()">
+    @include('operator-empty')
+  </div>
 
-  <p :if="!loading() && courierId() && !denied() && !view()" class="text-[15px]">{{ t('courier.no_such_courier') }}</p>
+  <div :if="!loading() && !view() && consoleFailed()" x-cloak>
+    <ScreenState message="{{ t('courier.console_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="retryConsole()" />
+  </div>
+
+  <p :if="!loading() && courierId() && !denied() && !view() && !consoleFailed()" class="text-[15px]">{{ t('courier.no_such_courier') }}</p>
 
   {{-- On shift. --}}
   <div :if="view()">
@@ -353,7 +360,7 @@ const operatorNothing = t('courier.not_a_courier')
   import { localPath } from '../functions/local-path'
   import { restoreTracking, startTracking } from '../functions/courier-tracking'
   import { createPoller } from '../functions/polling'
-  import { ACCOUNT_CHANGED, apiGet, me, money, send } from '../functions/session'
+  import { ACCOUNT_CHANGED, accountUnavailable, apiGet, me, money, send } from '../functions/session'
 
   function awayLine(metres: number | null | undefined) {
     if (metres == null)
@@ -386,6 +393,8 @@ const operatorNothing = t('courier.not_a_courier')
   /* operator-empty links each business it lists by slug; this screen lists none. */
   const operatorLink: (slug: string) => string = () => localPath('/courier')
   const loading = state(true)
+  /* The account or the console could not be read: not the same as "no such courier". */
+  const consoleFailed = state(false)
   const error = state('')
 
   const now = state(Math.floor(Date.now() / 1000))
@@ -525,7 +534,16 @@ const operatorNothing = t('courier.not_a_courier')
   async function load() {
     const account = await me()
 
+    // Signed in, and nobody could say as whom: a failure, not a stranger.
+    if (!account && accountUnavailable()) {
+      signedIn.set(true)
+      consoleFailed.set(true)
+      loading.set(false)
+      return
+    }
+
     signedIn.set(Boolean(account))
+    consoleFailed.set(false)
 
     /*
      * The session decides who this is. The parameter is still read so an
@@ -555,6 +573,11 @@ const operatorNothing = t('courier.not_a_courier')
     }
   }
 
+  function retryConsole() {
+    loading.set(true)
+    void load()
+  }
+
   let refreshVersion = 0
   useEventListener('blur', () => pin.set(''))
   useEventListener(ACCOUNT_CHANGED, () => {
@@ -581,27 +604,39 @@ const operatorNothing = t('courier.not_a_courier')
           pinError.set('')
         }
         view.set(data)
+        consoleFailed.set(false)
+      }
+      else {
+        consoleFailed.set(true)
       }
       return response.status < 500
     }
     catch {
+      if (version === refreshVersion)
+        consoleFailed.set(true)
       return false
     }
   }
 
   async function toggleShift() {
+    if (shifting())
+      return
+    const failure = say('courier.shift_failed', 'Could not change your shift. Try again.')
     shifting.set(true)
     try {
       const response = await send(`/api/courier/${courierId()}/shift`, { online: !online() })
 
       if (!response.ok) {
-        error.set((await response.json()).message)
+        error.set((await response.json().catch(() => ({}))).message || failure)
         return
       }
 
       error.set('')
       offerError.set('')
       await refreshConsole()
+    }
+    catch {
+      error.set(failure)
     }
     finally {
       shifting.set(false)
@@ -708,6 +743,11 @@ const operatorNothing = t('courier.not_a_courier')
   const poll = createPoller({
     intervalMs: 4000,
     run: async () => {
+      // Nothing was read yet: start over, so tracking and payouts open with the console.
+      if (consoleFailed() && !view()) {
+        await load()
+        return !consoleFailed()
+      }
       if (!courierId() || denied() || responding() || shifting() || updatingStop())
         return true
       return refreshConsole()

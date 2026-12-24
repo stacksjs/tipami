@@ -29,7 +29,7 @@ Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/C
 
 ## Background Jobs and Queues
 
-Tipami runs five dedicated database-backed queues in production (`config/cloud.ts` -> `QUEUE_DRIVER=database`):
+Tipami runs six dedicated database-backed queues in production (`config/cloud.ts` -> `QUEUE_DRIVER=database`):
 
 | Job | Queue | Trigger and responsibility |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ Tipami runs five dedicated database-backed queues in production (`config/cloud.t
 | `SendKitchenOrderPush` | `order-activity` | Rings a kitchen's devices for one new order, retrying a failed send |
 | `SendKitchenEscalation` | `order-activity` | Pages a kitchen about an order it has not acknowledged; emails the restaurant's owner once when no device was reached. Retries a send that can still succeed, and fails for good when there is nobody to tell |
 | `PushOrderActivity` | `order-activity` | Updates the Live Activity on the buyer's lock screen |
+| `SendPasswordResetEmailJob` | `emails` | Sends the password reset link in the language it was asked for in, to an address that has an account |
 | `ReconcileDineShareRefund` | `dine-refunds` | Processes and verifies Stripe refunds for paid dine-in table check shares |
 | `RollCsaBoxes` | Default (scheduled) | Runs hourly in UTC via `app/Scheduler.ts`; reconciles Stripe CSA billing, resumes paused shares, and schedules boxes at `05:00` local market time |
 | `AnnounceKitchenOrders` | Default (scheduled) | Runs every 15 seconds in UTC; queues one `SendKitchenOrderPush` for each order that has become the kitchen's to make: paid, or nothing to pay, and not scheduled for later |

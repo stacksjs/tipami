@@ -867,6 +867,8 @@ courier:
   tips: Fooien
   away: "{distance} verderop"
   not_a_courier: Dit account bezorgt geen bestellingen.
+  console_failed: "Het koeriersscherm kon niet worden geladen."
+  shift_failed: "Je dienst kon niet worden gewijzigd. Probeer het opnieuw."
 
 footer:
   tagline: "Je vriend voor lekker eten. Restaurants, koffiezaken en boerderijen in {regions}."
@@ -1005,6 +1007,10 @@ kitchen:
   stale: "Niet bijgewerkt sinds {time}. Deze bonnen zijn misschien verouderd. We proberen het opnieuw."
   signed_out: "Je bent uitgelogd, dus dit bord staat stil sinds {time}. Log opnieuw in om nieuwe bestellingen te zien."
   board_failed: "Het bord kon niet worden geladen."
+  sound_blocked: "Je browser houdt het geluid tegen. Tik ergens om het toe te staan."
+  new_order: "Nieuwe bestelling #{id}"
+  new_orders: "{count} nieuwe bestellingen: {orders}"
+  sound: "Geluid bij nieuwe bestelling"
 
 review_code:
   title: "QR-code voor reviews"
@@ -1175,6 +1181,8 @@ manage:
   share_plan_opened: "Abonnement geopend voor leden."
   share_plan_paused: "Gesloten voor nieuwe leden. Huidige leden krijgen hun pakket gewoon."
   load_failed: "Je restaurant kon niet worden geladen."
+  fulfilment_failed: "De bestelopties konden niet worden gewijzigd. Probeer het opnieuw."
+  season_load_failed: "Je boerderijseizoen kon niet worden geladen."
 
 admin:
   title: Bedrijfsvoering
@@ -2019,18 +2027,7 @@ operator:
 # Het seizoen zoals de boerderij het ziet: de kratten en voor wie ze zijn.
 season:
   title: Het seizoen
-  boxes_next: kratten te vullen
-  members_active: leden
-  members_paused: gepauzeerd
-  per_box: "{amount} per krat"
-  active_count: "{count} op dit abonnement"
-  paused_count: "{count} gepauzeerd"
-  next_box: "Volgend krat {date}"
   paused_until: "Gepauzeerd tot {date}"
-  boxes_delivered: "{count} geleverd"
-  member_unnamed: Een lid
-  status_active: Actief
-  status_paused: Gepauzeerd
 
 server_setup:
   title: 'Niet ingesteld op deze server'
@@ -2775,6 +2772,8 @@ studio:
   back_home: "Terug naar home"
   browse_discover: "Ontdek plekken"
   closed_to_new: "Gesloten voor nieuwe leden"
+  name_required: "Geef de box een naam."
+  price_range: "Vul een prijs in van {min} tot {max}."
 
 activity:
   title_lead: "Recente"
@@ -3604,7 +3603,7 @@ order_flow:
   home_filter_offers: Acties
   home_filter_fast: Onder 30 min
   home_filter_best: Beste keuze
-  home_pass_toast: "Bespaar {percent}% op een jaar Co-op Pass"
+  home_pass_toast: "Co-op Pass: geen basisbezorgkosten bij bestellingen vanaf {min}"
 
 location:
   pick_city: Kies stad of land
@@ -3806,6 +3805,10 @@ merchant_growth:
   remove_photo: "Foto verwijderen"
   confirm_remove_photo: "Deze foto definitief verwijderen?"
   photo_removed: "Foto verwijderd."
+  analytics_load_failed: "De afgelopen 30 dagen konden niet worden geladen."
+  printer_load_failed: "De opgeslagen printer kon niet worden geladen en is nu niet te wijzigen."
+  waitlist_load_failed: "De wachtlijst kon niet worden geladen en is nu niet te wijzigen."
+  photos_load_failed: "Je foto's konden niet worden geladen."
 
 membership_pass:
   unavailable: De Co-op Pass is nu niet beschikbaar.
@@ -3814,6 +3817,27 @@ membership_pass:
   not_confirmed: Stripe heeft de betaling voor de Co-op Pass nog niet bevestigd.
   subscription_taken: Dat abonnement hoort bij een ander account.
   cancel_failed: De Co-op Pass kon niet worden opgezegd. Probeer het opnieuw.
+  load_failed: "Je Co-op Pass kon niet worden geladen."
+  benefits: "Bij bestellingen vanaf {min}: geen basisbezorgkosten, {percent}% korting op de servicekosten en gratis prioriteitsbezorging. Er kunnen nog wel afstandskosten gelden."
+  renews: "Wordt op {date} verlengd voor {price}."
+  ends: "Eindigt op {date}. Er wordt niets meer afgeschreven en daarna kun je weer lid worden."
+  demo_until: "Gratis demopas tot {date}. Hij stopt vanzelf."
+  renewing: "De maand die je hebt betaald eindigde op {date}. De pas gaat verder als Stripe de verlenging bevestigt."
+  suspended: "De laatste betaling is niet gelukt, dus de pas staat stil. Betaal opnieuw om een nieuwe maand te starten, of beëindig de pas."
+  status_ends: "Stopt binnenkort"
+  status_renewing: "Wacht op verlenging"
+  status_suspended: "Betaling mislukt"
+  pay_again: "Opnieuw betalen"
+  check_again: "Betaling opnieuw controleren"
+  joined: "Je Co-op Pass is actief."
+  cancel: "Pas opzeggen"
+  cancel_later: "Je houdt de pas tot {date}. Daarna stopt hij en wordt er niets meer afgeschreven."
+  cancel_now: "De pas stopt meteen en er wordt niets meer afgeschreven."
+  cancel_yes: "Ja, pas opzeggen"
+  cancel_no: "Pas houden"
+  cancelled: "De pas is opgezegd."
+  cancelled_until: "Opgezegd. Je houdt de pas tot {date}."
+  cancel_renewing: "De pas wordt niet meer verlengd. Als Stripe al een nieuwe maand heeft afgeschreven, houd je de pas tot het einde daarvan."
 
 order_errors:
   business_required: "Een bestelling heeft een zaak nodig."
@@ -3997,6 +4021,10 @@ owner_dash:
   feature_waitlist: "Live wachtlijst in het restaurant"
   feature_waitlist_hint: "Gasten zonder reservering kunnen zich online op de wachtlijst zetten"
   load_failed: "Je opgeslagen verhaal en stempelkaart konden niet worden geladen en zijn nu niet te wijzigen."
+  features_load_failed: "De functie-instellingen konden niet worden geladen."
+  bags_load_failed: "De reddingspakketten konden niet worden geladen."
+  bags_empty: "Nog geen reddingspakketten geplaatst."
+  referrals_load_failed: "Je aanbevelingen konden niet worden geladen."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
@@ -4275,3 +4303,36 @@ payment_reversals:
   handled: "Markeren als afgehandeld"
   handled_confirm: "Het verdwijnt uit deze lijst en komt terug als Stripe een wijziging meldt. De boeking blijft staan."
   unavailable: "Dit is al afgehandeld. Vernieuw de lijst."
+
+password_reset:
+  forgot_link: "Wachtwoord vergeten?"
+  forgot_title: "Wachtwoord vergeten?"
+  forgot_intro: "Vul het e-mailadres van je account in. We sturen je een link om een nieuw wachtwoord te kiezen."
+  send_link: "Link versturen"
+  email_invalid: "Vul je e-mailadres in, zoals naam@example.com."
+  sent: "Als er een account met dit adres is, is er een link onderweg."
+  sent_hint: "Hij werkt een uur. Na een paar minuten nog niets? Kijk in je spammap. Als je inlogt met Google of Apple, heb je geen wachtwoord nodig."
+  send_again: "Ander adres of opnieuw versturen"
+  send_failed: "De link kon niet worden verstuurd. Probeer het opnieuw."
+  too_many: "Te veel pogingen. Wacht een paar minuten en probeer het opnieuw."
+  back_to_sign_in: "Terug naar inloggen"
+  reset_title: "Kies een nieuw wachtwoord"
+  reset_intro: "Als je het opslaat, worden alle apparaten uitgelogd die bij je account zijn ingelogd."
+  checking: "Je link wordt gecontroleerd…"
+  check_failed: "Je link kon niet worden gecontroleerd."
+  link_spent: "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan om je wachtwoord te kiezen."
+  request_new: "Nieuwe link aanvragen"
+  new_password: "Nieuw wachtwoord"
+  repeat_password: "Herhaal het nieuwe wachtwoord"
+  password_hint: "Minstens 8 tekens."
+  too_short: "Gebruik minstens 8 tekens."
+  mismatch: "De twee wachtwoorden zijn niet hetzelfde."
+  refused: "Kies een ander wachtwoord. Dit is te makkelijk te raden of al eerder gebruikt."
+  save: "Wachtwoord opslaan"
+  save_failed: "Het wachtwoord kon niet worden opgeslagen. Probeer het opnieuw."
+  done: "Je nieuwe wachtwoord is opgeslagen. Log ermee in."
+  mail_subject: "Kies een nieuw wachtwoord voor Tipami"
+  mail_intro: "Je hebt een nieuw wachtwoord voor je Tipami-account aangevraagd. Open deze link om er een te kiezen:"
+  mail_action: "Nieuw wachtwoord kiezen"
+  mail_expires: "De link werkt één keer, de komende {minutes} minuten."
+  mail_ignore: "Heb jij dit niet aangevraagd? Negeer deze mail dan. Je wachtwoord blijft hetzelfde."

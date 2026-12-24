@@ -13,6 +13,8 @@ import { foodPreferenceMessages } from '../../app/Shared/food-preferences'
  * between the two forms is one field.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
+import { LOCATION_COOKIE, resolveRegion } from '../../app/Actions/Business/regions'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -44,6 +46,9 @@ const clientStrings = JSON.stringify({
   'account.continue_apple': t('account.continue_apple'),
   'account.provider_setup_needed': t('account.provider_setup_needed'),
   'account.did_not_work': t('account.did_not_work'),
+  'native.account.two_factor_verify': t('native.account.two_factor_verify'),
+  'native.account.two_factor_rejected': t('native.account.two_factor_rejected'),
+  'native.account.two_factor_expired': t('native.account.two_factor_expired'),
   'account.social_sign_in_failed': t('account.social_sign_in_failed'),
   'studio.home_kitchen': t('studio.home_kitchen'),
   'studio.local_farm': t('studio.local_farm'),
@@ -87,6 +92,8 @@ const clientStrings = JSON.stringify({
 const pageTitle = t('meta.account_title')
 const pageDescription = t('meta.account_description')
 const canonicalPath = '/account'
+// The Co-op Pass is sold in the currency of the reader's region.
+const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE)).currency
 </script>
 
 @nolayout
@@ -107,8 +114,13 @@ const canonicalPath = '/account'
           <LoadingScreen variant="account" compact="true" label="{{ t('common.loading') }}" />
         </div>
 
+        {{-- Nobody could say whether anyone is signed in: not a reason to ask for a password. --}}
+        <div :if="!accountLoading() && accountFailed()" x-cloak>
+          <ScreenState message="{{ t('native.account.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="retryLoad()" />
+        </div>
+
         {{-- Signed in. --}}
-        <div :if="!accountLoading() && user()" class="mx-auto max-w-2xl">
+        <div :if="!accountLoading() && !accountFailed() && user()" class="mx-auto max-w-2xl">
           <div class="flex items-center justify-center mb-8 h-20 w-20 rounded-full cover" data-hue="24" data-hue-end="62">
             <span class="font-semibold text-[24px] cover-mark">{{ initials() }}</span>
           </div>
@@ -177,6 +189,8 @@ const canonicalPath = '/account'
 
           <AccountAddresses :account="addressOwner()" />
 
+          <AccountPass currency="{{ passCurrency }}" />
+
           {{-- What this account runs, if it runs anything.
 
             The screens behind these links are the reason an account exists at
@@ -195,8 +209,38 @@ const canonicalPath = '/account'
           </button>
         </div>
 
+        {{-- The password or the provider was right, and the account asks for a second proof. --}}
+        <div :if="!accountLoading() && !accountFailed() && !user() && twoFactorChallenge()" x-cloak class="mx-auto max-w-md">
+          <h1 class="font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">{{ t('native.account.two_factor_title') }}</h1>
+          <p id="two-factor-intro" class="mt-3 leading-relaxed text-[15px] web-text-ink-soft">{{ t('native.account.two_factor_intro') }}</p>
+          <form @submit.prevent="verifyTwoFactor()" class="mt-6 space-y-4">
+            <label class="block">
+              <span class="font-semibold text-[12px] web-text-ink-soft">{{ t('native.account.two_factor_code') }}</span>
+              <input
+                ref="twoFactorField"
+                name="code"
+                autocomplete="one-time-code"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="go"
+                required
+                maxlength="64"
+                aria-describedby="two-factor-intro"
+                :value="twoFactorCode()"
+                @input="twoFactorCode.set($event.target.value)"
+                class="font-mono account-input"
+              >
+            </label>
+            <p :if="error()" role="alert" class="font-medium text-[14px] web-text-accent">{{ error() }}</p>
+            <button type="submit" :disabled="busy()" class="w-full storefront-cta">
+              {{ busy() ? say('account.one_moment', 'One moment…') : say('native.account.two_factor_verify', 'Verify') }}
+            </button>
+            <button type="button" :disabled="busy()" @click="leaveTwoFactor()" class="w-full storefront-secondary">{{ t('common.back') }}</button>
+          </form>
+        </div>
+
         {{-- Signed out. --}}
-        <div :if="!accountLoading() && !user()" class="account-split">
+        <div :if="!accountLoading() && !accountFailed() && !user() && !twoFactorChallenge()" class="account-split">
           <div class="account-entry">
             <div class="flex flex-wrap gap-2 items-center justify-between">
               <h1 class="font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">
@@ -314,6 +358,9 @@ const canonicalPath = '/account'
                   maxlength="200"
                   class="account-input"
                 >
+                <p :if="mode() === 'login'" class="mt-1 text-right">
+                  <StxLink to="/forgot-password" class="inline-flex items-center min-h-11 text-[13px] underline underline-offset-4 storefront-link">{{ t('password_reset.forgot_link') }}</StxLink>
+                </p>
               </div>
 
               <p :if="error()" role="alert" class="mt-4 font-medium text-[14px] web-text-accent">{{ error() }}</p>
@@ -358,7 +405,7 @@ const canonicalPath = '/account'
       import { signOutBody } from '../lib/order-activity-sign-out'
       import { showToast } from '../functions/toast'
       import {
-        ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, discard, forgetBrowserBuyer, forgetMe, loadAuthToken, me,
+        ACCOUNT_CHANGED, accountUnavailable, apiGet, authToken, clearAuthToken, courierInvitationChallenge, discard, forgetBrowserBuyer, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn,
       } from '../functions/session'
       import { pathLocalePrefix, stripLocalePrefix } from '../../app/Shared/locale-path'
@@ -441,6 +488,11 @@ const canonicalPath = '/account'
         }
       }
       const accountLoading = state(true)
+      const accountFailed = state(false)
+      /* A sign-in that waits for the authenticator code; see VerifyTwoFactorLoginAction. */
+      const twoFactorChallenge = state('')
+      const twoFactorCode = state('')
+      const twoFactorField = useRef('twoFactorField')
       const showPassword = state(false)
       const invitation = state<InvitationPreview | null>(null)
       const invitationVehicle = state('')
@@ -699,15 +751,18 @@ const canonicalPath = '/account'
 
       async function load() {
         const version = ++accountLoadVersion
+        accountFailed.set(false)
         try {
           const token = await loadAuthToken()
           const response = await apiGet('/api/account')
 
           if (!response.ok)
-            return
+            throw new Error(`account answered ${response.status}`)
 
           const { data }: { data: AccountState } = await response.json()
           const loadedAccount = data.user ? await me() : null
+          if (data.user && !loadedAccount && accountUnavailable())
+            throw new Error('account unavailable')
 
           if (version !== accountLoadVersion || authToken() !== token)
             return
@@ -726,10 +781,20 @@ const canonicalPath = '/account'
           else
             publicHandle.set('')
         }
+        catch {
+          // The form is for somebody the server says is not signed in. This is not that answer.
+          if (version === accountLoadVersion)
+            accountFailed.set(true)
+        }
         finally {
           if (version === accountLoadVersion)
             accountLoading.set(false)
         }
+      }
+
+      function retryLoad() {
+        accountLoading.set(true)
+        void load()
       }
 
       async function reviewInvitation(accept = false) {
@@ -806,15 +871,76 @@ const canonicalPath = '/account'
             return
           }
 
+          if (askForTwoFactor(payload))
+            return
           const registeredNow = mode() === 'register'
           await establishAccount(payload.access_token)
           if (registeredNow && !nextPath)
             void welcomeBuyer()
-          if (nextPath && !registeredNow) {
-            navigate(nextPath, { reload: true })
+          await enterAccount(registeredNow)
+        }
+        catch {
+          error.set(say('account.did_not_work', 'That did not work.'))
+        }
+        finally {
+          busy.set(false)
+        }
+      }
+
+      /** Signed in: on to the page that asked for it, or this account. */
+      async function enterAccount(registeredNow = false) {
+        if (nextPath && !registeredNow) {
+          navigate(nextPath, { reload: true })
+          return
+        }
+        await load()
+      }
+
+      /** Whether this sign-in still needs the authenticator code. There is no session until it is given. */
+      function askForTwoFactor(answer: { requires_two_factor?: boolean, challenge_token?: string }): boolean {
+        if (!answer.requires_two_factor || !answer.challenge_token)
+          return false
+        password.set('')
+        twoFactorCode.set('')
+        twoFactorChallenge.set(answer.challenge_token)
+        void nextTick(() => twoFactorField.current?.focus())
+        return true
+      }
+
+      function leaveTwoFactor() {
+        twoFactorChallenge.set('')
+        twoFactorCode.set('')
+        error.set('')
+      }
+
+      async function verifyTwoFactor() {
+        const code = twoFactorCode().replace(/\s+/g, '')
+        if (busy())
+          return
+        const rejected = say('native.account.two_factor_rejected', 'Enter the 6-digit code from your authenticator app or a recovery code.')
+        if (code.length < 6) {
+          error.set(rejected)
+          return
+        }
+
+        busy.set(true)
+        error.set('')
+        try {
+          const response = await send('/verify-two-factor-login', { challenge_token: twoFactorChallenge(), code })
+          const payload = await response.json().catch(() => ({}))
+          if (response.ok && payload.access_token) {
+            await establishAccount(payload.access_token)
+            leaveTwoFactor()
+            await enterAccount()
             return
           }
-          await load()
+          // A challenge is good for one checked code. After a wrong one the sign-in starts over.
+          if (response.status === 401) {
+            leaveTwoFactor()
+            error.set(say('native.account.two_factor_expired', 'That code did not work or the sign-in expired. Sign in again.'))
+            return
+          }
+          error.set(response.status === 422 ? rejected : payload.message || say('account.did_not_work', 'That did not work.'))
         }
         catch {
           error.set(say('account.did_not_work', 'That did not work.'))
@@ -838,9 +964,10 @@ const canonicalPath = '/account'
               throw new Error('Social sign-in was refused')
             const response = await send('/auth/handoff', { code: socialReturn.code })
             const payload = await response.json().catch(() => ({}))
-            if (!response.ok || !payload.access_token)
+            if (!response.ok || !(payload.access_token || payload.challenge_token))
               throw new Error('Social sign-in handoff was refused')
-            await establishAccount(payload.access_token)
+            if (!askForTwoFactor(payload))
+              await establishAccount(payload.access_token)
           }
           catch {
             error.set(say('account.social_sign_in_failed', 'Sign-in could not be completed. Try again or sign in with email.'))

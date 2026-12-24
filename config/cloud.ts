@@ -140,7 +140,7 @@ export const tsCloud: TsCloudConfig = {
       start: 'bun node_modules/@stacksjs/buddy/dist/serve-entry.js',
       port: frontendPort,
       scheduler: true,
-      queues: [{ queue: 'delivery-offers' }, { queue: 'delivery-refunds' }, { queue: 'dine-refunds' }, { queue: 'order-activity' }, { queue: 'merchant-transfers' }],
+      queues: [{ queue: 'delivery-offers' }, { queue: 'delivery-refunds' }, { queue: 'dine-refunds' }, { queue: 'order-activity' }, { queue: 'merchant-transfers' }, { queue: 'emails' }],
       preStart: [
         'bun install --frozen-lockfile',
         `mkdir -p ${DATA_DIR} ${UPLOADS_DIR} ${BACKUPS_DIR}`,

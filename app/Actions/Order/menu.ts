@@ -127,7 +127,6 @@ export interface Menu {
     billing: MembershipPassBilling | null
     minOrderCents: number
     monthlyCents: number
-    annualDiscountPercent: number
     autonomousDeliveryEnabled: boolean
   }
 }
@@ -298,10 +297,9 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
     crossSell: selectCrossSellGroups(orderedSections, -1),
     offersForYou: selectOffersForYou(allItems, new Set(), 6),
     passConfig: {
-      billing: membershipPassBilling(),
+      billing: marketplaceCfg.features.membershipPass ? membershipPassBilling() : null,
       minOrderCents: marketplaceCfg.membershipPass.minOrderCents,
       monthlyCents,
-      annualDiscountPercent: marketplaceCfg.membershipPass.annualDiscountPercent,
       autonomousDeliveryEnabled: marketplaceCfg.autonomousDelivery.enabled,
     },
   }

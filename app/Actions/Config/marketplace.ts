@@ -182,7 +182,6 @@ function sanitizeConfig(merged: MarketplaceConfig, base: MarketplaceConfig): Mar
       },
       minOrderCents: clampInt(merged.membershipPass?.minOrderCents, base.membershipPass.minOrderCents, 0, 100_000),
       serviceFeeDiscountPercent: clampInt(merged.membershipPass?.serviceFeeDiscountPercent, base.membershipPass.serviceFeeDiscountPercent, 0, 100),
-      annualDiscountPercent: clampInt(merged.membershipPass?.annualDiscountPercent, base.membershipPass.annualDiscountPercent, 0, 90),
     },
     autonomousDelivery: {
       enabled: boolOr(merged.autonomousDelivery?.enabled, base.autonomousDelivery.enabled),

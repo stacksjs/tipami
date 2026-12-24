@@ -1,10 +1,13 @@
 <script server>
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { membershipOffer } from '../../app/Actions/Loyalty/membership-summary'
 import { localePrefixFor } from '../../app/Shared/locale-path'
 
 export const regionSlug = String($props.regionSlug || 'los-angeles')
 const locale = currentLocale()
 export const pathPrefix = localePrefixFor(locale)
+// The pass is offered only where it can be bought.
+export const passOnSale = (await membershipOffer('usd')) !== null
 export const filterLabels = {
   today: t('checkout.today'),
   tomorrow: t('checkout.tomorrow'),
@@ -288,11 +291,12 @@ void load()
     </div>
 
     {{-- Dismissible Tipami Pass Promo Ticket Banner (Screenshot 3) --}}
+    @if (passOnSale)
     <div :if="!passDismissed()" x-cloak class="mb-6 pass-ticket-banner" data-testid="membership-pass-ticket">
       <span class="inline-flex items-center justify-center shrink-0 h-10 w-10 rounded-xl web-bg-accent-soft web-icon-accent">
         <i class="h-5 w-5 i-hugeicons-ticket-02" aria-hidden="true"></i>
       </span>
-      <a :href="dineOutPrefix + '/account'" class="flex-1 min-w-0 font-semibold text-[15px] hover:underline">
+      <a :href="dineOutPrefix + '/account?tab=pass'" class="flex-1 min-w-0 font-semibold text-[15px] hover:underline">
         {{ t('dine_out.pass_promo_banner') }}
       </a>
       <button
@@ -304,5 +308,6 @@ void load()
         <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
       </button>
     </div>
+    @endif
   </section>
 </template>

@@ -4,6 +4,7 @@ import { config } from '@stacksjs/config'
 import type { MembershipStripe } from '../../app/Actions/Loyalty/membership-pass'
 import { activateMembershipPass, activePass, cancelMembershipPass, confirmMembershipCheckout, membershipPassBilling, syncMembershipSubscription, syncOverduePasses } from '../../app/Actions/Loyalty/membership-pass'
 import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
+import { membershipOffer, membershipSummary } from '../../app/Actions/Loyalty/membership-summary'
 import { receiveShareBillingWebhook } from '../../app/Actions/Csa/billing'
 import { assertDatabaseHas, refreshDatabase } from '../support/database'
 
@@ -362,5 +363,55 @@ describe('a period that ends without word from Stripe', () => {
     stripe.subscriptions.set(sub.id, { ...sub, status: 'canceled' } as Stripe.Subscription)
     expect(await syncOverduePasses(after, stripe.provider)).toEqual({ synced: 1, unresolved: 0 })
     assertDatabaseHas('membership_passes', { user_id: userId, status: 'cancelled' })
+  })
+})
+
+describe('what the account page reads', () => {
+  test('one plan by the month, in the currency asked for, and nothing where none is sold', async () => {
+    const userId = seedUser()
+    expect(await membershipSummary(userId, 'eur', now)).toEqual({
+      offer: { billing: 'subscription', currency: 'eur', monthlyCents: 699, minOrderCents: 1500, serviceFeeDiscountPercent: 50 },
+      pass: null,
+    })
+    delete process.env.STRIPE_CSA_WEBHOOK_SECRET
+    expect(await membershipOffer('usd')).toBeNull()
+  })
+
+  test('follows a pass from its renewal date to its end date', async () => {
+    const userId = seedUser()
+    const stripe = fakeStripe()
+    await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)
+    // Not paid yet: there is no pass to show.
+    expect((await membershipSummary(userId, 'usd', now)).pass).toBeNull()
+    stripe.pay('cs_test_coop1')
+    await confirmMembershipCheckout(userId, 'cs_test_coop1', stripe.provider, now)
+    const pass = { status: 'active', currency: 'usd', monthlyCents: 799, currentPeriodEnd: '2027-01-20T12:00:00.000Z', ends: false, demo: false }
+    expect((await membershipSummary(userId, 'usd', now)).pass).toEqual(pass as never)
+
+    await cancelMembershipPass(userId, stripe.provider, now)
+    expect((await membershipSummary(userId, 'usd', now)).pass).toEqual({ ...pass, ends: true } as never)
+    // Nobody else sees it.
+    expect((await membershipSummary(seedUser(), 'usd', now)).pass).toBeNull()
+  })
+
+  test('tells a payment that failed from a renewal still to come', async () => {
+    const userId = seedUser()
+    const stripe = fakeStripe()
+    await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)
+    const paid = stripe.pay('cs_test_coop1')
+    await confirmMembershipCheckout(userId, 'cs_test_coop1', stripe.provider, now)
+    expect((await membershipSummary(userId, 'usd', Date.parse('2027-01-21T12:00:00Z'))).pass).toMatchObject({ status: 'renewing' })
+    await syncMembershipSubscription({ ...paid, status: 'past_due' } as Stripe.Subscription, now, stripe.provider)
+    expect((await membershipSummary(userId, 'usd', now)).pass).toMatchObject({ status: 'suspended' })
+    await cancelMembershipPass(userId, stripe.provider, now)
+    expect((await membershipSummary(userId, 'usd', now)).pass).toBeNull()
+  })
+
+  test('a demo pass ends by itself', async () => {
+    process.env.TIPAMI_ALLOW_DEMO_PASS = 'true'
+    const userId = seedUser()
+    await activateMembershipPass(userId, { currency: 'eur' }, undefined, now)
+    expect(await membershipSummary(userId, 'eur', now)).toMatchObject({ offer: { billing: 'demo' }, pass: { status: 'active', demo: true, ends: true } })
+    expect((await membershipSummary(userId, 'eur', now + 40 * 86_400_000)).pass).toBeNull()
   })
 })

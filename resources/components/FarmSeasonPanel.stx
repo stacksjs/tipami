@@ -49,13 +49,16 @@ const draftCadence = state<'weekly' | 'biweekly' | 'monthly'>('weekly')
 const draftDay = state(3)
 const draftDelivery = state(true)
 const draftDescription = state('')
+const nameError = state('')
+const priceError = state('')
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const CADENCE_OPTIONS = [
-  { id: 'weekly' as const, label: 'Weekly' },
-  { id: 'biweekly' as const, label: 'Every 2 weeks' },
-  { id: 'monthly' as const, label: 'Monthly' },
-]
+const CADENCES = ['weekly', 'biweekly', 'monthly'] as const
+/** Monday first, named in the reader's language. */
+const dayOptions = derived(() => [1, 2, 3, 4, 5, 6, 0].map(dayOfWeek => ({ dayOfWeek, label: dayLabel(dayOfWeek) })))
+
+/** What the server takes for one box, in cents. */
+const MIN_PRICE = 100
+const MAX_PRICE = 200_000
 
 const heldCount = derived(() => {
   const list = memberList()
@@ -79,7 +82,16 @@ function planPrice(cents: number): string {
 }
 
 function dayLabel(dayOfWeek: number): string {
-  return DAY_NAMES[Number(dayOfWeek) % 7] ?? 'Wed'
+  // 4 January 2026 was a Sunday, read in UTC so no time zone can move it.
+  return new Intl.DateTimeFormat(panelLocale(), { weekday: 'short', timeZone: 'UTC' })
+    .format(Date.UTC(2026, 0, 4 + (Number(dayOfWeek) % 7)))
+}
+
+/** A packing date, which the server sends as an ISO day, as the reader writes it. */
+function dateLabel(iso: unknown): string {
+  const day = String(iso ?? '').slice(0, 10)
+  const at = Date.parse(`${day}T00:00:00Z`)
+  return Number.isNaN(at) ? day : new Intl.DateTimeFormat(panelLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(at)
 }
 
 function cadenceText(cadence: string): string {
@@ -104,20 +116,62 @@ function memberSummary(member: any): string {
   const parts = [
     member.planName || '',
     member.fulfilment === 'delivery' ? L('delivery', 'Delivery') : L('farm_pickup', 'Farm pickup'),
-    member.nextBoxAt ? `${L('next_box', 'Next')} ${String(member.nextBoxAt).slice(0, 10)}` : '',
+    member.status === 'paused' && member.pausedUntil
+      ? L('paused_until', 'Paused until {date}').replace('{date}', dateLabel(member.pausedUntil))
+      : member.nextBoxAt && !member.hold ? `${L('next_box', 'Next')} ${dateLabel(member.nextBoxAt)}` : '',
     `${member.boxesDelivered ?? 0} ${L('packed', 'packed')}`,
   ].filter(Boolean)
   return parts.join(' · ')
 }
 
+/** Only the farm itself can put these right, in its ordering options. */
+function holdIsOurs(reason: string): boolean {
+  return reason === 'farm_pickup_disabled' || reason === 'farm_delivery_disabled'
+}
+
+/*
+ * The plan that was sent and not answered yet. Its form stays as it was typed
+ * until the page says the plan was made (a notice), so a refusal or a lost
+ * connection costs nobody their text.
+ */
+let planSent = false
+let planSaving = false
+effect(() => {
+  const saving = isSaving()
+  const failed = errMsg()
+  const made = okMsg()
+  if (!planSent)
+    return
+  if (saving) {
+    planSaving = true
+    return
+  }
+  if (!planSaving || (!failed && !made))
+    return
+  planSent = false
+  if (failed)
+    return
+  draftName.set('')
+  draftFeeds.set('')
+  draftDescription.set('')
+  composerOpen.set(false)
+})
+
 function submitPlan() {
   if (isSaving())
     return
   const name = draftName().trim()
-  const cents = Math.round(Number.parseFloat(draftPrice().replace(',', '.')) * 100)
-  if (!name || !Number.isFinite(cents) || cents < 100)
+  const typed = draftPrice().trim().replace(',', '.')
+  const cents = /^\d+(?:\.\d{1,2})?$/.test(typed) ? Math.round(Number(typed) * 100) : 0
+  nameError.set(name ? '' : L('name_required', 'Give the box a name.'))
+  priceError.set(cents >= MIN_PRICE && cents <= MAX_PRICE
+    ? ''
+    : L('price_range', 'Enter a price from {min} to {max}.').replace('{min}', planPrice(MIN_PRICE)).replace('{max}', planPrice(MAX_PRICE)))
+  if (nameError() || priceError())
     return
   selectionHaptic()
+  planSent = true
+  planSaving = false
   emit('createPlan', {
     name,
     priceCents: cents,
@@ -127,10 +181,6 @@ function submitPlan() {
     offersDelivery: draftDelivery(),
     description: draftDescription().trim(),
   })
-  draftName.set('')
-  draftFeeds.set('')
-  draftDescription.set('')
-  composerOpen.set(false)
 }
 
 function onTogglePlan(plan: any) {
@@ -198,26 +248,30 @@ function onTogglePlan(plan: any) {
           testID="native-farm-plan-feeds"
         />
       </div>
+      <span data-native="Text" :show="nameError()" accessibilityLiveRegion="polite" class="text-[13px] text-danger" :text="nameError()"></span>
+      <span data-native="Text" :show="priceError()" accessibilityLiveRegion="polite" class="text-[13px] text-danger" :text="priceError()"></span>
       <div data-native="View" class="flex-row flex-wrap gap-2">
         <button
           data-native="Button"
           type="button"
-          :for="opt in CADENCE_OPTIONS"
-          :key="opt.id"
-          :class="draftCadence() === opt.id ? 'px-3 py-1.5 rounded-[12px] bg-inverse border border-inverse text-[13px] font-semibold text-inverse-ink' : 'px-3 py-1.5 rounded-[12px] bg-panel border border-line text-[13px] font-medium text-fg'"
-          :title="cadenceText(opt.id)"
-          @click="draftCadence.set(opt.id)"
+          :for="cadence in CADENCES"
+          :key="cadence"
+          :accessibilityState="{ selected: draftCadence() === cadence }"
+          :class="draftCadence() === cadence ? 'px-3 py-1.5 rounded-[12px] bg-inverse border border-inverse text-[13px] font-semibold text-inverse-ink' : 'px-3 py-1.5 rounded-[12px] bg-panel border border-line text-[13px] font-medium text-fg'"
+          :title="cadenceText(cadence)"
+          @click="draftCadence.set(cadence)"
         ></button>
       </div>
       <div data-native="View" class="flex-row flex-wrap gap-1.5">
         <button
           data-native="Button"
           type="button"
-          :for="(dName, idx) in DAY_NAMES"
-          :key="dName"
-          :class="draftDay() === idx ? 'px-3 py-1.5 rounded-[12px] bg-inverse border border-inverse text-[13px] font-semibold text-inverse-ink' : 'px-3 py-1.5 rounded-[12px] bg-panel border border-line text-[13px] font-medium text-fg'"
-          :title="dName"
-          @click="draftDay.set(idx)"
+          :for="day in dayOptions()"
+          :key="day.dayOfWeek"
+          :accessibilityState="{ selected: draftDay() === day.dayOfWeek }"
+          :class="draftDay() === day.dayOfWeek ? 'px-3 py-1.5 rounded-[12px] bg-inverse border border-inverse text-[13px] font-semibold text-inverse-ink' : 'px-3 py-1.5 rounded-[12px] bg-panel border border-line text-[13px] font-medium text-fg'"
+          :title="day.label"
+          @click="draftDay.set(day.dayOfWeek)"
         ></button>
       </div>
       <button
@@ -339,15 +393,17 @@ function onTogglePlan(plan: any) {
     <p :if="errMsg()" role="alert" class="mt-4 font-medium text-[13px] web-text-accent" :text="errMsg()"></p>
     <p :if="okMsg()" role="status" class="mt-4 font-medium text-[13px] web-text-mint-ink" :text="okMsg()"></p>
 
-    <form :if="composerOpen()" @submit.prevent="submitPlan()" class="mt-5 p-5 space-y-4 rounded-2xl web-bg-paper web-bordered-panel">
+    <form :if="composerOpen()" novalidate @submit.prevent="submitPlan()" class="mt-5 p-5 space-y-4 rounded-2xl web-bg-paper web-bordered-panel">
       <div class="grid gap-3 sm:grid-cols-3">
         <label class="block font-medium text-[13px]">
           {{ L('box_name', 'Box name') }}
-          <input required maxlength="120" :placeholder="L('box_name_placeholder', 'Spring Harvest Box')" :value="draftName()" @input="draftName.set($event.target.value)" class="mt-1 checkout-input">
+          <input required maxlength="120" :placeholder="L('box_name_placeholder', 'Spring Harvest Box')" :value="draftName()" :aria-invalid="nameError() ? 'true' : 'false'" aria-describedby="farm-plan-name-error" @input="draftName.set($event.target.value)" class="mt-1 checkout-input">
+          <span :if="nameError()" id="farm-plan-name-error" role="alert" class="block mt-1 font-normal web-text-accent" :text="nameError()"></span>
         </label>
         <label class="block font-medium text-[13px]">
           {{ L('price_per_box', 'Price per box') }}
-          <input required inputmode="decimal" placeholder="38.00" :value="draftPrice()" @input="draftPrice.set($event.target.value)" class="mt-1 tabular-nums checkout-input">
+          <input required inputmode="decimal" placeholder="38.00" :value="draftPrice()" :aria-invalid="priceError() ? 'true' : 'false'" aria-describedby="farm-plan-price-error" @input="draftPrice.set($event.target.value)" class="mt-1 tabular-nums checkout-input">
+          <span :if="priceError()" id="farm-plan-price-error" role="alert" class="block mt-1 font-normal web-text-accent" :text="priceError()"></span>
         </label>
         <label class="block font-medium text-[13px]">
           {{ L('feeds', 'Feeds') }}
@@ -358,29 +414,31 @@ function onTogglePlan(plan: any) {
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
           <p class="font-semibold text-[12px] tracking-[0.1em] uppercase web-text-ink-soft">{{ L('cadence', 'Cadence') }}</p>
-          <div class="flex flex-wrap gap-2 mt-2">
+          <div class="flex flex-wrap gap-2 mt-2" role="group" :aria-label="L('cadence', 'Cadence')">
             <button
-              :for="opt in CADENCE_OPTIONS"
-              :key="opt.id"
+              :for="cadence in CADENCES"
+              :key="cadence"
               type="button"
-              @click="draftCadence.set(opt.id)"
+              :aria-pressed="draftCadence() === cadence ? 'true' : 'false'"
+              @click="draftCadence.set(cadence)"
               class="px-3 py-1.5 font-semibold text-[13px] rounded-full"
-              :class="draftCadence() === opt.id ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
-            >{{ cadenceText(opt.id) }}</button>
+              :class="draftCadence() === cadence ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
+            >{{ cadenceText(cadence) }}</button>
           </div>
         </div>
 
         <div>
           <p class="font-semibold text-[12px] tracking-[0.1em] uppercase web-text-ink-soft">{{ L('packing_day', 'Packing day') }}</p>
-          <div class="flex flex-wrap gap-1.5 mt-2">
+          <div class="flex flex-wrap gap-1.5 mt-2" role="group" :aria-label="L('packing_day', 'Packing day')">
             <button
-              :for="(dName, idx) in DAY_NAMES"
-              :key="dName"
+              :for="day in dayOptions()"
+              :key="day.dayOfWeek"
               type="button"
-              @click="draftDay.set(idx)"
+              :aria-pressed="draftDay() === day.dayOfWeek ? 'true' : 'false'"
+              @click="draftDay.set(day.dayOfWeek)"
               class="px-2.5 py-1.5 font-semibold text-[12px] rounded-full"
-              :class="draftDay() === idx ? 'web-bg-mint-soft web-text-mint-ink web-bordered-mint' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
-            >{{ dName }}</button>
+              :class="draftDay() === day.dayOfWeek ? 'web-bg-mint-soft web-text-mint-ink web-bordered-mint' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
+            >{{ day.label }}</button>
           </div>
         </div>
       </div>
@@ -437,10 +495,10 @@ function onTogglePlan(plan: any) {
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <h3 class="font-semibold text-[12px] tracking-[0.16em] uppercase web-text-ink-soft">{{ L('members_roster', 'Members & packing roster') }}</h3>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" @click="memberFilter.set('all')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'all' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('all', 'All') }}</button>
-          <button type="button" @click="memberFilter.set('active')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'active' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('active', 'Active') }}</button>
-          <button type="button" @click="memberFilter.set('paused')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'paused' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('paused', 'Paused') }}</button>
-          <button :if="heldCount() > 0" type="button" @click="memberFilter.set('held')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'held' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('held', 'Held') }} ({{ heldCount() }})</button>
+          <button type="button" :aria-pressed="memberFilter() === 'all' ? 'true' : 'false'" @click="memberFilter.set('all')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'all' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('all', 'All') }}</button>
+          <button type="button" :aria-pressed="memberFilter() === 'active' ? 'true' : 'false'" @click="memberFilter.set('active')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'active' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('active', 'Active') }}</button>
+          <button type="button" :aria-pressed="memberFilter() === 'paused' ? 'true' : 'false'" @click="memberFilter.set('paused')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'paused' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('paused', 'Paused') }}</button>
+          <button :if="heldCount() > 0" type="button" :aria-pressed="memberFilter() === 'held' ? 'true' : 'false'" @click="memberFilter.set('held')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'held' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('held', 'Held') }} ({{ heldCount() }})</button>
         </div>
       </div>
 
@@ -457,14 +515,15 @@ function onTogglePlan(plan: any) {
             <p class="font-semibold text-[15px] truncate">{{ member.name || L('csa_member', 'CSA Member') }}</p>
             <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ memberSummary(member) }}</p>
             <div :if="member.hold" class="mt-2.5 p-3 text-[13px] rounded-xl web-bg-accent-soft">
-              <p class="font-semibold web-text-action">{{ L('packing_hold', 'Packing hold') }} · {{ member.hold.packingDate }}</p>
-              <a href="#ordering-options" class="inline-block mt-1 font-semibold underline underline-offset-4">{{ L('review_ordering', 'Review ordering options') }}</a>
+              <p class="font-semibold web-text-action">{{ L('hold_' + member.hold.reason, L('packing_hold', 'Packing hold')) }} · {{ dateLabel(member.hold.packingDate) }}</p>
+              <p :if="L('hold_next_' + member.hold.reason, '')" class="mt-0.5 web-text-ink-soft">{{ L('hold_next_' + member.hold.reason, '') }}</p>
+              <a :if="holdIsOurs(member.hold.reason)" href="#ordering-options" class="inline-block mt-1 font-semibold underline underline-offset-4">{{ L('review_ordering', 'Review ordering options') }}</a>
             </div>
           </div>
 
           <span
             class="shrink-0 px-3 py-1 capitalize font-semibold text-[11px] rounded-full"
-            :class="member.hold ? 'background: var(--accent-soft); color: var(--action)' : member.status === 'active' ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bordered-panel web-text-ink-soft'"
+            :class="member.hold ? 'web-bg-accent-soft web-text-action' : member.status === 'active' ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bordered-panel web-text-ink-soft'"
           >{{ member.hold ? L('held', 'Held') : (member.status === 'active' ? L('active', 'Active') : member.status === 'paused' ? L('paused', 'Paused') : member.status) }}</span>
         </div>
       </div>

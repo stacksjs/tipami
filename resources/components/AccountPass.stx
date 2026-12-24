@@ -1,0 +1,211 @@
+<script server>
+/**
+ * The Co-op Pass on the account page: what it costs and covers, when it renews
+ * or ends, joining, cancelling, and a payment Stripe could not collect.
+ *
+ * Owns its state and its requests. Prop: `currency`, what it is sold in here.
+ * `?tab=pass` brings the page to it, and so does a return from Stripe Checkout.
+ */
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+
+export const passCurrency = String($props.currency || 'usd')
+export const passLocale = currentLocale()
+export const passStrings = JSON.stringify({
+  'order_flow.pass_terms': t('order_flow.pass_terms'),
+  'membership_pass.benefits': t('membership_pass.benefits'),
+  'membership_pass.renews': t('membership_pass.renews'),
+  'membership_pass.ends': t('membership_pass.ends'),
+  'membership_pass.demo_until': t('membership_pass.demo_until'),
+  'membership_pass.renewing': t('membership_pass.renewing'),
+  'membership_pass.suspended': t('membership_pass.suspended'),
+  'membership_pass.cancel_later': t('membership_pass.cancel_later'),
+  'membership_pass.cancel_now': t('membership_pass.cancel_now'),
+  'membership_pass.cancel_renewing': t('membership_pass.cancel_renewing'),
+  'membership_pass.cancelled': t('membership_pass.cancelled'),
+  'membership_pass.cancelled_until': t('membership_pass.cancelled_until'),
+  'membership_pass.joined': t('membership_pass.joined'),
+  'membership_pass.checkout_failed': t('membership_pass.checkout_failed'),
+  'membership_pass.not_confirmed': t('membership_pass.not_confirmed'),
+  'membership_pass.cancel_failed': t('membership_pass.cancel_failed'),
+})
+
+defineClientPayload({ passCurrency, passLocale })
+</script>
+
+<script client lang="ts">
+import type { MembershipSummary } from '../../app/Actions/Loyalty/membership-summary'
+import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../functions/coop-pass'
+import { say } from '../functions/i18n'
+import { apiGet, money, send } from '../functions/session'
+
+const soldIn = {{ passCurrency }}
+const dateLocale = {{ passLocale }}
+const search = useSearchParams()
+const wanted = search.get('tab') === 'pass' || search.has('membership')
+const section = useRef<HTMLElement>('passSection')
+
+const summary = state<MembershipSummary | null>(null)
+const failed = state(false)
+const busy = state(false)
+const confirming = state(false)
+const problem = state('')
+const notice = state('')
+/** The Stripe checkout this buyer came back from, until Stripe has confirmed it. */
+const unconfirmed = state('')
+
+const pass = derived(() => summary()?.pass ?? null)
+const offer = derived(() => summary()?.offer ?? null)
+const date = (at: string | null | undefined) => at ? new Intl.DateTimeFormat(dateLocale, { dateStyle: 'long' }).format(new Date(at)) : ''
+
+const price = derived(() => say('order_flow.pass_terms', '{price} a month, paid through Stripe. Cancel anytime.')
+  .replace('{price}', money(offer()?.monthlyCents ?? 0, offer()?.currency)))
+const benefits = derived(() => say('membership_pass.benefits', 'On orders of {min} or more: no base delivery fee, {percent}% off the service fee and free priority delivery. Distance fees can still apply.')
+  .replace('{min}', money(offer()?.minOrderCents ?? 0, offer()?.currency))
+  .replace('{percent}', String(offer()?.serviceFeeDiscountPercent ?? 0)))
+
+/** Where the pass stands, in a sentence. */
+const standing = derived(() => {
+  const mine = pass()
+  if (!mine)
+    return ''
+  const [key, fallback] = mine.status === 'suspended'
+    ? ['suspended', 'The last payment did not go through, so the pass is paused.']
+    : mine.status === 'renewing'
+      ? ['renewing', 'The month you paid for ended on {date}. The pass goes on when Stripe confirms the renewal.']
+      : mine.demo
+        ? ['demo_until', 'Free demo pass until {date}. It ends by itself.']
+        : mine.ends
+          ? ['ends', 'Ends on {date}. You are not charged again.']
+          : ['renews', 'Renews on {date} for {price}.']
+  return say(`membership_pass.${key}`, fallback!)
+    .replace('{date}', date(mine.currentPeriodEnd))
+    .replace('{price}', money(mine.monthlyCents, mine.currency))
+})
+
+/** What cancelling does to this pass: a paid month is kept, an unpaid or free one stops at once. */
+const consequence = derived(() => {
+  const mine = pass()
+  if (mine?.status === 'renewing')
+    return say('membership_pass.cancel_renewing', 'The pass does not renew any more.')
+  return mine?.status === 'active' && !mine.demo
+    ? say('membership_pass.cancel_later', 'You keep the pass until {date}. After that it ends and you are not charged again.').replace('{date}', date(mine.currentPeriodEnd))
+    : say('membership_pass.cancel_now', 'The pass ends right away and nothing more is charged.')
+})
+
+async function load() {
+  failed.set(false)
+  const response = await apiGet(`/api/membership?currency=${encodeURIComponent(soldIn)}`, 'no-store').catch(() => null)
+  const body = response?.ok ? await response.json().catch(() => null) : null
+  if (body?.data)
+    summary.set(body.data)
+  failed.set(!body?.data)
+}
+
+/** One write, and the pass read again once it is through. The answer's data, or null with the reason on screen. */
+async function change(path: string, body: Record<string, unknown>, failure: string): Promise<any> {
+  if (busy())
+    return null
+  busy.set(true)
+  problem.set('')
+  notice.set('')
+  try {
+    const response = await send(path, body)
+    const answer = await response.json().catch(() => null)
+    if (!response.ok || !answer?.data) {
+      problem.set(String(answer?.message || failure))
+      return null
+    }
+    if (!answer.data.checkoutUrl)
+      await load()
+    return answer.data
+  }
+  catch {
+    problem.set(failure)
+    return null
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function join() {
+  const data = await change('/api/membership/activate', { currency: offer()?.currency ?? soldIn, returnPath: coopPassReturnPath() }, say('membership_pass.checkout_failed', 'Could not start the Co-op Pass checkout. Try again.'))
+  if (data?.checkoutUrl)
+    openCoopPassCheckout(data.checkoutUrl)
+  else if (data)
+    notice.set(say('membership_pass.joined', 'Your Co-op Pass is active.'))
+}
+
+async function confirmPayment() {
+  const data = await change('/api/membership/activate', { checkoutSessionId: unconfirmed() }, say('membership_pass.not_confirmed', 'Stripe has not confirmed the Co-op Pass payment yet.'))
+  if (!data)
+    return
+  unconfirmed.set('')
+  notice.set(say('membership_pass.joined', 'Your Co-op Pass is active.'))
+}
+
+async function cancelPass() {
+  const data = await change('/api/membership/cancel', {}, say('membership_pass.cancel_failed', 'Could not cancel the Co-op Pass. Try again.'))
+  if (!data)
+    return
+  confirming.set(false)
+  notice.set(data.endsAt
+    ? say('membership_pass.cancelled_until', 'Cancelled. You keep the pass until {date}.').replace('{date}', date(data.endsAt))
+    : say('membership_pass.cancelled', 'The pass is cancelled.'))
+}
+
+async function open() {
+  unconfirmed.set(takeCoopPassReturn())
+  await load()
+  if (wanted)
+    void nextTick(() => section.current?.scrollIntoView({ block: 'start' }))
+  if (unconfirmed())
+    await confirmPayment()
+}
+
+void open()
+</script>
+
+<template>
+  <section ref="passSection" id="coop-pass" aria-labelledby="coop-pass-title" class="mt-8 pt-6 border-t scroll-mt-24 web-border-line" data-testid="account-pass">
+    <div hidden data-i18n-strings="{{ passStrings }}"></div>
+    <div class="flex flex-wrap gap-2 items-center justify-between">
+      <h2 id="coop-pass-title" class="font-semibold text-[17px]">{{ t('order_flow.pass_title') }}</h2>
+      <span :if="pass()?.status === 'active' && !pass()?.ends" x-cloak class="pill">{{ t('order_flow.pass_active_badge') }}</span>
+      <span :if="pass()?.status === 'active' && pass()?.ends" x-cloak class="pill">{{ t('membership_pass.status_ends') }}</span>
+      <span :if="pass()?.status === 'renewing'" x-cloak class="pill">{{ t('membership_pass.status_renewing') }}</span>
+      <span :if="pass()?.status === 'suspended'" x-cloak class="pill">{{ t('membership_pass.status_suspended') }}</span>
+    </div>
+
+    <p :if="!summary() && !failed()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('common.loading') }}</p>
+    <div :if="failed()" x-cloak class="mt-3">
+      <ScreenState message="{{ t('membership_pass.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
+    </div>
+
+    <div :if="summary()" x-cloak class="mt-2 space-y-2 text-[14px]">
+      <p :if="pass()">{{ standing() }}</p>
+      <p :if="!pass() && offer()?.billing === 'subscription'">{{ price() }}</p>
+      <p :if="!pass() && offer()?.billing === 'demo'">{{ t('order_flow.pass_demo_terms') }}</p>
+      <p :if="offer()" class="leading-relaxed text-[13px] web-text-ink-soft">{{ benefits() }}</p>
+      <p :if="!pass() && !offer()" class="web-text-ink-soft">{{ t('membership_pass.unavailable') }}</p>
+    </div>
+
+    <p role="status" class="mt-2 font-medium text-[14px]">{{ notice() }}</p>
+    <p :if="problem()" x-cloak role="alert" class="mt-2 text-[14px] web-text-accent">{{ problem() }}</p>
+
+    <div :if="summary() && !confirming()" x-cloak class="flex flex-wrap gap-2 mt-3">
+      <button :if="unconfirmed() && !busy()" type="button" class="storefront-cta-small" @click="confirmPayment()">{{ t('membership_pass.check_again') }}</button>
+      <button :if="!pass() && offer() && !unconfirmed()" type="button" :disabled="busy()" class="storefront-cta-small" @click="join()">{{ t('order_flow.pass_join_cta') }}</button>
+      <button :if="pass()?.status === 'suspended' && offer() && !unconfirmed()" type="button" :disabled="busy()" class="storefront-cta-small" @click="join()">{{ t('membership_pass.pay_again') }}</button>
+      <button :if="pass() && (!pass()?.ends || pass()?.demo)" type="button" :disabled="busy()" class="!min-h-11 pill" @click="confirming.set(true); notice.set(''); problem.set('')">{{ t('membership_pass.cancel') }}</button>
+    </div>
+
+    <div :if="pass() && confirming()" x-cloak role="group" aria-labelledby="coop-pass-consequence" class="mt-4 p-5 max-w-lg rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+      <p id="coop-pass-consequence" class="text-[14px]">{{ consequence() }}</p>
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button type="button" class="!min-h-11 pill" :disabled="busy()" @click="cancelPass()">{{ t('membership_pass.cancel_yes') }}</button>
+        <button type="button" class="!min-h-11 pill" :disabled="busy()" @click="confirming.set(false)">{{ t('membership_pass.cancel_no') }}</button>
+      </div>
+    </div>
+  </section>
+</template>

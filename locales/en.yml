@@ -869,6 +869,8 @@ courier:
   tips: Tips
   away: "{distance} away"
   not_a_courier: This account does not carry orders.
+  console_failed: "The courier console could not be loaded."
+  shift_failed: "Could not change your shift. Try again."
 
 footer:
   tagline: "Your friend for food. Restaurants, coffee shops and farms in {regions}."
@@ -1007,6 +1009,10 @@ kitchen:
   stale: "Not updating since {time}. These tickets may be out of date. Trying again."
   signed_out: "You have been signed out, so this board stopped at {time}. Sign in again to see new orders."
   board_failed: "The board could not be loaded."
+  sound_blocked: "Your browser is holding the sound back. Tap anywhere to allow it."
+  new_order: "New order #{id}"
+  new_orders: "{count} new orders: {orders}"
+  sound: "New order sound"
 
 review_code:
   title: "Review QR code"
@@ -1177,6 +1183,8 @@ manage:
   share_plan_opened: "Share plan opened for members."
   share_plan_paused: "Closed to new members. Current members keep getting their boxes."
   load_failed: "Your restaurant could not be loaded."
+  fulfilment_failed: "Could not change how people order. Try again."
+  season_load_failed: "Your farm season could not be loaded."
 
 admin:
   title: Operations
@@ -2022,18 +2030,7 @@ operator:
 # A farm's own view of its season: the boxes to pack, and who they are for.
 season:
   title: The season
-  boxes_next: boxes to pack
-  members_active: members
-  members_paused: paused
-  per_box: "{amount} a box"
-  active_count: "{count} on this plan"
-  paused_count: "{count} paused"
-  next_box: "Next box {date}"
   paused_until: "Paused until {date}"
-  boxes_delivered: "{count} delivered"
-  member_unnamed: A member
-  status_active: Active
-  status_paused: Paused
 
 server_setup:
   title: 'Not set up on this server'
@@ -2778,6 +2775,8 @@ studio:
   back_home: "Back to home"
   browse_discover: "Browse places"
   closed_to_new: "Closed to new members"
+  name_required: "Give the box a name."
+  price_range: "Enter a price from {min} to {max}."
 
 activity:
   title_lead: "Recent"
@@ -3607,7 +3606,7 @@ order_flow:
   home_filter_offers: Offers
   home_filter_fast: Under 30 min
   home_filter_best: Best Overall
-  home_pass_toast: "Save {percent}% on a year of Co-op Pass"
+  home_pass_toast: "Co-op Pass: no base delivery fee on orders from {min}"
 
 location:
   pick_city: Choose city or country
@@ -3809,6 +3808,10 @@ merchant_growth:
   remove_photo: "Remove photo"
   confirm_remove_photo: "Remove this photo for good?"
   photo_removed: "Photo removed."
+  analytics_load_failed: "The last 30 days could not be loaded."
+  printer_load_failed: "The saved printer could not be loaded, so it cannot be changed right now."
+  waitlist_load_failed: "The waitlist could not be loaded, so it cannot be changed right now."
+  photos_load_failed: "Your photos could not be loaded."
 
 membership_pass:
   unavailable: The Co-op Pass is not available right now.
@@ -3817,6 +3820,27 @@ membership_pass:
   not_confirmed: Stripe has not confirmed the Co-op Pass payment yet.
   subscription_taken: That subscription belongs to another account.
   cancel_failed: Could not cancel the Co-op Pass. Try again.
+  load_failed: "Could not load your Co-op Pass."
+  benefits: "On orders of {min} or more: no base delivery fee, {percent}% off the service fee and free priority delivery. Distance fees can still apply."
+  renews: "Renews on {date} for {price}."
+  ends: "Ends on {date}. You are not charged again, and you can join again after that."
+  demo_until: "Free demo pass until {date}. It ends by itself."
+  renewing: "The month you paid for ended on {date}. The pass goes on when Stripe confirms the renewal."
+  suspended: "The last payment did not go through, so the pass is paused. Pay again to start a new month, or end the pass."
+  status_ends: "Ends soon"
+  status_renewing: "Waiting for renewal"
+  status_suspended: "Payment failed"
+  pay_again: "Pay again"
+  check_again: "Check the payment again"
+  joined: "Your Co-op Pass is active."
+  cancel: "Cancel the pass"
+  cancel_later: "You keep the pass until {date}. After that it ends and you are not charged again."
+  cancel_now: "The pass ends right away and nothing more is charged."
+  cancel_yes: "Yes, cancel the pass"
+  cancel_no: "Keep the pass"
+  cancelled: "The pass is cancelled."
+  cancelled_until: "Cancelled. You keep the pass until {date}."
+  cancel_renewing: "The pass does not renew any more. If Stripe has already charged a new month, you keep the pass until that month ends."
 
 order_errors:
   business_required: "An order needs a business."
@@ -4000,6 +4024,10 @@ owner_dash:
   feature_waitlist: "Live dine-in waitlist"
   feature_waitlist_hint: "Let walk-in guests join your table waitlist online"
   load_failed: "Your saved story and stamp card could not be loaded, so they cannot be changed right now."
+  features_load_failed: "The feature settings could not be loaded."
+  bags_load_failed: "The rescue bags could not be loaded."
+  bags_empty: "No rescue bags listed yet."
+  referrals_load_failed: "Your referrals could not be loaded."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
@@ -4278,3 +4306,36 @@ payment_reversals:
   handled: "Mark as handled"
   handled_confirm: "It leaves this list and returns if Stripe reports a change. The ledger entry stays."
   unavailable: "This item was already handled. Refresh the list."
+
+password_reset:
+  forgot_link: "Forgot password?"
+  forgot_title: "Forgot your password?"
+  forgot_intro: "Enter the email address of your account. We send you a link to choose a new password."
+  send_link: "Send the link"
+  email_invalid: "Enter your email address, like name@example.com."
+  sent: "If there is an account with this address, a link is on its way to it."
+  sent_hint: "It works for one hour. Nothing there after a few minutes? Look in your spam folder. If you sign in with Google or Apple, you do not need a password."
+  send_again: "Use another address or send again"
+  send_failed: "Could not send the link. Try again."
+  too_many: "Too many tries. Wait a few minutes and try again."
+  back_to_sign_in: "Back to sign in"
+  reset_title: "Choose a new password"
+  reset_intro: "When you save it, every device that is signed in to your account is signed out."
+  checking: "Checking your link…"
+  check_failed: "Your link could not be checked."
+  link_spent: "This link has expired or was already used. Ask for a new one to choose your password."
+  request_new: "Ask for a new link"
+  new_password: "New password"
+  repeat_password: "Repeat the new password"
+  password_hint: "At least 8 characters."
+  too_short: "Use at least 8 characters."
+  mismatch: "The two passwords are not the same."
+  refused: "Choose a different password. This one is too easy to guess or was used before."
+  save: "Save the password"
+  save_failed: "Could not save the password. Try again."
+  done: "Your new password is saved. Sign in with it."
+  mail_subject: "Choose a new Tipami password"
+  mail_intro: "You asked for a new password for your Tipami account. Open this link to choose one:"
+  mail_action: "Choose a new password"
+  mail_expires: "The link works once, for the next {minutes} minutes."
+  mail_ignore: "You did not ask for this? Then ignore this mail. Your password stays the same."

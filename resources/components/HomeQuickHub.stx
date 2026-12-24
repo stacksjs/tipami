@@ -8,12 +8,15 @@
  * (the locale prefix, empty for English), `discoverHref` (Discover for this
  * region, with its query already started).
  */
+import { membershipOffer } from '../../app/Actions/Loyalty/membership-summary'
 import { t } from '../../app/Actions/Locale/translate'
 
 export const regionName = String($props.regionName || '')
 export const regionCountry = String($props.regionCountry || '')
 export const homePathPrefix = String($props.homePathPrefix || '')
 export const discoverHref = String($props.discoverHref || '')
+// The pass is offered only where it can be bought.
+export const passOnSale = (await membershipOffer('usd')) !== null
 </script>
 
 <div class="mt-3 space-y-3" data-testid="home-quick-hub">
@@ -67,7 +70,9 @@ export const discoverHref = String($props.discoverHref || '')
   </div>
 
   <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-filters">
-    <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-ticket-02 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
+    @if (passOnSale)
+      <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-ticket-02 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
+    @endif
     <a href="{{ discoverHref }}&amp;maxEta=30" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_fast') }}</a>
     <a href="{{ discoverHref }}&amp;sort=rating" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
   </div>

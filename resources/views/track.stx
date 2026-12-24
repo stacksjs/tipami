@@ -190,7 +190,7 @@ defineClientPayload({ supportHref })
               <p class="font-bold text-[17px] tracking-[-0.02em]">{{ t('order_flow.tracking_wait_loyalty_title') }}</p>
               <p class="mt-1.5 leading-relaxed text-[14px] web-text-ink-soft">{{ t('order_flow.tracking_wait_loyalty_body') }}</p>
               <div class="flex flex-wrap gap-2 mt-4">
-                <StxLink to="/account" class="font-semibold pill">{{ t('order_flow.tracking_wait_loyalty_cta') }}</StxLink>
+                <SignInLink label="{{ t('order_flow.tracking_wait_loyalty_cta') }}" className="font-semibold pill" unlessSignedIn="true" />
                 <StxLink to="/discover?rescue=1" class="pill">{{ t('tipami_features.rescue_tab') }}</StxLink>
               </div>
             </div>

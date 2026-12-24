@@ -196,4 +196,22 @@ describe('createPoller', () => {
     await poller.poke()
     expect(reads).toBe(2)
   })
+
+  test('a screen that calls somebody back keeps reading in a hidden tab, more slowly, and at once when it is shown', async () => {
+    const clock = fakeTimers()
+    const view = visibility(false)
+    let reads = 0
+    const poller = createPoller({ run: async () => { reads++ }, intervalMs: 8000, hiddenIntervalMs: 15_000, random: () => 0.5, ...clock, ...view })
+    poller.start()
+    await clock.advance(14_999)
+    expect(reads).toBe(0)
+    await clock.advance(1)
+    expect(reads).toBe(1)
+    view.set(true)
+    await clock.advance(0)
+    expect(reads).toBe(2)
+    await clock.advance(8000)
+    expect(reads).toBe(3)
+    poller.stop()
+  })
 })

@@ -1,5 +1,5 @@
 import { route } from '@stacksjs/router'
-import { getAccount, getAddresses, getLoyalty, getMe, getReferralCode, getReferrals, getSaved, postAccountLink, postAddresses, postAddressesConfirm, postAddressRemove, postBusinessSave, postLoyaltyRedeem, postMembershipActivate, postMembershipCancel, postMenuPhotosSubmit, postPushRegister, postPushUnregister, postReferralCode, postReferralsRedeem, postSubscribe } from '../app/Actions/Account/endpoints'
+import { getAccount, getAddresses, getLoyalty, getMe, getMembership, getReferralCode, getReferrals, getSaved, postAccountLink, postAddresses, postAddressesConfirm, postAddressRemove, postBusinessSave, postLoyaltyRedeem, postMembershipActivate, postMembershipCancel, postMenuPhotosSubmit, postPushRegister, postPushUnregister, postReferralCode, postReferralsRedeem, postSubscribe } from '../app/Actions/Account/endpoints'
 
 /**
  * Accounts.
@@ -44,6 +44,8 @@ route.post('/push/unregister', postPushUnregister).rateLimit(20, 'minute')
 route.get('/loyalty', getLoyalty)
 
 route.post('/loyalty/{slug}/redeem', postLoyaltyRedeem).rateLimit(20, 'minute')
+/** The Co-op Pass: `GET /api/membership`, and buying or confirming and ending it. */
+route.get('/membership', getMembership)
 route.post('/membership/activate', postMembershipActivate).rateLimit(10, 'minute')
 route.post('/membership/cancel', postMembershipCancel).rateLimit(10, 'minute')
 
