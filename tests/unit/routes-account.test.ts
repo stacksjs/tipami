@@ -47,9 +47,9 @@ async function withConfig(patch: Parameters<typeof saveMarketplaceConfigOverride
 }
 
 describe('a punch card is redeemed only by the buyer who filled it', () => {
-  async function stampShop(stamps: number) {
+  async function stampShop(stamps: number, minOrderCents = 0) {
     const { businessId } = seedShop({ slug: 'stamp-cafe', name: 'Stamp Cafe' })
-    expect(await configureLoyaltyProgram('stamp-cafe', { targetStamps: 3, rewardCents: 500, minOrderCents: 1000 })).toMatchObject({ ok: true })
+    expect(await configureLoyaltyProgram('stamp-cafe', { targetStamps: 3, rewardCents: 500, minOrderCents })).toMatchObject({ ok: true })
     const customerId = (await customerForVisitor(visitor, 'Regular'))!
     database.seed('loyalty_cards', [{ uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, stamps }])
     return { businessId, customerId }
@@ -65,6 +65,14 @@ describe('a punch card is redeemed only by the buyer who filled it', () => {
     const again = await post('/loyalty/stamp-cafe/redeem', {}, { 'x-visitor': visitor })
     expect(again.status).toBe(409)
     expect(again.body.message).toBeString()
+  })
+
+  test('a reward with a minimum order waits for checkout and keeps its stamps', async () => {
+    const { businessId } = await stampShop(3, 1000)
+    const refused = await post('/loyalty/stamp-cafe/redeem', {}, { 'x-visitor': visitor })
+    expect(refused.status).toBe(409)
+    expect(refused.body.message).toContain('$10.00')
+    assertDatabaseHas('loyalty_cards', { business_id: businessId, stamps: 3 })
   })
 
   test('nobody else can spend it, and a card short of its stamps stays as it is', async () => {

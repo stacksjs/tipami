@@ -64,6 +64,7 @@ export function statementCursor(value: unknown): number | undefined {
   return Number.isSafeInteger(cursor) ? cursor : undefined
 }
 
+/** Read through a MATERIALIZED expression: SQLite otherwise works the settlement out again for each column that names it. */
 const partyLedger = `
   SELECT ledger.*, ${ledgerSettlement} AS settlement
   FROM ledger_entries AS ledger
@@ -72,7 +73,7 @@ const partyLedger = `
 
 async function ledgerBalances(partyType: PartyType, partyId: number): Promise<Array<{ currency: string, cents: number, pending: number }>> {
   return await db.unsafe(`
-    WITH settled AS (${partyLedger})
+    WITH settled AS MATERIALIZED (${partyLedger})
     SELECT lower(currency) AS currency,
       SUM(CASE WHEN settlement = 'available' THEN amount_cents ELSE 0 END) AS cents,
       SUM(CASE WHEN settlement = 'pending' THEN amount_cents ELSE 0 END) AS pending
@@ -124,7 +125,7 @@ export async function statementFor(
       return null
 
     const entries = await db.unsafe(`
-      WITH settled AS (${partyLedger})
+      WITH settled AS MATERIALIZED (${partyLedger})
       SELECT kind, SUM(amount_cents) AS cents
       FROM settled
       WHERE lower(currency) = ? AND settlement = 'available'
@@ -259,7 +260,7 @@ export async function recordPayout(
 
 export async function outstandingBalances(): Promise<Balance[]> {
   const rows = await db.unsafe(`
-    WITH settled AS (SELECT ledger.*, ${ledgerSettlement} AS settlement FROM ledger_entries AS ledger)
+    WITH settled AS MATERIALIZED (SELECT ledger.*, ${ledgerSettlement} AS settlement FROM ledger_entries AS ledger)
     SELECT ledger.party_type AS partyType, ledger.party_id AS partyId, lower(ledger.currency) AS currency,
       COALESCE(businesses.name, couriers.name) AS name,
       SUM(CASE WHEN settlement = 'available' THEN ledger.amount_cents ELSE 0 END) AS balanceCents,
