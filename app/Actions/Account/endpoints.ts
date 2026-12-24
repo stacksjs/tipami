@@ -11,6 +11,7 @@ import { favoritesFor, toggleFavorite } from '../Favorite/favorites'
 import { subscribe } from '../Subscriber/subscribe'
 import { submitMenuPhotoReward } from '../Media/dish-photo-rewards'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../Loyalty/membership-pass'
+import { membershipSummary } from '../Loyalty/membership-summary'
 import { buyerLoyaltyOverview, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../Loyalty/rewards'
 import { getMarketplaceConfig } from '../Config/marketplace'
 import { registerPushDevice, unregisterPushDevice } from '../Notify/dispatch'
@@ -173,6 +174,15 @@ export async function postLoyaltyRedeem(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res })
+}
+
+/** What the account page shows of the Co-op Pass: what is on sale, and the caller's own pass. */
+export async function getMembership(request: RouteRequest<'/membership'>) {
+  const userId = await signedInUserId(request)
+  if (!userId)
+    return refuse(null)
+  const currency = String(request?.query?.currency ?? 'usd')
+  return Response.json({ data: await membershipSummary(userId, currency) }, { headers: privateNoStore })
 }
 
 export async function postMembershipActivate(request: any) {

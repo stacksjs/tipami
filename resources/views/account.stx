@@ -13,6 +13,8 @@ import { foodPreferenceMessages } from '../../app/Shared/food-preferences'
  * between the two forms is one field.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
+import { LOCATION_COOKIE, resolveRegion } from '../../app/Actions/Business/regions'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -90,6 +92,8 @@ const clientStrings = JSON.stringify({
 const pageTitle = t('meta.account_title')
 const pageDescription = t('meta.account_description')
 const canonicalPath = '/account'
+// The Co-op Pass is sold in the currency of the reader's region.
+const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE)).currency
 </script>
 
 @nolayout
@@ -184,6 +188,8 @@ const canonicalPath = '/account'
           />
 
           <AccountAddresses :account="addressOwner()" />
+
+          <AccountPass currency="{{ passCurrency }}" />
 
           {{-- What this account runs, if it runs anything.
 

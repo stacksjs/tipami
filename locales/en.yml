@@ -3528,7 +3528,7 @@ order_flow:
   home_filter_offers: Offers
   home_filter_fast: Under 30 min
   home_filter_best: Best Overall
-  home_pass_toast: "Save {percent}% on a year of Co-op Pass"
+  home_pass_toast: "Co-op Pass: no base delivery fee on orders from {min}"
 
 location:
   pick_city: Choose city or country
@@ -3740,6 +3740,27 @@ membership_pass:
   not_confirmed: Stripe has not confirmed the Co-op Pass payment yet.
   subscription_taken: That subscription belongs to another account.
   cancel_failed: Could not cancel the Co-op Pass. Try again.
+  load_failed: "Could not load your Co-op Pass."
+  benefits: "On orders of {min} or more: no base delivery fee, {percent}% off the service fee and free priority delivery. Distance fees can still apply."
+  renews: "Renews on {date} for {price}."
+  ends: "Ends on {date}. You are not charged again, and you can join again after that."
+  demo_until: "Free demo pass until {date}. It ends by itself."
+  renewing: "The month you paid for ended on {date}. The pass goes on when Stripe confirms the renewal."
+  suspended: "The last payment did not go through, so the pass is paused. Pay again to start a new month, or end the pass."
+  status_ends: "Ends soon"
+  status_renewing: "Waiting for renewal"
+  status_suspended: "Payment failed"
+  pay_again: "Pay again"
+  check_again: "Check the payment again"
+  joined: "Your Co-op Pass is active."
+  cancel: "Cancel the pass"
+  cancel_later: "You keep the pass until {date}. After that it ends and you are not charged again."
+  cancel_now: "The pass ends right away and nothing more is charged."
+  cancel_yes: "Yes, cancel the pass"
+  cancel_no: "Keep the pass"
+  cancelled: "The pass is cancelled."
+  cancelled_until: "Cancelled. You keep the pass until {date}."
+  cancel_renewing: "The pass does not renew any more. If Stripe has already charged a new month, you keep the pass until that month ends."
 
 order_errors:
   business_required: "An order needs a business."

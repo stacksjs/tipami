@@ -5,7 +5,7 @@ import { templatePage } from '../support/template-page'
 /** Signing in, and what the account page shows when it cannot tell who is there. */
 
 refreshDatabase()
-const { all, answers, button, down, page, press, settle, shown, signedIn, type, until, words } = await templatePage()
+const { all, answers, button, down, page, press, render, settle, shown, signedIn, type, until, words } = await templatePage()
 
 const empty = { user: null, providers: [], carries: { saved: 0, orders: 0, reviews: 0, shares: 0 } }
 const ada = { id: 1, name: 'Ada', email: 'ada@example.test' }
@@ -114,5 +114,136 @@ describe('an account with two-factor sign-in', () => {
     press(/^Verify$/)
     await until(() => heading(/Ada/), 'the account')
     expect(button(/Sign out/)).toBeDefined()
+  })
+})
+
+describe('the Co-op Pass on the account page', () => {
+  const offer = { billing: 'subscription', currency: 'usd', monthlyCents: 799, minOrderCents: 1500, serviceFeeDiscountPercent: 50 }
+  const owned = { status: 'active', currency: 'usd', monthlyCents: 799, currentPeriodEnd: '2027-01-20T12:00:00.000Z', ends: false, demo: false }
+
+  /** Somebody signed in, with this pass; `write` answers the POSTs and may change it. */
+  async function account(first: object | null, write: (url: string, body: any, set: (pass: object | null) => void) => Response | Promise<Response>, at = '/account?tab=pass', sold: object | null = offer) {
+    let pass = first
+    const me = signedIn({ user: ada })
+    const calls = answers((url, init) => {
+      if (init?.method === 'POST' && url.includes('/membership/'))
+        return write(url, JSON.parse(String(init.body ?? '{}')), (next) => { pass = next })
+      if (url === '/api/account')
+        return Response.json({ data: { ...empty, user: ada } })
+      if (url === '/api/me')
+        return Response.json({ data: me })
+      return url.startsWith('/api/membership') ? Response.json({ data: { offer: sold, pass } }) : undefined
+    })
+    await page('account.stx', at)
+    await until(() => shown(/^\s*Co-op Pass/), 'the pass')
+    return calls
+  }
+
+  test('sells a month, for the price and the cover it really has', async () => {
+    let scrolled = 0
+    // On the class very-happy-dom puts it on, wherever that is above a <section>.
+    let prototype = Object.getPrototypeOf(document.createElement('section'))
+    while (prototype && !Object.hasOwn(prototype, 'scrollIntoView'))
+      prototype = Object.getPrototypeOf(prototype)
+    prototype ??= Object.prototype
+    const original = Object.getOwnPropertyDescriptor(prototype, 'scrollIntoView')
+    Object.defineProperty(prototype, 'scrollIntoView', { configurable: true, writable: true, value(this: HTMLElement) { scrolled += Number(this.id === 'coop-pass') } })
+    try {
+      const calls = await account(null, () => Response.json({ message: 'Not today' }, { status: 503 }))
+      await until(() => shown(/\$7\.99 a month/), 'the price')
+      await until(() => scrolled === 1, 'the page to come to the pass')
+      expect(shown(/orders of \$15\.00 or more.*50% off the service fee/)).toBe(true)
+      expect(words()).not.toMatch(/year/i)
+      press(/^Join$/)
+      await until(() => shown(/Not today/), 'the reason')
+      expect(calls.find(call => call.url === '/api/membership/activate')!.body).toEqual({ currency: 'usd', returnPath: '/account?tab=pass' })
+      expect(button(/^Join$/).disabled).toBe(false)
+    }
+    finally {
+      if (original)
+        Object.defineProperty(prototype, 'scrollIntoView', original)
+      else
+        delete prototype.scrollIntoView
+    }
+  })
+
+  test('cancels only after a second yes, and says until when it lasts', async () => {
+    let lost = true
+    const calls = await account(owned, (_url, _body, set) => {
+      if (lost)
+        return Promise.reject(new TypeError('offline'))
+      set({ ...owned, ends: true })
+      return Response.json({ data: { ok: true, endsAt: owned.currentPeriodEnd } })
+    })
+    await until(() => shown(/Renews on January 20, 2027 for \$7\.99/), 'the renewal')
+    press(/^Cancel the pass$/)
+    await until(() => shown(/You keep the pass until January 20, 2027/), 'the question')
+    expect(calls.some(call => call.url === '/api/membership/cancel')).toBe(false)
+    press(/^Yes, cancel/)
+    await until(() => shown(/Could not cancel the Co-op Pass/), 'the failure')
+    lost = false
+    press(/^Yes, cancel/)
+    await until(() => shown(/Ends on January 20, 2027/), 'the end date')
+    expect(shown(/^Cancelled\. You keep the pass/)).toBe(true)
+    expect(all('button').some(each => /Cancel the pass/.test(each.textContent ?? ''))).toBe(false)
+  })
+
+  test('a failed payment can be paid again or ended', async () => {
+    await account({ ...owned, status: 'suspended' }, () => Response.json({}, { status: 500 }))
+    await until(() => shown(/The last payment did not go through/), 'the reason')
+    expect(button(/^Pay again$/).disabled).toBe(false)
+    press(/^Cancel the pass$/)
+    await until(() => shown(/ends right away/), 'the question')
+  })
+
+  test('coming back from Stripe switches it on, once Stripe has confirmed', async () => {
+    let confirmed = false
+    const calls = await account(null, (_url, body, set) => {
+      if (!confirmed || body.checkoutSessionId !== 'cs_test_abc')
+        return Response.json({ message: 'Stripe has not confirmed it yet.' }, { status: 402 })
+      set(owned)
+      return Response.json({ data: { ok: true, pass: { active: true } } })
+    }, '/account?membership=cs_test_abc')
+    await until(() => shown(/Stripe has not confirmed it yet/), 'the wait')
+    expect(window.location.search).toBe('')
+    // Nobody is offered to pay twice while the first payment is open.
+    expect(all('button').some(each => /^\s*Join/.test(each.textContent ?? ''))).toBe(false)
+    confirmed = true
+    press(/^Check the payment again$/)
+    await until(() => shown(/Renews on/), 'the pass')
+    expect(calls.filter(call => call.url === '/api/membership/activate')).toHaveLength(2)
+  })
+
+  test('says it is not on sale instead of offering it', async () => {
+    await account(null, () => Response.json({}), '/account', null)
+    await until(() => shown(/not available right now/), 'the answer')
+    expect(all('button').some(each => /^\s*Join/.test(each.textContent ?? ''))).toBe(false)
+  })
+})
+
+describe('where the pass is advertised', () => {
+  const adverts = '<main><HomeQuickHub regionName="Los Angeles" regionCountry="US" homePathPrefix="/de" discoverHref="/de/discover?x=1" /><DineOutDiscovery regionSlug="los-angeles" /></main>'
+  const passLinks = () => all('main a').map(link => link.getAttribute('href')).filter(href => href?.includes('/account'))
+
+  test('only where it can be bought, and every advert leads to it', async () => {
+    const before = process.env.TIPAMI_ALLOW_DEMO_PASS
+    answers(() => Response.json({ data: [] }))
+    try {
+      delete process.env.TIPAMI_ALLOW_DEMO_PASS
+      await render(adverts)
+      await settle()
+      expect(passLinks()).toEqual([])
+      process.env.TIPAMI_ALLOW_DEMO_PASS = 'true'
+      await render(adverts)
+      await until(() => passLinks().length === 2, 'the adverts')
+      for (const href of passLinks())
+        expect(href).toEndWith('/account?tab=pass')
+    }
+    finally {
+      if (before === undefined)
+        delete process.env.TIPAMI_ALLOW_DEMO_PASS
+      else
+        process.env.TIPAMI_ALLOW_DEMO_PASS = before
+    }
   })
 })

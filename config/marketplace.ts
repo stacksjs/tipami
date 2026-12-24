@@ -82,7 +82,6 @@ export interface MarketplaceConfig {
     monthlyCents: Record<string, number>
     minOrderCents: number
     serviceFeeDiscountPercent: number
-    annualDiscountPercent: number
   }
   autonomousDelivery: {
     enabled: boolean
@@ -181,7 +180,6 @@ export const marketplaceConfigDefaults: MarketplaceConfig = {
     },
     minOrderCents: intEnv('TIPAMI_COOP_PASS_MIN_ORDER_CENTS', 1500),
     serviceFeeDiscountPercent: intEnv('TIPAMI_COOP_PASS_SERVICE_DISCOUNT_PCT', 50),
-    annualDiscountPercent: intEnv('TIPAMI_COOP_PASS_ANNUAL_DISCOUNT_PCT', 40),
   },
 
   autonomousDelivery: {

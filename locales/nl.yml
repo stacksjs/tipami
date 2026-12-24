@@ -3525,7 +3525,7 @@ order_flow:
   home_filter_offers: Acties
   home_filter_fast: Onder 30 min
   home_filter_best: Beste keuze
-  home_pass_toast: "Bespaar {percent}% op een jaar Co-op Pass"
+  home_pass_toast: "Co-op Pass: geen basisbezorgkosten bij bestellingen vanaf {min}"
 
 location:
   pick_city: Kies stad of land
@@ -3737,6 +3737,27 @@ membership_pass:
   not_confirmed: Stripe heeft de betaling voor de Co-op Pass nog niet bevestigd.
   subscription_taken: Dat abonnement hoort bij een ander account.
   cancel_failed: De Co-op Pass kon niet worden opgezegd. Probeer het opnieuw.
+  load_failed: "Je Co-op Pass kon niet worden geladen."
+  benefits: "Bij bestellingen vanaf {min}: geen basisbezorgkosten, {percent}% korting op de servicekosten en gratis prioriteitsbezorging. Er kunnen nog wel afstandskosten gelden."
+  renews: "Wordt op {date} verlengd voor {price}."
+  ends: "Eindigt op {date}. Er wordt niets meer afgeschreven en daarna kun je weer lid worden."
+  demo_until: "Gratis demopas tot {date}. Hij stopt vanzelf."
+  renewing: "De maand die je hebt betaald eindigde op {date}. De pas gaat verder als Stripe de verlenging bevestigt."
+  suspended: "De laatste betaling is niet gelukt, dus de pas staat stil. Betaal opnieuw om een nieuwe maand te starten, of beëindig de pas."
+  status_ends: "Stopt binnenkort"
+  status_renewing: "Wacht op verlenging"
+  status_suspended: "Betaling mislukt"
+  pay_again: "Opnieuw betalen"
+  check_again: "Betaling opnieuw controleren"
+  joined: "Je Co-op Pass is actief."
+  cancel: "Pas opzeggen"
+  cancel_later: "Je houdt de pas tot {date}. Daarna stopt hij en wordt er niets meer afgeschreven."
+  cancel_now: "De pas stopt meteen en er wordt niets meer afgeschreven."
+  cancel_yes: "Ja, pas opzeggen"
+  cancel_no: "Pas houden"
+  cancelled: "De pas is opgezegd."
+  cancelled_until: "Opgezegd. Je houdt de pas tot {date}."
+  cancel_renewing: "De pas wordt niet meer verlengd. Als Stripe al een nieuwe maand heeft afgeschreven, houd je de pas tot het einde daarvan."
 
 order_errors:
   business_required: "Een bestelling heeft een zaak nodig."

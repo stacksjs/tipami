@@ -20,7 +20,7 @@ Every partner merchant can configure a direct loyalty punch card from `/manage` 
 
 ## Co-op Pass and Referrals
 
-- **Co-op Pass (`POST /api/membership/activate`, `POST /api/membership/cancel`):** A flat monthly membership that eliminates delivery fees on qualifying partner orders and lowers service fees, while still paying couriers 100% of their delivery compensation and tips.
+- **Co-op Pass (`GET /api/membership`, `POST /api/membership/activate`, `POST /api/membership/cancel`):** A flat monthly membership, sold by the month only, that waives the base delivery fee on qualifying partner orders and lowers service fees, while still paying couriers 100% of their delivery compensation and tips. Buy it on a place page or in the account, which also shows the renewal date, a failed payment, and the way to cancel.
 - **Referral rewards:** Open Referral rewards in Orders on the web or in the mobile app. Choose USD or EUR, generate a code, and copy it to share. The invited buyer can apply it after completing their first order with a subtotal of at least $20 or €20 in the code’s currency. Both wallets receive $10 or €10. The API uses `GET /api/referrals`, `POST /api/referrals/code`, and `POST /api/referrals/redeem`.
 
 ## One-Tap Reorder Shortcuts

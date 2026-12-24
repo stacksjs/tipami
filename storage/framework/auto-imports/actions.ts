@@ -118,6 +118,7 @@ export const actions = {
   'Actions/Locale/order-strings': '../../../app/Actions/Locale/order-strings.ts',
   'Actions/Locale/translate': '../../../app/Actions/Locale/translate.ts',
   'Actions/Loyalty/membership-pass': '../../../app/Actions/Loyalty/membership-pass.ts',
+  'Actions/Loyalty/membership-summary': '../../../app/Actions/Loyalty/membership-summary.ts',
   'Actions/Loyalty/order-redemptions': '../../../app/Actions/Loyalty/order-redemptions.ts',
   'Actions/Loyalty/rewards': '../../../app/Actions/Loyalty/rewards.ts',
   'Actions/Loyalty/stamps': '../../../app/Actions/Loyalty/stamps.ts',

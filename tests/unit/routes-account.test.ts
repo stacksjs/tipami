@@ -92,6 +92,21 @@ describe('the Co-op Pass is the signed-in account\'s own', () => {
     expect((await post('/membership/cancel', {}, { authorization: 'Bearer not-a-real-token' })).status).toBe(401)
   })
 
+  test('reading one needs an account, and shows only the caller\'s own', async () => {
+    expect((await get('/membership', { 'x-visitor': visitor })).status).toBe(401)
+    const mine = await signedIn('pass-reader@example.invalid')
+    const theirs = await signedIn('pass-holder@example.invalid')
+    database.seed('membership_passes', [{ uuid: crypto.randomUUID(), user_id: theirs.userId, status: 'active', currency: 'eur', monthly_cents: 699, stripe_subscription_id: 'sub_theirs', current_period_end: '2099-01-01T00:00:00.000Z' }])
+
+    expect(await get('/membership?currency=eur', theirs.headers)).toMatchObject({ status: 200, body: { data: { pass: { status: 'active', monthlyCents: 699, ends: false } } } })
+    expect(await get('/membership?currency=eur', mine.headers)).toMatchObject({ status: 200, body: { data: { pass: null } } })
+    const { features } = await getMarketplaceConfig()
+    await withConfig({ features: { ...features, membershipPass: false } }, async () => {
+      // Off sale, and still there for whoever has to cancel it.
+      expect(await get('/membership', theirs.headers)).toMatchObject({ body: { data: { offer: null, pass: { status: 'active' } } } })
+    })
+  })
+
   test('a marketplace without the pass refuses to start one', async () => {
     const { headers } = await signedIn('pass-off@example.invalid')
     const { features } = await getMarketplaceConfig()

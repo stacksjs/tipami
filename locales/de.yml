@@ -3525,7 +3525,7 @@ order_flow:
   home_filter_offers: Angebote
   home_filter_fast: Unter 30 Min.
   home_filter_best: Top bewertet
-  home_pass_toast: "Spare {percent}% beim Jahres-Co-op-Pass"
+  home_pass_toast: "Co-op-Pass: keine Grundliefergebühr bei Bestellungen ab {min}"
 
 location:
   pick_city: Stadt oder Land wählen
@@ -3737,6 +3737,27 @@ membership_pass:
   not_confirmed: Stripe hat die Zahlung für den Co-op-Pass noch nicht bestätigt.
   subscription_taken: Dieses Abo gehört zu einem anderen Konto.
   cancel_failed: Der Co-op-Pass konnte nicht gekündigt werden. Versuch es noch einmal.
+  load_failed: "Dein Co-op-Pass konnte nicht geladen werden."
+  benefits: "Bei Bestellungen ab {min}: keine Grundliefergebühr, {percent}% weniger Servicegebühr und kostenlose Prioritätslieferung. Entfernungsgebühren können weiterhin anfallen."
+  renews: "Verlängert sich am {date} für {price}."
+  ends: "Endet am {date}. Es wird nichts mehr abgebucht, und danach kannst du wieder beitreten."
+  demo_until: "Kostenloser Demo-Pass bis {date}. Er endet von selbst."
+  renewing: "Dein bezahlter Monat ist am {date} zu Ende gegangen. Der Pass geht weiter, sobald Stripe die Verlängerung bestätigt."
+  suspended: "Die letzte Zahlung hat nicht geklappt, deshalb ruht der Pass. Zahle noch einmal, um einen neuen Monat zu starten, oder beende den Pass."
+  status_ends: "Endet bald"
+  status_renewing: "Verlängerung offen"
+  status_suspended: "Zahlung fehlgeschlagen"
+  pay_again: "Noch einmal zahlen"
+  check_again: "Zahlung noch einmal prüfen"
+  joined: "Dein Co-op-Pass ist aktiv."
+  cancel: "Pass kündigen"
+  cancel_later: "Du behältst den Pass bis {date}. Danach endet er, und es wird nichts mehr abgebucht."
+  cancel_now: "Der Pass endet sofort, und es wird nichts mehr abgebucht."
+  cancel_yes: "Ja, Pass kündigen"
+  cancel_no: "Pass behalten"
+  cancelled: "Der Pass ist gekündigt."
+  cancelled_until: "Gekündigt. Du behältst den Pass bis {date}."
+  cancel_renewing: "Der Pass verlängert sich nicht mehr. Wenn Stripe schon einen neuen Monat abgebucht hat, behältst du den Pass bis zu dessen Ende."
 
 order_errors:
   business_required: "Eine Bestellung braucht ein Geschäft."

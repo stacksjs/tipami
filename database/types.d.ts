@@ -1594,6 +1594,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       stripe_checkout_id: string | null
       stripe_customer_id: string | null
+      cancel_at_period_end: number
     }
     menu_availabilities: {
       // columns

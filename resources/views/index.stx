@@ -15,6 +15,7 @@
  */
 import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { membershipOffer } from '../../app/Actions/Loyalty/membership-summary'
 import { exampleDeliveryReceipt } from '../../app/Actions/Order/example-receipt'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { noteFarmRegion } from '../../app/Actions/Business/farm-regions'
@@ -22,6 +23,7 @@ import { searchBusinesses } from '../../app/Actions/Business/search'
 import { currencySymbol, LOCATION_COOKIE, regionQueryParams, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 import { localePrefixFor } from '../../app/Shared/locale-path'
+import { formatMoney } from '../../app/Shared/money'
 
 /*
  * A type, in the language being served.
@@ -55,10 +57,9 @@ const homePathPrefix = localePrefixFor(searchLocale)
 const openHref = discoverHref + '&when=open'
 const farmHref = discoverHref + '&type=farm'
 
-// What the order card and Co-op Pass toast scripts say, already translated.
+// What the order card's script says, already translated.
 const orderStrings = JSON.stringify({
   ...orderProgressStrings(),
-  'order_flow.home_pass_toast': t('order_flow.home_pass_toast', { percent: 40 }),
 })
 
 const pageTitle = t('meta.home_title')
@@ -86,13 +87,15 @@ const structuredDataJson = JSON.stringify({
  * its full layout around empty values, in the dev server and in the build
  * alike. So the count and the cards come from one call rather than two.
  */
-const [everything, receipt] = await Promise.all([searchBusinesses({
+const [everything, receipt, passOffer] = await Promise.all([searchBusinesses({
   latitude: region.latitude,
   longitude: region.longitude,
   radiusMeters: region.radiusMeters,
   sort: 'distance',
   limit: 400,
-}), exampleDeliveryReceipt(region.market, searchLocale)])
+}), exampleDeliveryReceipt(region.market, searchLocale), membershipOffer(region.currency)])
+// Only a pass that can be bought here is advertised.
+const passToast = passOffer ? t('order_flow.home_pass_toast', { min: formatMoney(passOffer.minOrderCents, passOffer.currency, searchLocale, { trimZeroCents: true }) }) : ''
 const receiptMarketLabel = t('storefront_refresh.receipt_market', { region: region.name })
 const receiptScenario = receipt ? t('storefront_refresh.receipt_scenario', { distance: receipt.distance }) : ''
 const localCount = t('storefront_refresh.local_count', { count: everything.length, region: region.name })
@@ -618,6 +621,7 @@ function typeIcon(type: string) {
 
       {{-- Dismissible Co-op Pass strip rendered in document flow on mobile so it
         never occludes the hero search input or bottom cards above the floating dock. --}}
+      @if (passOffer)
       <div class="sm:hidden mt-6" data-testid="home-mobile-quick-dock">
         <div
           :if="!passToastDismissed()"
@@ -628,14 +632,15 @@ function typeIcon(type: string) {
           <span class="flex items-center justify-center shrink-0 h-8 w-8 rounded-lg web-bg-accent-soft web-text-accent">
             <i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>
           </span>
-          <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 min-w-0 font-semibold leading-snug text-[13.5px] web-text-ink" :text="passToastLabel()">
-            {{ t('order_flow.home_pass_toast', { percent: 40 }) }}
+          <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 min-w-0 font-semibold leading-snug text-[13.5px] web-text-ink">
+            {{ passToast }}
           </a>
           <button type="button" class="flex items-center justify-center shrink-0 -mr-1 h-11 w-11 rounded-full web-text-ink-soft" aria-label="{{ t('common.close') }}" @click="passToastDismissed.set(true)">
             <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
           </button>
         </div>
       </div>
+      @endif
     </main>
     @include('footer')
 
@@ -650,7 +655,6 @@ function typeIcon(type: string) {
       const signedInUser = state(false)
       const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(initialTonightTab)
       const passToastDismissed = state(false)
-      const passToastLabel = state(say('order_flow.home_pass_toast', 'Save 40% on a year of Co-op Pass'))
       void me().then(account => signedInUser.set(Boolean(account?.user)))
 
       /*
