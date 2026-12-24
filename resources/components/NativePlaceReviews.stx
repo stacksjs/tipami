@@ -162,7 +162,7 @@ function photo(url: string | null | undefined): string {
           <Text :class="reason() === flag ? ui.chipActiveText : ui.chipText" :text="t('review_flag.' + flag)" />
         </Pressable>
       </View>
-      <TextInput :class="ui.textarea" multiline="true" maxLength="600" :placeholder="t('review_flag.details')" :value="details()" @input="emit('details', nativeInputText($event))" />
+      <TextInput :class="ui.textarea" multiline="true" maxLength="600" :accessibilityLabel="t('review_flag.details')" :placeholder="t('review_flag.details')" :value="details()" @input="emit('details', nativeInputText($event))" />
       <Text :show="reportResults()[review.id] === 'failed'" :text="t('common.error')" :class="ui.danger" />
       <Button :class="ui.action" :disabled="reportBusy() || !reason()" :title="t('review_flag.submit')" :testID="'native-place-review-report-submit-' + review.id" @click="emit('sendReport', review.id)" />
     </View>

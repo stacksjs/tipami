@@ -58,10 +58,10 @@ function field(fieldName: string, event: unknown) {
       <Text text="★" :class="star <= rating() ? 'text-[26px] text-accent' : 'text-[26px] text-line'" />
     </Pressable>
   </View>
-  <TextInput :show="!signedIn()" :class="ui.input" maxLength="60" :placeholder="t('place.form_name')" :value="name()" @input="field('name', $event)" testID="native-place-review-name" />
-  <TextInput :class="ui.input" maxLength="120" :placeholder="t('review.title_placeholder')" :value="title()" @input="field('title', $event)" testID="native-place-review-title" />
-  <TextInput :class="ui.textarea" multiline="true" maxLength="4000" :placeholder="t('review.body_placeholder')" :value="body()" @input="field('body', $event)" testID="native-place-review-body" />
-  <TextInput :class="ui.input" maxLength="200" :placeholder="t('review.dishes_placeholder')" :value="dishes()" @input="field('dishes', $event)" testID="native-place-review-dishes" />
+  <TextInput :show="!signedIn()" :class="ui.input" maxLength="60" :accessibilityLabel="t('place.form_name')" :placeholder="t('place.form_name')" :value="name()" @input="field('name', $event)" testID="native-place-review-name" />
+  <TextInput :class="ui.input" maxLength="120" :accessibilityLabel="t('review.title_placeholder')" :placeholder="t('review.title_placeholder')" :value="title()" @input="field('title', $event)" testID="native-place-review-title" />
+  <TextInput :class="ui.textarea" multiline="true" maxLength="4000" :accessibilityLabel="t('review.body_placeholder')" :placeholder="t('review.body_placeholder')" :value="body()" @input="field('body', $event)" testID="native-place-review-body" />
+  <TextInput :class="ui.input" maxLength="200" :accessibilityLabel="t('review.dishes_placeholder')" :placeholder="t('review.dishes_placeholder')" :value="dishes()" @input="field('dishes', $event)" testID="native-place-review-dishes" />
   <Text :show="error()" :text="error()" :class="ui.danger" />
   <Button :class="ui.action" :disabled="posting() || rating() < 1" :title="t('place.review_post')" testID="native-place-review-post" @click="emit('post')" />
 </View>

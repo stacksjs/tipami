@@ -3,6 +3,7 @@ import { log } from '@stacksjs/logging'
 import { mail } from '@stacksjs/email'
 import { apns, fcm } from '@stacksjs/push'
 import { storeJob } from '@stacksjs/queue/utils'
+import { teamRoleCan } from '../Account/access'
 import { translateFor } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
 import { escapeHtml, isDeliverableEmail } from './email'
@@ -16,8 +17,15 @@ import { escapeHtml, isDeliverableEmail } from './email'
  */
 
 export interface PushDeviceRegistration {
+  /**
+   * A random UUID the phone made up for its own registration. Only the phone
+   * and this server know it, so it proves a request comes from that phone.
+   */
+  deviceId?: string | null
   userId?: number | null
+  /** Whose orders the phone hears about. */
   customerId?: number | null
+  /** Whose kitchen the phone rings for. The caller has checked they may. */
   businessId?: number | null
   platform: 'ios' | 'android' | 'web'
   token: string
@@ -28,7 +36,6 @@ export interface PushPayload {
   title: string
   body: string
   category: 'courier_offer' | 'kitchen_order' | 'kitchen_escalation' | 'order_milestone' | 'reservation' | 'substitution' | 'issue_resolved' | 'waitlist_ready'
-  sound?: string
   data?: Record<string, string | number | boolean>
 }
 
@@ -40,8 +47,32 @@ export function setPushTransportForTests(transport: PushTransport | null): void 
   customPushTransport = transport
 }
 
+/** Somebody is waiting on the phone to ring now: the system may not hold these back to save battery. */
+const URGENT_PUSHES: ReadonlySet<PushPayload['category']> = new Set(['courier_offer', 'kitchen_order', 'kitchen_escalation'])
+
 const MAX_PUSH_DEVICES_PER_OWNER = 10
 
+interface PushDeviceRow { id: number, uuid: string, user_id: number | null, customer_id: number | null, courier_id: number | null, business_id: number | null, active: number }
+
+/**
+ * Whether a registration may take over the row that already holds its token.
+ *
+ * A token belongs to one phone, so the row is that phone's, but a token alone
+ * must not let somebody else move it: whoever holds the phone's own ID, or is
+ * the person the row belongs to, may. So may anyone once the row is switched
+ * off, or while it belongs to a guest who has since signed in.
+ */
+function mayTakeOver(row: PushDeviceRow, input: PushDeviceRegistration): boolean {
+  if (row.user_id !== null && Number(row.user_id) === Number(input.userId ?? -1))
+    return true
+  if (row.courier_id !== null)
+    return false
+  return Number(row.active) === 0
+    || (Boolean(input.deviceId) && row.uuid === input.deviceId)
+    || (row.user_id === null && row.business_id === null)
+}
+
+/** Sign a phone up, or bring what it is signed up for up to date: this is the whole of it, not an addition. */
 export async function registerPushDevice(input: PushDeviceRegistration): Promise<{ ok: boolean, reason?: string }> {
   const token = String(input.token ?? '').trim()
   if (token.length < 16 || token.length > 512)
@@ -50,89 +81,99 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
     return { ok: false, reason: 'A signed-in account, customer session, or business is required to register push notifications.' }
   const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
   const locale = String(input.locale ?? 'en').trim().toLowerCase().slice(0, 8) || 'en'
+  const owner = { user_id: input.userId ?? null, customer_id: input.customerId ?? null, business_id: input.businessId ?? null }
 
   return await db.transaction(async () => {
-    const existing = await db.selectFrom('push_devices')
-      .where('platform', '=', platform)
-      .where('token', '=', token)
-      .select(['id', 'courier_id', 'business_id', 'user_id'])
-      .executeTakeFirst() as { id: number, courier_id: number | null, business_id: number | null, user_id: number | null } | undefined
-
-    if (existing?.courier_id != null)
-      return { ok: false, reason: 'This device is already registered for courier offers.' }
-    if (existing?.business_id != null && Number(existing.business_id) !== Number(input.businessId ?? -1))
-      return { ok: false, reason: 'This device is already registered to a merchant kitchen.' }
-    if (existing?.user_id != null && Number(existing.user_id) !== Number(input.userId ?? -1))
+    const columns = ['id', 'uuid', 'user_id', 'customer_id', 'courier_id', 'business_id', 'active'] as const
+    const now = new Date().toISOString()
+    const holder = await db.selectFrom('push_devices').where('platform', '=', platform).where('token', '=', token)
+      .select([...columns]).executeTakeFirst() as PushDeviceRow | undefined
+    if (holder && !mayTakeOver(holder, input))
       return { ok: false, reason: 'This device is already registered to another account.' }
 
-    if (existing) {
-      await db.updateTable('push_devices').set({
-        user_id: input.userId ?? existing.user_id ?? null,
-        customer_id: input.customerId ?? null,
-        business_id: input.businessId ?? existing.business_id ?? null,
-        locale,
-        active: 1,
-        updated_at: new Date().toISOString(),
-      } as never).where('id', '=', Number(existing.id)).execute()
-    }
-    else {
-      await db.insertInto('push_devices').values({
-        uuid: crypto.randomUUID(),
-        user_id: input.userId ?? null,
-        customer_id: input.customerId ?? null,
-        business_id: input.businessId ?? null,
-        platform,
-        token,
-        locale,
-        active: 1,
-      } as never).executeTakeFirst()
+    const own = input.deviceId
+      ? await db.selectFrom('push_devices').where('uuid', '=', input.deviceId).select([...columns]).executeTakeFirst() as PushDeviceRow | undefined
+      : undefined
+    if (own && own.courier_id !== null && own.id !== holder?.id)
+      return { ok: false, reason: 'This device is already registered for courier offers.' }
 
-      const ownerColumn = input.businessId != null
-        ? 'business_id'
-        : input.userId != null
-          ? 'user_id'
-          : 'customer_id'
-      const ownerId = input.businessId ?? input.userId ?? input.customerId!
-      const ownerRows = await db.selectFrom('push_devices')
-        .where(ownerColumn as never, '=', ownerId)
-        .where('active', '=', 1)
-        .orderBy('id', 'desc')
-        .select(['id'])
-        .execute() as Array<{ id: number }>
-      if (ownerRows.length > MAX_PUSH_DEVICES_PER_OWNER) {
-        const staleIds = ownerRows.slice(MAX_PUSH_DEVICES_PER_OWNER).map(r => Number(r.id))
-        await db.updateTable('push_devices')
-          .set({ active: 0, updated_at: new Date().toISOString() } as never)
-          .where('id', 'in', staleIds)
-          .execute()
-      }
+    // A courier's row keeps its own ID, which that phone turns its offers off by.
+    if (holder && (holder.courier_id !== null || !own || own.id === holder.id)) {
+      if (own && own.id !== holder.id)
+        await retireDevice(own, now)
+      await db.updateTable('push_devices').set({
+        ...owner,
+        ...(input.deviceId && holder.courier_id === null ? { uuid: input.deviceId } : {}),
+        locale, active: 1, updated_at: now,
+      } as never).where('id', '=', Number(holder.id)).execute()
+      return { ok: true }
+    }
+
+    if (own) {
+      // The phone's token changed, to one an older registration of its still holds.
+      if (holder)
+        await retireDevice(holder, now)
+      await db.updateTable('push_devices').set({ ...owner, platform, token, locale, active: 1, updated_at: now } as never)
+        .where('id', '=', Number(own.id)).execute()
+      return { ok: true }
+    }
+
+    await db.insertInto('push_devices').values({ uuid: input.deviceId || crypto.randomUUID(), ...owner, platform, token, locale, active: 1 } as never).executeTakeFirst()
+    const ownerColumn = input.businessId != null
+      ? 'business_id'
+      : input.userId != null
+        ? 'user_id'
+        : 'customer_id'
+    const ownerId = input.businessId ?? input.userId ?? input.customerId!
+    const ownerRows = await db.selectFrom('push_devices')
+      .where(ownerColumn as never, '=', ownerId)
+      .where('active', '=', 1)
+      .orderBy('id', 'desc')
+      .select(['id'])
+      .execute() as Array<{ id: number }>
+    if (ownerRows.length > MAX_PUSH_DEVICES_PER_OWNER) {
+      const staleIds = ownerRows.slice(MAX_PUSH_DEVICES_PER_OWNER).map(r => Number(r.id))
+      await db.updateTable('push_devices')
+        .set({ active: 0, updated_at: now } as never)
+        .where('id', 'in', staleIds)
+        .execute()
     }
     return { ok: true }
   }, sqliteWriteOptions())
 }
 
+/** Switch a registration off and let go of its token, which another row is about to hold. */
+async function retireDevice(row: PushDeviceRow, now: string): Promise<void> {
+  await db.updateTable('push_devices').set({ active: 0, token: `revoked:${row.uuid}`, updated_at: now } as never)
+    .where('id', '=', Number(row.id)).execute()
+}
+
+/**
+ * Sign a phone out of order and kitchen alerts: the phone's own ID is enough,
+ * so one signed out while offline can still finish later, after its session is
+ * gone. A token needs the person it is registered to. A courier's offers on
+ * the same phone go on; they are turned off where they were turned on.
+ */
 export async function unregisterPushDevice(input: {
-  token: string
+  deviceId?: string | null
+  token?: string
   platform?: 'ios' | 'android' | 'web'
   userId?: number | null
   customerId?: number | null
 }): Promise<{ ok: boolean, reason?: string }> {
   const token = String(input.token ?? '').trim()
-  if (token.length < 16 || token.length > 512)
+  const byToken = token.length >= 16 && token.length <= 512
+  if (!byToken && !input.deviceId)
     return { ok: false, reason: 'Invalid device push token.' }
-  if (input.userId == null && input.customerId == null)
+  if (byToken && !input.deviceId && input.userId == null && input.customerId == null)
     return { ok: false, reason: 'Sign in or provide a session to unregister push notifications.' }
   const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
 
-  let query = db.updateTable('push_devices')
-    .set({ active: 0, updated_at: new Date().toISOString() } as never)
-    .where('platform', '=', platform)
-    .where('token', '=', token)
-  if (input.userId != null)
-    query = query.where('user_id', '=', input.userId)
-  else if (input.customerId != null)
-    query = query.where('customer_id', '=', input.customerId)
-  await query.execute()
+  await db.unsafe(`
+    UPDATE push_devices
+    SET active = CASE WHEN courier_id IS NULL THEN 0 ELSE active END, customer_id = NULL, business_id = NULL, updated_at = ?
+    WHERE uuid = ? OR (platform = ? AND token = ? AND (user_id = ? OR customer_id = ?))
+  `, [new Date().toISOString(), input.deviceId ?? '', platform, byToken ? token : '', input.userId ?? -1, input.customerId ?? -1]).execute()
   return { ok: true }
 }
 
@@ -195,7 +236,7 @@ async function deliverPushToDevices(
           to: device.token,
           notification: { title, body },
           data: { ...payload.data, category: payload.category },
-          priority: payload.category === 'courier_offer' || payload.category === 'kitchen_escalation' ? 'high' : 'normal',
+          priority: URGENT_PUSHES.has(payload.category) ? 'high' : 'normal',
           ttl,
         })
         if (result.success)
@@ -218,7 +259,7 @@ async function deliverPushToDevices(
           body,
           sound: 'default',
           data: { ...payload.data, category: payload.category },
-          priority: payload.category === 'courier_offer' || payload.category === 'kitchen_escalation' ? 'high' : 'normal',
+          priority: URGENT_PUSHES.has(payload.category) ? 'high' : 'normal',
         })
         if (result.success) {
           sent++
@@ -283,7 +324,6 @@ export async function notifyCourierOffer(courierId: number, summary: {
     title: translateFor('courier.offer_title', locale),
     body: translateFor('native.courier.alerts_open', locale),
     category: 'courier_offer',
-    sound: 'offer_chime.caf',
     data: { offerId: summary.offerId, courierId, expiresAt: summary.expiresAt },
   }))
   return { sent: res.sent }
@@ -302,18 +342,29 @@ export async function queueCourierOfferPush(offerId: number): Promise<void> {
   await storeJob('SendCourierOfferPush', { queue: 'delivery-offers', payload: { offerId }, maxTries: 1 })
 }
 
+/**
+ * The phones that ring for a kitchen. Somebody who has since left the team, or
+ * whose role no longer works the board, signed up while they could: their
+ * phone stays quiet from the moment they may not, not from its next visit.
+ */
+async function kitchenDevices(businessId: number): Promise<Array<{ id: number, platform: string, token: string, locale: string }>> {
+  const rows = await db.unsafe(`
+    SELECT device.id, device.platform, device.token, device.locale, device.user_id, member.role
+    FROM push_devices AS device
+    JOIN businesses ON businesses.id = device.business_id
+    LEFT JOIN team_members AS member ON member.team_id = businesses.team_id AND member.user_id = device.user_id AND member.status = 'active'
+    WHERE device.business_id = ? AND device.active = 1
+  `, [businessId]).execute() as Array<{ id: number, platform: string, token: string, locale: string, user_id: number | null, role: string | null }>
+  return rows.filter(row => row.user_id === null || teamRoleCan(String(row.role ?? ''), 'business.board'))
+}
+
 export async function notifyKitchenOrder(businessId: number, order: {
   orderId: number
   orderType: string
   itemCount: number
   escalated?: boolean
 }): Promise<{ sent: number, failed: number }> {
-  const devices = await db.selectFrom('push_devices')
-    .where('business_id', '=', businessId)
-    .where('active', '=', 1)
-    .select(['id', 'platform', 'token', 'locale'])
-    .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
-
+  const devices = await kitchenDevices(businessId)
   if (devices.length === 0)
     return { sent: 0, failed: 0 }
 
@@ -322,10 +373,60 @@ export async function notifyKitchenOrder(businessId: number, order: {
     title: translateFor(order.escalated ? 'kitchen.push_waiting_title' : 'kitchen.push_new_title', locale, words),
     body: translateFor(order.escalated ? 'kitchen.push_waiting_body' : 'kitchen.push_new_body', locale, words),
     category: order.escalated ? 'kitchen_escalation' : 'kitchen_order',
-    sound: order.escalated ? 'urgent_kitchen.caf' : 'kitchen_bell.caf',
     data: { orderId: order.orderId, businessId },
   }))
   return { sent: res.sent, failed: res.failed }
+}
+
+/**
+ * Email whoever owns a restaurant, in their market's language, with a link to
+ * its board. Each address gets one email per key, however often the send is
+ * tried. `failed` counts the owners a later try could still reach.
+ */
+async function emailRestaurantOwners(businessId: number, message: {
+  title: (locale: string) => string
+  body: (locale: string) => string
+  idempotencyKey: string
+}): Promise<{ sent: number, failed: number }> {
+  const owners = await db.unsafe(`
+    SELECT DISTINCT u.email, b.name AS business_name, m.timezone FROM businesses b
+    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
+    JOIN users u ON u.id = tm.user_id
+    LEFT JOIN markets m ON m.id = b.market_id
+    WHERE b.id = ?
+  `, [businessId]).execute() as unknown as Array<{ email: string, business_name: string, timezone: string | null }>
+  let sent = 0
+  let failed = 0
+  for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
+    // An account does not record a language, so the owner reads their market's.
+    const locale = String(owner.timezone ?? '') === 'Europe/Berlin' ? 'de' : 'en'
+    const link = `${storefrontOrigin()}/manage`
+    const result = await mail.send({
+      to: owner.email,
+      subject: `${owner.business_name}: ${message.title(locale)}`,
+      text: `${message.body(locale)}\n\n${link}`,
+      html: `<p>${escapeHtml(message.body(locale))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
+      idempotencyKey: `${message.idempotencyKey}-${owner.email}`,
+    }).catch((error) => {
+      log.warn('[tipami:mail] owner email failed', { businessId, error: String(error) })
+      return null
+    })
+    if (result?.success)
+      sent++
+    else
+      failed++
+  }
+  return { sent, failed }
+}
+
+/** Email the owner about an order no kitchen device could be told of. Once per order, however often it is tried. */
+export async function emailKitchenEscalation(businessId: number, order: { orderId: number, itemCount: number }): Promise<{ sent: number, failed: number }> {
+  const words = { id: order.orderId, count: order.itemCount }
+  return emailRestaurantOwners(businessId, {
+    title: locale => translateFor('kitchen.push_waiting_title', locale, words),
+    body: locale => translateFor('kitchen.push_waiting_body', locale, words),
+    idempotencyKey: `tipami-kitchen-escalation-${order.orderId}`,
+  })
 }
 
 /**
@@ -345,11 +446,7 @@ export async function notifyRestaurantReservation(event: 'booked' | 'cancelled',
     name: booking.guestName, size: booking.partySize, date: booking.reservedDate, time: booking.timeLabel,
   })
 
-  const devices = await db.selectFrom('push_devices')
-    .where('business_id', '=', booking.businessId)
-    .where('active', '=', 1)
-    .select(['id', 'platform', 'token', 'locale'])
-    .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
+  const devices = await kitchenDevices(booking.businessId)
   let pushSent = 0
   for (const device of devices) {
     const locale = String(device.locale || 'en')
@@ -362,27 +459,11 @@ export async function notifyRestaurantReservation(event: 'booked' | 'cancelled',
     pushSent += result.sent
   }
 
-  const owners = await db.unsafe(`
-    SELECT DISTINCT u.email, m.timezone FROM businesses b
-    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
-    JOIN users u ON u.id = tm.user_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.id = ?
-  `, [booking.businessId]).execute() as unknown as Array<{ email: string, timezone: string | null }>
-  let emailSent = 0
-  for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
-    // An account does not record a language, so the owner reads their market's.
-    const locale = String(owner.timezone ?? '') === 'Europe/Berlin' ? 'de' : 'en'
-    const link = `${storefrontOrigin()}/manage`
-    const result = await mail.send({
-      to: owner.email,
-      subject: `${booking.businessName}: ${say(locale, 'title')}`,
-      text: `${say(locale, 'body')}\n\n${link}`,
-      html: `<p>${escapeHtml(say(locale, 'body'))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
-      idempotencyKey: `tipami-reservation-${booking.uuid}-${event}-${owner.email}`,
-    }).catch(() => null)
-    emailSent += result?.success ? 1 : 0
-  }
+  const { sent: emailSent } = await emailRestaurantOwners(booking.businessId, {
+    title: locale => say(locale, 'title'),
+    body: locale => say(locale, 'body'),
+    idempotencyKey: `tipami-reservation-${booking.uuid}-${event}`,
+  })
   return { pushSent, emailSent }
 }
 

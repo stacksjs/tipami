@@ -148,13 +148,14 @@ onMount(() => {
 
       <ScrollView :show="cities().length > 1" horizontal class="mt-4 px-4" showsHorizontalScrollIndicator="false">
         <View class="flex-row gap-2">
-          <Pressable :class="selectedCity() === '' ? ui.chipActive : ui.chip" @click="selectCity('')">
+          <Pressable :class="selectedCity() === '' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: selectedCity() === '' }" @click="selectCity('')">
             <Text :class="selectedCity() === '' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.all')" />
           </Pressable>
           <Pressable
             :for="city in cities()"
             :key="city"
             :class="selectedCity() === city ? ui.chipActive : ui.chip"
+            :accessibilityState="{ selected: selectedCity() === city }"
             @click="selectCity(city)"
           >
             <Text :class="selectedCity() === city ? ui.chipActiveText : ui.chipText" :text="city" />

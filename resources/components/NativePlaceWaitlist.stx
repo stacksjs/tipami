@@ -1,0 +1,68 @@
+<script client lang="ts">
+/**
+ * A place's walk-in waitlist on its native screen: how many are waiting, the
+ * form that takes a spot (a name and how many are coming), and the spot once
+ * it is held.
+ *
+ * The screen owns the waitlist and asks the server; this renders it and says
+ * what was tapped.
+ *
+ * Props: `copy` (the screen's translator), `queue` (how many are waiting, in
+ * words), `position` (the held spot, in words, empty while there is none),
+ * `open` (the form is showing), `guestName`, `partySize`, `error`, `busy`,
+ * `disabled` (the shopper is not known yet).
+ * Emits `toggle`, `guestName` (its text), `partySize` (the new size),
+ * `join`, `leave`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativeInputText } from '../lib/native-signal'
+
+/** The largest party the server seats from the queue, as on the web form. */
+const MAX_PARTY = 20
+
+const emit = defineEmits(['toggle', 'guestName', 'partySize', 'join', 'leave'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const queue = useReactiveProp<string>('queue', '')
+const position = useReactiveProp<string>('position', '')
+const open = useReactiveProp<boolean>('open', false)
+const guestName = useReactiveProp<string>('guestName', '')
+const partySize = useReactiveProp<number>('partySize', 2)
+const error = useReactiveProp<string>('error', '')
+const busy = useReactiveProp<boolean>('busy', false)
+const disabled = useReactiveProp<boolean>('disabled', false)
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+</script>
+
+<View :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-place-waitlist">
+  <View class="flex-row gap-2 items-center justify-between">
+    <Text :text="t('storefront_refresh.waitlist_title')" :class="ui.titleStrong" class="flex-1" />
+    <Text :text="queue()" :class="ui.caption" />
+  </View>
+  <Text :show="position()" :text="position()" :class="ui.body" testID="native-waitlist-position" />
+  <View :show="open() && !position()" class="gap-2.5 pt-2 border-line border-t" testID="native-waitlist-form">
+    <TextInput :class="ui.input" maxLength="80" :accessibilityLabel="t('storefront_refresh.waitlist_name')" :placeholder="t('storefront_refresh.waitlist_name')" :value="guestName()" @input="emit('guestName', nativeInputText($event))" testID="native-waitlist-name" />
+    <View class="flex-row items-center justify-between">
+      <Text :text="t('storefront_refresh.waitlist_size') + ': ' + partySize()" :class="ui.titleStrong" testID="native-waitlist-size" />
+      <View class="flex-row gap-2">
+        <Pressable :class="ui.pill" :disabled="partySize() <= 1" :accessibilityLabel="t('dine_out.party_decrease')" testID="native-waitlist-fewer" @click="emit('partySize', Math.max(1, partySize() - 1))">
+          <Text :class="ui.pillText" text="-" />
+        </Pressable>
+        <Pressable :class="ui.pill" :disabled="partySize() >= MAX_PARTY" :accessibilityLabel="t('dine_out.party_increase')" testID="native-waitlist-more" @click="emit('partySize', Math.min(MAX_PARTY, partySize() + 1))">
+          <Text :class="ui.pillText" text="+" />
+        </Pressable>
+      </View>
+    </View>
+    <Button :class="ui.action" :disabled="disabled() || busy()" :title="t(busy() ? 'storefront_refresh.waitlist_joining' : 'storefront_refresh.waitlist_submit')" testID="native-waitlist-submit" @click="emit('join')" />
+  </View>
+  <Text :show="error()" :text="error()" :class="ui.danger" accessibilityRole="alert" testID="native-waitlist-error" />
+  <Pressable :show="!position()" :class="ui.secondary" :disabled="disabled()" :accessibilityState="{ expanded: open() }" testID="native-waitlist-toggle" @click="emit('toggle')">
+    <Text :class="ui.secondaryText" :text="t(open() ? 'storefront_refresh.waitlist_close' : 'storefront_refresh.waitlist_join')" />
+  </Pressable>
+  <Pressable :show="position()" :class="ui.secondary" :disabled="disabled() || busy()" testID="native-waitlist-leave" @click="emit('leave')">
+    <Text :class="ui.secondaryText" :text="t('storefront_refresh.waitlist_leave')" />
+  </Pressable>
+</View>

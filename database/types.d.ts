@@ -1901,6 +1901,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       sender: "buyer" | "courier"
       body: string
+      send_key: string
       read_at: string
       order_id: number
     }
@@ -2025,6 +2026,7 @@ declare module '@stacksjs/database' {
       rated_at: string
       gift_message: string
       gift_recipient: string
+      kitchen_notified_at: string
       dropoff_pin_failures: number
       business_id: number
       customer_id: number

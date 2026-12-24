@@ -60,6 +60,7 @@ export { default as OrderWalletRestoration } from '../../../app/Models/OrderWall
 export { default as OrderWalletTransferReversal } from '../../../app/Models/OrderWalletTransferReversal'
 export { default as PartnerInquiry } from '../../../app/Models/PartnerInquiry'
 export { default as Payment } from '../../../app/Models/Payment'
+export { default as PaymentReversal } from '../../../app/Models/PaymentReversal'
 export { default as PlaceAnswer } from '../../../app/Models/PlaceAnswer'
 export { default as PlaceQuestion } from '../../../app/Models/PlaceQuestion'
 export { default as Product } from '../../../app/Models/Product'

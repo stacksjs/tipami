@@ -94,6 +94,7 @@ import { clockLabel } from '../../app/Shared/order-time'
 import { localPath } from '../functions/local-path'
 import { tipPath } from '../lib/order-links'
 import { apiGet, send } from '../functions/session'
+import { lineKeys } from '../lib/line-keys'
 
 const code = useReactiveProp('code', '')
 type TrackingSnapshot = Awaited<ReturnType<typeof trackOrder>>
@@ -223,6 +224,9 @@ function setDraft(value: string) {
   patchThread({ draft: value, error: '' })
 }
 
+/* A line sent again after a lost answer keeps its key, so it is not posted twice. */
+const lines = lineKeys(() => crypto.randomUUID())
+
 async function sendLine(body: string) {
   const text = String(body).trim()
   if (!text || thread().sending)
@@ -230,11 +234,12 @@ async function sendLine(body: string) {
 
   patchThread({ sending: true, error: '' })
   try {
-    const response = await send(path(), { body: text })
+    const response = await send(path(), { body: text, key: await lines.keyFor(text) })
     const payload = await response.json().catch(() => ({}))
     if (!response.ok)
       throw new Error(payload.message || '')
     loadVersion += 1
+    lines.sent(text)
     patchThread({ sending: false, draft: '' })
     showThread(payload.data)
   }

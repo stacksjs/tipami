@@ -124,6 +124,17 @@ describe('time-ordered polls and sweeps search by the instant', () => {
     expect(detail).not.toMatch(/SCAN orders\b/)
   })
 
+  test('looking for orders to announce to a kitchen searches the pending ones', () => {
+    const detail = plan(`
+      SELECT id FROM orders
+      WHERE status = 'PENDING' AND kitchen_notified_at IS NULL AND kitchen_acknowledged_at IS NULL
+      ORDER BY id
+    `)
+
+    expect(detail).toContain('orders_status_created_instant_index (status=?')
+    expect(detail).not.toMatch(/SCAN orders\b/)
+  })
+
   test('the housekeeping sweep searches by status and age', () => {
     expect(plan(`
       SELECT id FROM waitlist_entries

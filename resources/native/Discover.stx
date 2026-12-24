@@ -474,7 +474,7 @@ onMount(() => {
       <TextInput
         testID="native-discover-search"
         :class="ui.input"
-        :placeholder="copy.t('search.placeholder')"
+        :accessibilityLabel="copy.t('search.placeholder')" :placeholder="copy.t('search.placeholder')"
         :value="query"
         @input="onSearchInput($event)"
       />
@@ -675,6 +675,7 @@ onMount(() => {
         <View class="flex-row justify-end pb-3 px-4">
           <Pressable
             :class="isSaved(place.slug) ? ui.pillAccent : ui.pill"
+            :accessibilityState="{ selected: isSaved(place.slug) }"
             :disabled="!favoritesReady()"
             @click="toggleSave(place)"
           >

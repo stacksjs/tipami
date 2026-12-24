@@ -10,7 +10,6 @@ Object.assign(globalThis, autoImports)
 
 // TypeScript declarations
 declare global {
-  const localePrefix: typeof autoImports.localePrefix
   const personPath: typeof autoImports.personPath
   const listPath: typeof autoImports.listPath
   const communityPath: typeof autoImports.communityPath
@@ -78,6 +77,11 @@ declare global {
   const restoreTracking: typeof autoImports.restoreTracking
   const confirmShareAddress: typeof autoImports.confirmShareAddress
   const checkedGuardReport: typeof autoImports.checkedGuardReport
+  const wasDismissed: typeof autoImports.wasDismissed
+  const dismiss: typeof autoImports.dismiss
+  const PASS_OFFER: typeof autoImports.PASS_OFFER
+  const failureReason: typeof autoImports.failureReason
+  const toastFailure: typeof autoImports.toastFailure
   const newGroupFlow: typeof autoImports.newGroupFlow
   const othersInGroup: typeof autoImports.othersInGroup
   const groupHandlers: typeof autoImports.groupHandlers
@@ -94,6 +98,8 @@ declare global {
   const payoutFor: typeof autoImports.payoutFor
   const isLedgerPayee: typeof autoImports.isLedgerPayee
   const isPayableStatement: typeof autoImports.isPayableStatement
+  const localePrefix: typeof autoImports.localePrefix
+  const localPath: typeof autoImports.localPath
   const fetchLocations: typeof autoImports.fetchLocations
   const selectVisitorLocation: typeof autoImports.selectVisitorLocation
   const detectBrowserLocation: typeof autoImports.detectBrowserLocation
@@ -167,6 +173,8 @@ declare global {
   const MAC_PERMISSIONS: typeof autoImports.MAC_PERMISSIONS
   const nativeText: typeof autoImports.nativeText
   const nativeMessages: typeof autoImports.nativeMessages
+  const nativeOrderAlerts: typeof autoImports.nativeOrderAlerts
+  const runNativeOrderAlerts: typeof autoImports.runNativeOrderAlerts
   const useNativePullRefresh: typeof autoImports.useNativePullRefresh
   const refreshNativeRegions: typeof autoImports.refreshNativeRegions
   const readNativeRegions: typeof autoImports.readNativeRegions
@@ -263,6 +271,9 @@ declare global {
   const cycleThemePreference: typeof autoImports.cycleThemePreference
   const showToast: typeof autoImports.showToast
   const TOAST_EVENT: typeof autoImports.TOAST_EVENT
+  const createViewerDietary: typeof autoImports.createViewerDietary
+  const DIETARY_SLOW_MS: typeof autoImports.DIETARY_SLOW_MS
+  const DIETARY_TIMEOUT_MS: typeof autoImports.DIETARY_TIMEOUT_MS
 }
 
 export {}

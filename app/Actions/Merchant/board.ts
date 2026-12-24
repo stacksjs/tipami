@@ -82,7 +82,8 @@ export interface MerchantBoard {
 
 const REVERSED_STATUSES = ['CANCELLED', 'REFUNDED']
 
-const AWAITING_PAYMENT = `orders.status = 'PENDING' AND (
+/** The order is not the kitchen's yet: its money has not arrived. Needs `order_connect_payments` joined as `destination`. */
+export const AWAITING_PAYMENT = `orders.status = 'PENDING' AND (
   (destination.id IS NOT NULL AND destination.stripe_transfer_id IS NULL)
   OR (${unconfirmedOrderPayment})
 )`
@@ -336,7 +337,8 @@ async function shapeOrder(
   }
 }
 
-function kitchenActionAt(scheduledFor: string | null, status: unknown, orderType: unknown, business: { prep_time_minutes?: unknown, busy_prep_bump_minutes?: unknown }): number | null {
+/** When a scheduled order becomes the kitchen's to start, or null when it already is. */
+export function kitchenActionAt(scheduledFor: string | null, status: unknown, orderType: unknown, business: { prep_time_minutes?: unknown, busy_prep_bump_minutes?: unknown }): number | null {
   const scheduled = parseSqlDateTime(scheduledFor)?.valueOf()
   if (scheduled !== undefined && status === 'PENDING')
     return scheduled - kitchenPrepMinutes(business) * MINUTE_MS

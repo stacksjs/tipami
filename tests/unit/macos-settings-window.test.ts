@@ -53,6 +53,18 @@ describe('Tipami macOS Apple System Settings window', () => {
     expect(pushed).toEqual([{ screen: 'Account', params: {} }])
   })
 
+  test('every word the window is given comes in the reader\'s language', () => {
+    const source = readFileSync(join(ROOT, 'resources/native/Settings.stx'), 'utf8')
+    const fixed: string[] = []
+    for (const [tag, name] of source.matchAll(/<(Settings\w+)(?:"[^"]*"|[^>"])*>/g)) {
+      for (const [, attribute, words] of tag.matchAll(/\s(title|label|header|description|searchPlaceholder)="([^"]*)"/g)) {
+        if (!new RegExp(`\\s:${attribute}="`).test(tag))
+          fixed.push(`${name} ${attribute}: ${words}`)
+      }
+    }
+    expect(fixed).toEqual([])
+  })
+
   test('Settings.stx compiles cleanly into Craft native IR using the Apple System Settings sidebar pattern', async () => {
     const screenPath = join(ROOT, 'resources/native/Settings.stx')
     const source = readFileSync(screenPath, 'utf8')

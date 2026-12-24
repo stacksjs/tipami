@@ -756,7 +756,7 @@ onMount(() => {
         <Button :show="!reporting()" variant="outline" :disabled="working || loading" :title="copy.t(current()?.type === 'pickup' ? 'courier.cannot_pick_up' : 'courier.cannot_drop_off')" @click="beginReport()" />
         <View :show="reporting" class="gap-2">
           <Text :class="ui.titleStrong" :text="copy.t('native.courier.reason_title')" />
-          <TextInput :class="ui.input" :placeholder="copy.t('courier.stop_reason')" x-model="reason" maxLength="240" />
+          <TextInput :class="ui.input" :accessibilityLabel="copy.t('courier.stop_reason')" :placeholder="copy.t('courier.stop_reason')" x-model="reason" maxLength="240" />
           <Button :class="ui.action" :disabled="working() || loading() || !reason().trim() || reason().trim().length > 240" :title="copy.t('courier.report_stop')" @click="submitReport()" />
           <Pressable :disabled="working" @click="reportStopId.set(null)" :class="ui.secondary">
             <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />

@@ -3,11 +3,12 @@ import { createNativeApi, SESSION_SNAPSHOT } from './functions/native-api'
 import { runNativeCourierLocation } from './functions/native-courier-location'
 import { runNativeCourierOffers } from './functions/native-courier-offers'
 import { bindMacosDesktopRouter, setupMacosDesktopChrome } from './functions/native-desktop'
+import { runNativeOrderAlerts } from './functions/native-order-alerts'
 import { refreshNativeRegions } from './functions/native-regions'
 import { sweepSecureStorage, wipeSecureStorageAfterReinstall } from './functions/native-secure-keys'
 import { restoreNativeBrowserCheckout } from './lib/native-payment-return'
 
-/** Keep courier tracking, offer handling, and macOS desktop chrome active across all screens. */
+/** Keep courier tracking, offer and order alerts, and macOS desktop chrome active across all screens. */
 export default function app(host: NativeCraft): () => void {
   bindMacosDesktopRouter(host)
   const stopDesktop = setupMacosDesktopChrome(host)
@@ -25,6 +26,7 @@ export default function app(host: NativeCraft): () => void {
     stops = [
       runNativeCourierLocation(host, api),
       runNativeCourierOffers(host, api),
+      runNativeOrderAlerts(host, api),
       restoreNativeBrowserCheckout(host, api),
     ]
   })

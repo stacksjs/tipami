@@ -18,7 +18,8 @@ Every operator screen in Tipami is discovered dynamically from `GET /api/me` (`a
 Backed by `GET /api/merchant/{slug}/board`, `GET /api/merchant/{slug}/kitchen-status`, `POST /api/merchant/{slug}/busy-mode`, and `POST /api/merchant/orders/{id}/status` (permission `business.board`):
 
 - **Kitchen busy mode (`KitchenBusyBar.stx`):** One-click prep time bumps (`Normal`, `+10m rush`, `+20m rush`) and temporary incoming-order pauses (`Pause 30m`, `Pause today`, `Resume orders`) that immediately update quoted pickup/delivery ETAs.
-- **Unaccepted order escalation (`EscalateUnacceptedOrders` job):** Automatically flags overdue tickets and sends merchant alerts before a diner waits too long.
+- **New order alert (`AnnounceKitchenOrders` job):** Rings the kitchen's phones once when an order is theirs to make: paid, or nothing to pay, and not scheduled for later. A phone signs up when somebody who may work the board opens it in the app.
+- **Unacknowledged order escalation (`EscalateUnacknowledgedOrders` job):** Rings again for an order nobody has taken up after four minutes, and emails the restaurant's owner when no phone could be reached.
 - Lists incoming and active orders oldest-first across delivery, pickup, scheduled handoffs, dine-in rounds, and farm boxes.
 - Advances orders through the kitchen lifecycle; marking a platform delivery order ready (`SHIPPED`) triggers courier dispatch offers immediately and pushes real-time tracking updates to buyers.
 - Shows the confirmed destination, current handoff instructions, call action, and customer photos on active deliveries fulfilled by the business. The board refreshes as the buyer edits the handoff. Finished orders omit these details.

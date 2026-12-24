@@ -225,7 +225,7 @@ export async function getOrdersTrackMessages(request: any) {
 
 export async function postOrdersTrackMessages(request: any) {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await sendBuyerMessage(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), body?.body)
+  const result = await sendBuyerMessage(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), body?.body, body?.key)
 
   return result.ok
     ? Response.json({ data: result.data }, { status: 201, headers: privateNoStore })

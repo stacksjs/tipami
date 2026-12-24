@@ -63,6 +63,7 @@ native:
     scheduled: "Gepland voor {time}"
     assigned_courier: Toegewezen bezorger
     items: Artikelen
+    stale: "Laatst bijgewerkt om {time}. Tijden kunnen inmiddels anders zijn. We proberen het opnieuw."
   basket:
     title: "Je winkelmandje"
     save_failed: "Je winkelmandje kon niet worden opgeslagen. Probeer het opnieuw."
@@ -2647,6 +2648,7 @@ storefront_refresh:
   waitlist_too_many: "Je wacht al bij {count} plekken. Verlaat een wachtlijst voordat je je bij een andere aanmeldt."
   waitlist_leave: "Wachtlijst verlaten"
   waitlist_left: "Je hebt de wachtlijst verlaten."
+  waitlist_leave_failed: "Je kon niet van de wachtlijst worden gehaald. Probeer het opnieuw."
 
 studio:
   bag_failed: "Het reddingspakket kon niet worden geplaatst. Probeer het opnieuw."
@@ -3007,6 +3009,10 @@ social:
   remove_checkin: "Mijn check-in verwijderen"
   checkin_private: "Ingecheckt. Je profiel is gesloten, dus alleen jij ziet dit."
   notifications_failed: "Je meldingen konden niet worden geladen."
+  checkin_failed: "Inchecken is niet gelukt. Probeer het opnieuw."
+  checkin_undo_failed: "Je check-in kon niet worden teruggenomen. Probeer het opnieuw."
+  lists_failed: "Je lijsten konden niet worden geladen."
+  list_add_failed: "Deze plek kon niet aan je lijst worden toegevoegd. Probeer het opnieuw."
 
 theme:
   label: "Kleurthema"
@@ -3370,6 +3376,10 @@ desktop_app:
   settings_version_label: "Versie"
   settings_build_label: "Build"
   settings_open_link: "Openen"
+  settings_search: "Zoek in instellingen"
+  settings_pane_permissions: "Machtigingen"
+  ops_save_failed: "De marktplaatsinstellingen konden niet worden opgeslagen."
+  ops_claim_failed: "Deze claim kon niet worden bijgewerkt."
 
 carts_screen:
   load_failed: Je winkelmandjes konden niet worden geladen.
@@ -3484,6 +3494,7 @@ dine_out:
   time: "Tijd"
   day_earlier: "Eerdere dag"
   day_later: "Latere dag"
+  bookings_failed: "Je tafelreserveringen konden niet worden geladen."
 
 pickup_map:
   spots_near_you: Afhaalplekken in de buurt

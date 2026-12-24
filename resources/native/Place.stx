@@ -172,9 +172,16 @@ const listPickerOpen = state(false)
 const myLists = state<Array<{ slug: string, title: string }>>([])
 const listBusy = state(false)
 const listNotice = state('')
+const listsFailed = state(false)
+const listError = state('')
+const checkinError = state('')
 const waitlistStatus = state<{ acceptsWaitlist?: boolean, partyCount?: number } | null>(null)
 const waitlistJoined = state<{ uuid: string, position: number, quotedWaitMinutes: number, guestName: string } | null>(null)
-const waitlistError = state(false)
+const waitlistError = state('')
+const waitlistOpen = state(false)
+const waitlistName = state('')
+// 0 until the form is first opened, when it takes the size asked for a table.
+const waitlistSize = state(0)
 const waitlistBusy = state(false)
 
 function waitlistQueue(): string {
@@ -854,7 +861,9 @@ const {
   submitReservation,
   checkIn,
   toggleListPicker,
+  loadLists,
   addToList,
+  toggleWaitlist,
   joinWaitlist,
   leaveWaitlist,
   openSharePlan,
@@ -872,7 +881,6 @@ const {
   loadVersion: () => loadVersion,
   menu,
   checkoutReady,
-  draftName,
   coopPassActive,
   coopPassBusy,
   coopPassError,
@@ -893,6 +901,12 @@ const {
   myLists,
   listBusy,
   listNotice,
+  listsFailed,
+  listError,
+  checkinError,
+  waitlistOpen,
+  waitlistName,
+  waitlistSize,
   waitlistJoined,
   waitlistError,
   waitlistBusy,
@@ -949,14 +963,16 @@ function clearShopper() {
 
 /** What the last person typed or was told here, for when somebody else is signed in. */
 function forgetPerson() {
-  for (const text of [claimName, claimEmail, claimPhone, resGuestName, resSelectedSlot, shareName, shareNote, draftName, draftTitle, draftBody, draftDishes, reviewError, resError, listNotice, proofLabel])
+  for (const text of [claimName, claimEmail, claimPhone, resGuestName, resSelectedSlot, shareName, shareNote, draftName, draftTitle, draftBody, draftDishes, reviewError, resError, listNotice, listError, checkinError, waitlistName, waitlistError, proofLabel])
     text.set('')
   claimVerificationSent.set(false)
   resBookingOpen.set(false)
   resConfirmed.set(null)
   checkedIn.set(false)
   waitlistJoined.set(null)
-  waitlistError.set(false)
+  waitlistOpen.set(false)
+  waitlistSize.set(0)
+  listsFailed.set(false)
   listPickerOpen.set(false)
   myLists.set([])
   draftRating.set(0)
@@ -1104,10 +1120,10 @@ onMount(() => {
         />
 
         <View class="flex-row flex-wrap gap-2 mt-2">
-          <Pressable :class="saved() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || !favoriteReady()" @click="toggleSave()">
+          <Pressable :class="saved() ? ui.chipActive : ui.chip" :accessibilityState="{ selected: saved() }" :disabled="!checkoutReady() || !favoriteReady()" @click="toggleSave()">
             <Text :class="saved() ? ui.chipActiveText : ui.chipText" :text="copy.t(saved() ? 'business.saved' : 'business.save')" />
           </Pressable>
-          <Pressable :class="checkedIn() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || checkinBusy()" testID="native-place-checkin" @click="checkIn()">
+          <Pressable :class="checkedIn() ? ui.chipActive : ui.chip" :accessibilityState="{ selected: checkedIn() }" :disabled="!checkoutReady() || checkinBusy()" testID="native-place-checkin" @click="checkIn()">
             <Text :class="checkedIn() ? ui.chipActiveText : ui.chipText" :text="copy.t(checkedIn() ? 'social.checkin_done' : 'social.checkin_button')" />
           </Pressable>
           <Pressable :class="ui.chip" :disabled="!checkoutReady()" testID="native-place-add-list" @click="toggleListPicker()">
@@ -1117,6 +1133,7 @@ onMount(() => {
             <Text :class="ui.chipText" :text="copy.t('native.basket.share')" />
           </Pressable>
         </View>
+        <Text :show="checkinError()" :text="checkinError()" :class="ui.danger" class="mt-2" accessibilityRole="alert" testID="native-place-checkin-error" />
 
         <NativePlaceOffers
           :show="Boolean(menu())"
@@ -1241,13 +1258,21 @@ onMount(() => {
 
         <View :show="listPickerOpen()" :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-list-picker">
           <Text :text="copy.t('social.choose_list')" :class="ui.titleStrong" />
-          <Text :show="!listBusy() && myLists().length === 0" :text="copy.t('social.no_lists_yet')" :class="ui.caption" />
+          <View :show="listsFailed()" class="flex-row gap-2 items-center justify-between" testID="native-list-picker-failed">
+            <Text :text="copy.t('social.lists_failed')" :class="ui.caption" class="flex-1" accessibilityRole="alert" />
+            <Pressable :class="ui.pill" :disabled="listBusy()" testID="native-list-picker-retry" @click="loadLists()">
+              <Text :class="ui.pillText" :text="copy.t('common.retry')" />
+            </Pressable>
+          </View>
+          <Text :show="listError()" :text="listError()" :class="ui.danger" accessibilityRole="alert" testID="native-list-picker-error" />
+          <Text :show="!listBusy() && !listsFailed() && myLists().length === 0" :text="copy.t('social.no_lists_yet')" :class="ui.caption" testID="native-list-picker-empty" />
           <Pressable
             :for="entry in myLists()"
             :key="entry.slug"
             :class="ui.row"
             class="px-0 border-line border-t"
             :disabled="listBusy()"
+            :testID="'native-list-picker-' + entry.slug"
             @click="addToList(entry.slug)"
           >
             <Text :text="entry.title" :class="ui.title" class="flex-1" />
@@ -1255,17 +1280,23 @@ onMount(() => {
           </Pressable>
         </View>
 
-        <View :show="extras().acceptsWaitlist && waitlistStatus()?.acceptsWaitlist" :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-place-waitlist">
-          <View class="flex-row items-center justify-between">
-            <Text :text="copy.t('storefront_refresh.waitlist_title')" :class="ui.titleStrong" />
-            <Text :text="waitlistQueue()" :class="ui.caption" />
-          </View>
-          <Text :show="Boolean(waitlistJoined())" :text="waitlistPosition()" :class="ui.body" />
-          <Text :show="waitlistError()" :text="copy.t('storefront_refresh.waitlist_error')" :class="ui.caption" accessibilityRole="alert" />
-          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy()" @click="waitlistJoined() ? leaveWaitlist() : joinWaitlist()">
-            <Text :class="waitlistJoined() ? ui.secondaryText : ui.chipActiveText" :text="copy.t(waitlistJoined() ? 'storefront_refresh.waitlist_leave' : 'storefront_refresh.waitlist_join')" />
-          </Pressable>
-        </View>
+        <NativePlaceWaitlist
+          :show="extras().acceptsWaitlist && waitlistStatus()?.acceptsWaitlist"
+          :copy="copy"
+          :queue="waitlistQueue()"
+          :position="waitlistPosition()"
+          :open="waitlistOpen()"
+          :guestName="waitlistName()"
+          :partySize="waitlistSize()"
+          :error="waitlistError()"
+          :busy="waitlistBusy()"
+          :disabled="!checkoutReady()"
+          @toggle="toggleWaitlist()"
+          @guestName="waitlistName.set($event)"
+          @partySize="waitlistSize.set($event)"
+          @join="joinWaitlist()"
+          @leave="leaveWaitlist()"
+        />
       </View>
 
       <View :show="joinedShare()" :class="ui.card" class="gap-2 mt-5 border border-line" testID="native-share-joined">
@@ -1498,15 +1529,15 @@ onMount(() => {
       <Text :text="joiningPlan() ? nativeMoney(joiningPlan().priceCents, currency(), copy.locale) + ' · ' + copy.t('shares.cadence_' + joiningPlan().cadence) : ''" :class="ui.caption" />
       <Text :show="joiningPlan()?.description" :text="joiningPlan()?.description || ''" :class="ui.body" />
       <View :show="joiningPlan()?.offersPickup && joiningPlan()?.offersDelivery" class="flex-row gap-2">
-        <Pressable :class="shareFulfilment() === 'pickup' ? ui.chipActive : ui.chip" @click="shareFulfilment.set('pickup')">
+        <Pressable :class="shareFulfilment() === 'pickup' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: shareFulfilment() === 'pickup' }" @click="shareFulfilment.set('pickup')">
           <Text :class="shareFulfilment() === 'pickup' ? ui.chipActiveText : ui.chipText" :text="copy.t('order.pickup')" />
         </Pressable>
-        <Pressable :class="shareFulfilment() === 'delivery' ? ui.chipActive : ui.chip" @click="shareFulfilment.set('delivery')">
+        <Pressable :class="shareFulfilment() === 'delivery' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: shareFulfilment() === 'delivery' }" @click="shareFulfilment.set('delivery')">
           <Text :class="shareFulfilment() === 'delivery' ? ui.chipActiveText : ui.chipText" :text="copy.t('order.delivery')" />
         </Pressable>
       </View>
-      <TextInput :class="ui.input" :placeholder="copy.t('account.your_name')" x-model="shareName" testID="native-share-name" />
-      <TextInput :class="ui.input" :placeholder="copy.t('cart.order_note')" x-model="shareNote" />
+      <TextInput :class="ui.input" :accessibilityLabel="copy.t('account.your_name')" :placeholder="copy.t('account.your_name')" x-model="shareName" testID="native-share-name" />
+      <TextInput :class="ui.input" :accessibilityLabel="copy.t('cart.order_note')" :placeholder="copy.t('cart.order_note')" x-model="shareNote" />
       <Text :show="shareError()" :text="shareError()" :class="ui.danger" />
       <Button :class="ui.action" :disabled="joiningShare()" :title="joiningPlan()?.testCheckout ? copy.t(joiningPlan()?.paymentMode === 'live' ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') : copy.t('place.join_share')" @click="joinShare()" testID="native-share-confirm" />
       <Pressable :class="ui.secondary" @click="joiningPlan.set(null)">

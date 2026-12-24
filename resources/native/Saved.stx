@@ -225,20 +225,21 @@ onMount(() => {
     <View :show="places().length > 0" class="gap-2.5 mt-4 mx-4" testID="native-saved-filters">
       <TextInput
         :class="ui.input"
-        :placeholder="copy.t('search.placeholder')"
+        :accessibilityLabel="copy.t('search.placeholder')" :placeholder="copy.t('search.placeholder')"
         :value="searchQuery"
         testID="native-saved-search"
         @input="searchQuery.set(inputText($event))"
       />
       <ScrollView :show="savedCities().length > 1" horizontal showsHorizontalScrollIndicator="false">
         <View class="flex-row gap-2">
-          <Pressable :class="selectedCity() === '' ? ui.chipActive : ui.chip" @click="selectedCity.set('')">
+          <Pressable :class="selectedCity() === '' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: selectedCity() === '' }" @click="selectedCity.set('')">
             <Text :class="selectedCity() === '' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.all')" />
           </Pressable>
           <Pressable
             :for="city in savedCities()"
             :key="city"
             :class="selectedCity() === city ? ui.chipActive : ui.chip"
+            :accessibilityState="{ selected: selectedCity() === city }"
             @click="selectedCity.set(city)"
           >
             <Text :class="selectedCity() === city ? ui.chipActiveText : ui.chipText" :text="city" />
@@ -281,13 +282,13 @@ onMount(() => {
           testID="native-list-title-input"
           :class="ui.input"
           :value="newListTitle"
-          :placeholder="copy.t('social.create_list_placeholder')"
+          :accessibilityLabel="copy.t('social.create_list_placeholder')" :placeholder="copy.t('social.create_list_placeholder')"
           @input="newListTitle.set(inputText($event))"
         />
         <TextInput
           :class="ui.input"
           :value="newListCity"
-          :placeholder="copy.t('social.create_list_city')"
+          :accessibilityLabel="copy.t('social.create_list_city')" :placeholder="copy.t('social.create_list_city')"
           @input="newListCity.set(inputText($event))"
         />
         <Pressable
