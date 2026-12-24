@@ -63,6 +63,7 @@ native:
     scheduled: "Gepland voor {time}"
     assigned_courier: Toegewezen bezorger
     items: Artikelen
+    stale: "Laatst bijgewerkt om {time}. Tijden kunnen inmiddels anders zijn. We proberen het opnieuw."
   basket:
     title: "Je winkelmandje"
     save_failed: "Je winkelmandje kon niet worden opgeslagen. Probeer het opnieuw."

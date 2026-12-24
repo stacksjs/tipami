@@ -63,6 +63,7 @@ native:
     scheduled: "Geplant für {time}"
     assigned_courier: Zugewiesener Kurier
     items: Artikel
+    stale: "Zuletzt um {time} aktualisiert. Die Zeiten können sich geändert haben. Neuer Versuch läuft."
   basket:
     title: "Dein Warenkorb"
     save_failed: "Der Warenkorb konnte nicht gespeichert werden. Versuche es erneut."

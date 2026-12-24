@@ -125,7 +125,7 @@ export async function postCourierOrderMessages(request: any) {
     return refuse(viewer)
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await sendCourierMessage(id, Number(request.getParam('orderId')), body?.body)
+  const result = await sendCourierMessage(id, Number(request.getParam('orderId')), body?.body, body?.key)
   return result.ok
     ? Response.json({ data: result.data }, { status: 201, headers: privateNoStore })
     : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })

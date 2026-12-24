@@ -223,7 +223,7 @@ describe('live native order tracking', () => {
       appURL: origin,
       apiBase: origin,
       params: { code: firstCode },
-      craft: { linking: { async openURL(url: string) { opened.push(url) } } },
+      craft: { crypto: { randomUUID: async () => crypto.randomUUID() }, linking: { async openURL(url: string) { opened.push(url) } } },
       sessionTokenKey: `tipami.session:${origin}`,
       secureStorage: { [`tipami.session:${origin}`]: 'thread-buyer-fixture', 'tipami.visitor': 'nativetrackingfixture' },
       native(module, method, args) {
@@ -254,7 +254,87 @@ describe('live native order tracking', () => {
       await screen.waitFor(() => screen.texts().includes('I am two streets away.'), 'the thread loads when it opens')
       screen.press(screen.ofType('Pressable').find(node => node.children.some(child => typeof child !== 'string' && child.children.includes('The gate is open')))!)
       await screen.waitFor(() => sent.length === 1, 'a quick reply is sent')
-      expect(sent[0]).toEqual({ body: 'The gate is open' })
+      expect(sent[0]).toEqual({ body: 'The gate is open', key: expect.stringMatching(/^[a-f0-9-]{36}$/) })
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
+  test('a line whose answer is lost is sent again under the same key', async () => {
+    const sent: Array<{ body: string, key: string }> = []
+    const screen = mountNativeScreen(await trackingScreen(), 'Track', {
+      appURL: origin,
+      apiBase: origin,
+      params: { code: firstCode },
+      craft: { crypto: { randomUUID: async () => crypto.randomUUID() } },
+      sessionTokenKey: `tipami.session:${origin}`,
+      secureStorage: { [`tipami.session:${origin}`]: 'thread-buyer-fixture', 'tipami.visitor': 'nativetrackingfixture' },
+      api(path, request) {
+        if (path.endsWith('/messages')) {
+          if (request?.method === 'POST') {
+            sent.push(JSON.parse(String(request.body)))
+            if (sent.length === 1)
+              throw new TypeError('The network connection was lost.')
+          }
+          return { data: { open: true, messages: [] } }
+        }
+        return { data: {
+          status: 'OUT_FOR_DELIVERY', orderType: 'DELIVERY', courier: { name: 'Rosa' },
+          handoff: { mine: true, messaging: true, unread: 0, courier: { name: 'Rosa', phone: '' } },
+        } }
+      },
+    })
+    try {
+      await screen.waitFor(() => isNativeVisible(screen, 'native-track-message'), 'the courier card')
+      screen.press(screen.byTestID('native-track-message')!)
+      await screen.waitFor(() => isNativeVisible(screen, 'native-track-draft'), 'the open chat')
+      const write = (text: string) => screen.type(screen.byTestID('native-track-draft')!, text)
+      write('Ring twice')
+      screen.press(screen.byTestID('native-track-send')!)
+      await screen.waitFor(() => screen.texts().includes('That did not send. Try again.'), 'the lost answer')
+      screen.press(screen.byTestID('native-track-send')!)
+      await screen.waitFor(() => sent.length === 2, 'the second attempt')
+      expect(sent[1]).toEqual(sent[0]!)
+
+      await screen.settle()
+      write('Ring twice')
+      screen.press(screen.byTestID('native-track-send')!)
+      await screen.waitFor(() => sent.length === 3, 'the same words as a new line')
+      expect(sent[2]!.key).not.toBe(sent[0]!.key)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
+  test('an order left on screen by a failed refresh says how old it is', async () => {
+    let online = true
+    const screen = mountNativeScreen(await trackingScreen(), 'Track', {
+      appURL: origin,
+      apiBase: origin,
+      params: { code: firstCode },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get' && args[0] === 'tipami.visitor')
+          return 'nativetrackingfixture'
+      },
+      api: () => online
+        ? { data: { status: 'PROCESSING', orderType: 'PICKUP', handoff: { mine: false } } }
+        : status(503, {}),
+    })
+    const stale = () => isNativeVisible(screen, 'native-track-stale')
+    try {
+      await screen.waitFor(() => screen.texts().includes('Being prepared'), 'the order')
+      expect(stale()).toBe(false)
+      online = false
+      screen.background()
+      screen.resume()
+      await screen.waitFor(stale, 'the age of the order after a refresh nobody asked for')
+      expect(screen.texts().some(text => /^Last updated at \d/.test(text))).toBe(true)
+      expect(screen.texts()).toContain('Being prepared')
+      online = true
+      screen.press(screen.byTestID('native-track-scroll')!, 'onRefresh')
+      await screen.waitFor(() => !stale(), 'a fresh read clears it')
     }
     finally {
       screen.unmount()

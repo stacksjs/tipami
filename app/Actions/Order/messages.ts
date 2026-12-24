@@ -81,7 +81,20 @@ export function cleanMessage(body: unknown): string {
   return typeof body === 'string' ? body.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : ''
 }
 
-async function write(orderId: number, side: Side, body: unknown): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {
+/** The key a sender's device gives a line, or null from an app that sends none. */
+function sendKeyFrom(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-z0-9-]{8,64}$/i.test(value) ? value : null
+}
+
+/** Whether this very line has already arrived: its sender never heard the answer and sent it again. */
+async function alreadySent(orderId: number, side: Side, key: string | null): Promise<boolean> {
+  if (!key)
+    return false
+  return Boolean(await db.selectFrom('order_messages').where('order_id', '=', orderId).where('sender', '=', side)
+    .where('send_key', '=', key).select(['id']).executeTakeFirst())
+}
+
+async function write(orderId: number, side: Side, body: unknown, key: string | null): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {
   const text = cleanMessage(body)
   if (!text)
     return { ok: false, status: 422, reason: t('order_messages.empty') }
@@ -94,7 +107,11 @@ async function write(orderId: number, side: Side, body: unknown): Promise<{ ok: 
   if (recent.length >= MESSAGE_LIMIT)
     return { ok: false, status: 429, reason: t('order_messages.slow_down') }
 
-  await db.insertInto('order_messages').values({ uuid: crypto.randomUUID(), order_id: orderId, sender: side, body: text } as never).executeTakeFirst()
+  // Two copies of one line can arrive together; the unique key keeps the first.
+  await db.unsafe(`
+    INSERT INTO order_messages (uuid, order_id, sender, body, send_key) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (order_id, sender, send_key) DO NOTHING
+  `, [crypto.randomUUID(), orderId, side, text, key]).execute()
   return { ok: true }
 }
 
@@ -107,14 +124,18 @@ export async function buyerThread(token: string, buyer: Buyer): Promise<MessageA
   return { ok: true, data: await thread(Number(order.id), 'buyer', Boolean(await courierCarrying(Number(order.id)))) }
 }
 
-export async function sendBuyerMessage(token: string, buyer: Buyer, body: unknown): Promise<MessageAnswer> {
+export async function sendBuyerMessage(token: string, buyer: Buyer, body: unknown, sendKey?: unknown): Promise<MessageAnswer> {
   const order = await buyerOrder(token, buyer)
   if (!order)
     return { ok: false, status: 404, reason: t('order_messages.no_order') }
-  if (!await courierCarrying(Number(order.id)))
+  const key = sendKeyFrom(sendKey)
+  const carried = Boolean(await courierCarrying(Number(order.id)))
+  if (await alreadySent(Number(order.id), 'buyer', key))
+    return { ok: true, data: await thread(Number(order.id), 'buyer', carried) }
+  if (!carried)
     return { ok: false, status: 409, reason: t('order_messages.closed') }
 
-  const written = await write(Number(order.id), 'buyer', body)
+  const written = await write(Number(order.id), 'buyer', body, key)
   if (!written.ok)
     return written
 
@@ -135,11 +156,15 @@ export async function courierThread(courierId: number, orderId: number): Promise
   return { ok: true, data: await thread(orderId, 'courier', true) }
 }
 
-export async function sendCourierMessage(courierId: number, orderId: number, body: unknown): Promise<MessageAnswer> {
+export async function sendCourierMessage(courierId: number, orderId: number, body: unknown, sendKey?: unknown): Promise<MessageAnswer> {
   if (!await carriedBy(courierId, orderId))
     return { ok: false, status: 404, reason: t('order_messages.no_order') }
 
-  const written = await write(orderId, 'courier', body)
+  const key = sendKeyFrom(sendKey)
+  if (await alreadySent(orderId, 'courier', key))
+    return { ok: true, data: await thread(orderId, 'courier', true) }
+
+  const written = await write(orderId, 'courier', body, key)
   if (!written.ok)
     return written
 

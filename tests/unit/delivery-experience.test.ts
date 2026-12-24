@@ -547,6 +547,36 @@ describe('a few lines between the buyer and the courier', () => {
     expect((await get(track, buyer)).body.data.handoff.unread).toBe(0)
   })
 
+  test('a line sent again after its answer was lost is still one line', async () => {
+    const { track, courier, courierId, orderId } = await delivery('carrying')
+    const thread = `/courier/${courierId}/orders/${orderId}/messages`
+    const count = () => database.connection().query<{ n: number }, []>('SELECT COUNT(*) n FROM order_messages').get()!.n
+    const key = crypto.randomUUID()
+
+    const copies = await Promise.all([1, 2, 3].map(() => post(`${track}/messages`, { body: 'The gate is open', key }, buyer)))
+    expect(copies.map(copy => copy.status)).toEqual([201, 201, 201])
+    expect(count()).toBe(1)
+
+    // The same words under another key are a second line, and so is a line without one.
+    await post(`${track}/messages`, { body: 'The gate is open', key: crypto.randomUUID() }, buyer)
+    await post(`${track}/messages`, { body: 'The gate is open' }, buyer)
+    await post(`${track}/messages`, { body: 'The gate is open' }, buyer)
+    expect(count()).toBe(4)
+
+    // The courier's lines are keyed apart from the buyer's.
+    await post(thread, { body: 'I am outside', key }, courier)
+    await post(thread, { body: 'I am outside', key }, courier)
+    expect(count()).toBe(5)
+
+    // Even once the door is shut, a resend of a line that arrived is told so.
+    database.connection().run(`UPDATE delivery_stops SET status = 'completed'`)
+    const late = await post(`${track}/messages`, { body: 'The gate is open', key }, buyer)
+    expect(late.status).toBe(201)
+    expect(late.body.data.open).toBe(false)
+    expect((await post(`${track}/messages`, { body: 'Too late', key: crypto.randomUUID() }, buyer)).status).toBe(409)
+    expect(count()).toBe(5)
+  })
+
   test('are for those two people and nobody else', async () => {
     const { track, courierId, orderId } = await delivery('carrying')
     const { token, userId } = await signIn(['courier'])

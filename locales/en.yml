@@ -64,6 +64,7 @@ native:
     scheduled: "Scheduled for {time}"
     assigned_courier: Assigned courier
     items: Items
+    stale: "Last updated at {time}. Times may have changed since. Trying again."
   basket:
     title: "Your basket"
     save_failed: "Could not save the basket. Try again."

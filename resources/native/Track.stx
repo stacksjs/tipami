@@ -23,7 +23,8 @@ import { nativeCheckout } from '../lib/native-checkout'
 import { nativeOrderActivities } from '../lib/native-order-activity'
 import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
-import { scheduledTimeLabel, timeWindowLabel } from '../../app/Shared/order-time'
+import { clockLabel, scheduledTimeLabel, timeWindowLabel } from '../../app/Shared/order-time'
+import { lineKeys } from '../lib/line-keys'
 import { applyTrackingPosition } from '../lib/tracking-position'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -63,6 +64,9 @@ const order = state<OrderSnapshot | null>(null)
 const loading = state(Boolean(code))
 const pullRefreshing = state(false)
 const error = state(code ? '' : 'native.tracking.missing_code')
+/** When the order on screen was last read, once a newer read has failed. */
+const staleSince = state('')
+let orderReadAt = 0
 const editingDelivery = state(false)
 const savingDelivery = state(false)
 const deliveryError = state('')
@@ -178,8 +182,18 @@ function moveCourier(view: TrackingView, event: unknown) {
   const next = applyTrackingPosition(order(), event)
   if (!next)
     void refresh(view)
-  else if (next !== order())
+  else if (next !== order()) {
     order.set(next)
+    orderReadAt = Date.now()
+    if (staleSince())
+      markStale()
+  }
+}
+
+/** An order that stays on screen after a failed read says how old it is. */
+function markStale() {
+  if (order() && orderReadAt)
+    staleSince.set(clockLabel(orderReadAt, undefined, copy.locale))
 }
 
 async function refresh(view: TrackingView, showLoading = false) {
@@ -212,13 +226,16 @@ async function refresh(view: TrackingView, showLoading = false) {
     if (!res.ok || !res.body?.data) {
       if (res.status === 404) {
         order.set(null)
+        staleSince.set('')
         view.missing = true
         stopSupport(view)
         requestedEdit = undefined
         error.set('tracking.not_found')
       }
-      else if (showLoading || !order()) {
-        error.set('native.tracking.load_failed')
+      else {
+        markStale()
+        if (showLoading || !order())
+          error.set('native.tracking.load_failed')
       }
       return
     }
@@ -230,6 +247,8 @@ async function refresh(view: TrackingView, showLoading = false) {
     if (inBackground)
       return
     order.set(snapshot)
+    orderReadAt = Date.now()
+    staleSince.set('')
     void activities.show(view.code, snapshot)
     followIntent(snapshot)
     if (checkoutReceipt && snapshot.business?.slug) {
@@ -260,8 +279,11 @@ async function refresh(view: TrackingView, showLoading = false) {
   catch {
     if (buyer && !await currentBuyer(view, buyer))
       return
-    if (tracking === view && view.deliveryRevision === deliveryRevision && (showLoading || !order()))
-      error.set('native.tracking.load_failed')
+    if (tracking === view && view.deliveryRevision === deliveryRevision) {
+      markStale()
+      if (showLoading || !order())
+        error.set('native.tracking.load_failed')
+    }
   }
   finally {
     if (tracking === view) {
@@ -489,6 +511,7 @@ const threadLoading = state(false)
 const threadSending = state(false)
 const threadError = state('')
 const draft = state('')
+const threadKeys = lineKeys(async () => await craft.crypto?.randomUUID() ?? '')
 const handoff = derived(() => (order() as any)?.handoff ?? null)
 const courierPhone = derived(() => String(handoff()?.courier?.phone ?? '').replace(/[^+0-9]/g, ''))
 const canMessage = derived(() => !closed() && Boolean(handoff()?.messaging || handoff()?.mine))
@@ -543,6 +566,7 @@ function closeThread() {
   threadCanSend.set(false)
   threadError.set('')
   draft.set('')
+  threadKeys.clear()
 }
 
 function toggleThread() {
@@ -554,7 +578,7 @@ function toggleThread() {
 async function sendLine(text: string) {
   const view = tracking
   const buyer = view?.buyer
-  const body = text.trim()
+  const body = text.trim().slice(0, 500)
   if (!view || !buyer || threadSending())
     return
   if (!body) {
@@ -564,7 +588,7 @@ async function sendLine(text: string) {
   threadSending.set(true)
   threadError.set('')
   try {
-    const res = await buyer.send(threadPath(view), 'POST', { body: body.slice(0, 500) })
+    const res = await buyer.send(threadPath(view), 'POST', { body, key: await threadKeys.keyFor(body) })
     if (tracking !== view)
       return
     if (!res.ok || !res.body?.data) {
@@ -573,6 +597,7 @@ async function sendLine(text: string) {
     }
     threadLines.set(res.body.data.messages ?? [])
     threadCanSend.set(Boolean(res.body.data.open))
+    threadKeys.sent(body)
     draft.set('')
   }
   catch {
@@ -1351,6 +1376,7 @@ onMount(() => {
     closeThread()
     code = next
     order.set(null)
+    staleSince.set('')
     error.set(code ? '' : 'native.tracking.missing_code')
     startTracking()
   })
@@ -1379,6 +1405,7 @@ onMount(() => {
     </View>
 
     <View :show="order" class="gap-4 mt-4">
+      <Text :show="staleSince()" :text="copy.t('native.tracking.stale', { time: staleSince() })" :class="ui.danger" class="mx-4" testID="native-track-stale" accessibilityLiveRegion="polite" />
       <View :class="ui.card" class="gap-2 border border-accent">
         <Text :text="order()?.business?.name || copy.t('cart.your_order')" :class="ui.caption" />
         <Text :text="stageLabel(order()?.status)" class="font-semibold text-[24px] text-fg" />
