@@ -57,6 +57,7 @@ defineClientPayload({ author, pageSize, region })
 <script client lang="ts">
 import type { ActivityItem } from '../../app/Actions/Social/activity'
 import { agoLabel, listPath, personPath, placePath } from '../functions/activity'
+import { toastFailure } from '../functions/failure'
 import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, send } from '../functions/session'
@@ -159,6 +160,12 @@ async function toggleHelpful(item: ActivityItem) {
         entry.id === item.id ? { ...entry, voted, helpfulCount } : entry,
       ))
     }
+    else {
+      await toastFailure(res)
+    }
+  }
+  catch {
+    await toastFailure()
   }
   finally {
     votingId.set(null)

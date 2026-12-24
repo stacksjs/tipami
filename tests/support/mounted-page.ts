@@ -24,7 +24,7 @@ const stxOptions = {
 type Answer = (url: string, init?: RequestInit) => Response | Promise<Response> | undefined
 
 export async function mountedPages(url = 'https://tipami.test/') {
-  refreshDatabase()
+  const database = refreshDatabase()
   installTemplateDom(url)
   // After the DOM: the testing module reads the document it is given at mount.
   const { cleanup, mount } = await import('@stacksjs/stx/testing')
@@ -73,6 +73,7 @@ export async function mountedPages(url = 'https://tipami.test/') {
   }
 
   return {
+    database,
     settle,
     visible,
     words,
@@ -106,13 +107,15 @@ export async function mountedPages(url = 'https://tipami.test/') {
       return await mount(markup, { filePath: join(ROOT, 'resources/views', name), runScripts: true, stxOptions } as never)
     },
 
-    async until(condition: () => boolean, what: string, timeout = 6_000): Promise<void> {
+    async until(condition: () => boolean, what: string, timeout = 4_000): Promise<void> {
       const deadline = Date.now() + timeout
       while (!condition()) {
         if (Date.now() > deadline)
           throw new Error(`Timed out waiting for ${what}. On screen: ${words().slice(0, 900)}`)
         await settle(20)
       }
+      // A component that has just appeared binds its handlers a moment later.
+      await settle()
     },
 
     press(text: RegExp): void {
@@ -126,3 +129,9 @@ export async function mountedPages(url = 'https://tipami.test/') {
 
 /** The answer of a server that is having a bad moment. */
 export const down = () => Response.json({}, { status: 503 })
+
+/** 44px on both sides, or 44px tall and as wide as its words. */
+export function reachable(button: Element): boolean {
+  const classes = button.getAttribute('class') ?? ''
+  return /(?:^|\s)!?(?:min-)?h-11(?:\s|$)/.test(classes) && (/(?:^|\s)w-11(?:\s|$)/.test(classes) || (button.textContent ?? '').trim() !== '')
+}

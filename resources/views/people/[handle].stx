@@ -255,6 +255,7 @@ defineClientPayload({ profileHandle })
     <script client>
       import type { PublicProfile } from '../../../app/Actions/Social/profile'
       import { listPath, monthLabel, personPath, placePath } from '../../functions/activity'
+      import { toastFailure } from '../../functions/failure'
       import { say } from '../../functions/i18n'
       import { ACCOUNT_CHANGED, apiGet, discard, me, send } from '../../functions/session'
 
@@ -344,6 +345,8 @@ defineClientPayload({ profileHandle })
         busy.set(false)
         if (answer?.ok)
           await load()
+        else
+          await toastFailure(answer)
       }
 
       async function saveProfile() {

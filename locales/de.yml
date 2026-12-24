@@ -906,6 +906,10 @@ common:
   loading: Lädt
   retry: Erneut versuchen
   error: Etwas ist schiefgelaufen.
+  action_failed: "Das hat nicht geklappt. Bitte versuche es noch einmal."
+  no_match_title: "Nichts gefunden"
+  no_match_body: "Zu deiner Suche und deinen Filtern passt hier nichts."
+  clear_filters: "Suche und Filter zurücksetzen"
   saved: Gespeichert
   back: Zurück
   done: Fertig
@@ -1166,6 +1170,7 @@ admin:
   put_back: Wieder einblenden
   take_down: Ausblenden
   checks_unavailable: Die Demo-Prüfungen konnten nicht geladen werden. Bitte versuche es erneut.
+  update_failed: "Der Eintrag konnte nicht geändert werden. Bitte versuche es noch einmal."
   guards_lede: Prüfe Sandbox-Zahlungen, Demo-Bestellungen und Bewertungen, Kontaktdaten und die Sichtbarkeit in Suchmaschinen.
   listings_lede: Ausgeblendete Einträge verschwinden aus „Entdecken“, der Suche und der Karte. Die Seite und Bestellungen sind erst wieder verfügbar, wenn du den Eintrag einblendest.
 
@@ -2895,6 +2900,7 @@ social:
   create_list_submit: "Liste erstellen"
   create_list_creating: "Wird erstellt"
   create_list_failed: "Liste konnte nicht erstellt werden. Prüfe den Titel und versuche es erneut."
+  lists_failed: "Deine Listen konnten nicht geladen werden."
   add_to_list: "Zur Liste"
   added_to_list: "Zur Liste hinzugefügt"
   choose_list: "Liste wählen"
@@ -3033,6 +3039,8 @@ story:
   place_social_failed: "Check-ins und Listen für diesen Ort konnten nicht geladen werden."
   place_matches_diet: "Passt zu {tag}"
   place_allergen_warn: "Enthält {allergen} (Ausschlussliste)"
+  place_allergens_failed: "Wir konnten diese Speisekarte nicht mit deinen Allergenen abgleichen. Gerichte können sie enthalten, ohne dass hier eine Warnung steht."
+  place_allergens_checking: "Wir gleichen diese Speisekarte mit deinen Allergenen ab. Bis dahin zeigen Gerichte keine Warnungen."
   place_gallery_open: "Fotogalerie öffnen"
   place_gallery_close: "Galerie schließen"
   place_gallery_prev: "Vorheriges Foto"
@@ -3393,6 +3401,10 @@ dine_out:
   help: Hilfe
   see_all_dine_out: Alle Restaurants vor Ort ansehen
   cancel_reservation: Stornieren
+  cancel_confirm: "Diese Reservierung stornieren? Das Restaurant vergibt den Tisch dann anderweitig."
+  cancel_yes: "Ja, stornieren"
+  cancel_keep: "Tisch behalten"
+  bookings_failed: "Deine Tischreservierungen konnten nicht geladen werden."
   upcoming_reservations: Anstehende Reservierungen
   load_failed: "Orte mit Tischreservierung konnten nicht geladen werden."
   empty: "Hier nimmt noch kein Ort Tischreservierungen an."
@@ -3651,6 +3663,7 @@ track_support:
   message_kitchen_hint: Allergiehinweis oder kurze Frage zur Zubereitung? Schreib direkt an die Küche.
   message_placeholder: Frage an die Küche zu Zutaten oder Zubereitung...
   send: Senden
+  message_failed: "Deine Nachricht wurde nicht gesendet. Bitte versuche es noch einmal."
 
 buyer_loyalty:
   order_again_title: Mit einem Tipp erneut bestellen

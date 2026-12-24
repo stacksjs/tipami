@@ -4,12 +4,14 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
 const supportLocale = currentLocale()
 const supportReorderError = t('buyer_loyalty.reorder_error')
 const supportReorderPending = t('checkout.attempt_pending')
-defineClientPayload({ supportLocale, supportReorderError, supportReorderPending })
+const supportMessageFailed = t('track_support.message_failed')
+defineClientPayload({ supportLocale, supportReorderError, supportReorderPending, supportMessageFailed })
 </script>
 
 <script client lang="ts">
 import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { openReorderBasket } from '../functions/cart-badge'
+import { failureReason } from '../functions/failure'
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
@@ -28,6 +30,7 @@ const kitchenMessages = state<Array<{ id: number, mine: boolean, sender: string,
 const kitchenOpen = state(false)
 const draftMessage = state('')
 const sendingMsg = state(false)
+const messageProblem = state('')
 
 const issueOpen = state(false)
 const supportUnavailable = state(false)
@@ -120,6 +123,7 @@ function clearSupport() {
   kitchenOpen.set(false)
   draftMessage.set('')
   sendingMsg.set(false)
+  messageProblem.set('')
   issueOpen.set(false)
   issueCategory.set('missing_item')
   canReport.set(false)
@@ -182,15 +186,25 @@ async function sendKitchenMessage() {
     return
   const version = supportVersion
   sendingMsg.set(true)
+  messageProblem.set('')
+  // What was typed stays in the field until the kitchen has it.
   try {
     const res = await send(`/api/orders/${encodeURIComponent(code())}/kitchen-messages`, { body: text })
-    if (res.ok) {
-      const json = await res.json()
-      if (version !== supportVersion)
-        return
-      kitchenMessages.set(Array.isArray(json.data?.messages) ? json.data.messages : [])
-      draftMessage.set('')
+    if (!res.ok) {
+      const reason = await failureReason(res, supportMessageFailed)
+      if (version === supportVersion)
+        messageProblem.set(reason)
+      return
     }
+    const json = await res.json()
+    if (version !== supportVersion)
+      return
+    kitchenMessages.set(Array.isArray(json.data?.messages) ? json.data.messages : [])
+    draftMessage.set('')
+  }
+  catch {
+    if (version === supportVersion)
+      messageProblem.set(supportMessageFailed)
   }
   finally {
     if (version === supportVersion)
@@ -349,6 +363,7 @@ effect(() => {
         >
         <button type="submit" :disabled="sendingMsg() || !draftMessage().trim()" class="storefront-cta storefront-cta-small">{{ t('track_support.send') }}</button>
       </form>
+      <p :if="messageProblem()" x-cloak role="alert" class="mt-2 text-[13px] web-text-accent">{{ messageProblem() }}</p>
     </section>
 
     <section :if="mine() && (supportUnavailable() || canReport() || reorderOrderId() || issues().length > 0)" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { localePrefix } from '../../resources/functions/activity'
 import { say } from '../../resources/functions/i18n'
+import { localePrefix } from '../../resources/functions/local-path'
 
 test('storefront copy follows active page and component dictionaries through navigation', () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document')

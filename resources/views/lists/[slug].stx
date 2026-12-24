@@ -97,7 +97,6 @@ const clientStrings = JSON.stringify({
   'social.list_save': t('social.list_save'),
   'profile.follow': t('profile.follow'),
   'profile.following': t('profile.following'),
-  'common.error': t('common.error'),
 })
 
 const pageTitle = list ? `${list.title} - Tipami` : `${t(privateOwner ? 'social.your_lists_title' : 'list.not_found_title')} - Tipami`
@@ -425,6 +424,7 @@ const initialPayload = JSON.stringify({
     <script client lang="ts">
       import type { CuratedListView } from '../../../app/Actions/Social/lists'
       import { listPath, placePath } from '../../functions/activity'
+      import { failureReason } from '../../functions/failure'
       import { say } from '../../functions/i18n'
       import { ACCOUNT_CHANGED, apiGet, authToken, discard, patch, send } from '../../functions/session'
       import { mountListCrawlMap, mountListCrawlMapById, readDomJsonPayload } from '../../lib/list-crawl-map'
@@ -573,6 +573,11 @@ const initialPayload = JSON.stringify({
           const res = await (followingAuthor() ? discard(url) : send(url, {}))
           if (res.ok)
             followingAuthor.set(!followingAuthor())
+          else
+            problem.set(await failureReason(res))
+        }
+        catch {
+          problem.set(await failureReason(null))
         }
         finally {
           busy.set(false)
@@ -588,7 +593,7 @@ const initialPayload = JSON.stringify({
         try {
           const res = await send(`/api/lists/${encodeURIComponent(slug)}/clone`, {})
           if (!res.ok) {
-            problem.set(say('common.error', 'Something went wrong.'))
+            problem.set(await failureReason(res))
             return
           }
           const body = await res.json()
@@ -596,6 +601,9 @@ const initialPayload = JSON.stringify({
           notice.set(say('social.list_cloned', 'Saved to your lists'))
           if (clonedSlug)
             navigate(listPath(clonedSlug), { reload: true })
+        }
+        catch {
+          problem.set(await failureReason(null))
         }
         finally {
           busy.set(false)
@@ -616,7 +624,7 @@ const initialPayload = JSON.stringify({
             isPublic: editPublic(),
           })
           if (!res.ok) {
-            problem.set(say('common.error', 'Something went wrong.'))
+            problem.set(await failureReason(res))
             return
           }
           const { data }: { data: CuratedListView } = await res.json()
@@ -627,6 +635,9 @@ const initialPayload = JSON.stringify({
             privateEntry.set(data)
           editing.set(false)
           notice.set(say('social.list_save', 'Save list'))
+        }
+        catch {
+          problem.set(await failureReason(null))
         }
         finally {
           busy.set(false)
@@ -651,7 +662,10 @@ const initialPayload = JSON.stringify({
             }
           }
           else
-            problem.set(say('common.error', 'Something went wrong.'))
+            problem.set(await failureReason(res))
+        }
+        catch {
+          problem.set(await failureReason(null))
         }
         finally {
           busy.set(false)
@@ -680,11 +694,11 @@ const initialPayload = JSON.stringify({
             navigate(savedPath, { reload: true })
           }
           else {
-            deleteProblem.set(say('common.error', 'Something went wrong.'))
+            deleteProblem.set(await failureReason(res))
           }
         }
         catch {
-          deleteProblem.set(say('common.error', 'Something went wrong.'))
+          deleteProblem.set(await failureReason(null))
         }
         finally {
           busy.set(false)

@@ -39,6 +39,7 @@ defineClientPayload({ listLimit, region, searchable, tasterLimit })
 <script client lang="ts">
 import type { FeaturedCuratedList, FeaturedTaster } from '../../app/Actions/Social/discovery'
 import { communityPath, listPath, personPath } from '../functions/activity'
+import { toastFailure } from '../functions/failure'
 import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, authToken, discard, send } from '../functions/session'
@@ -145,6 +146,12 @@ async function toggleFollow(taster: FeaturedTaster) {
           : item,
       ))
     }
+    else {
+      await toastFailure(res)
+    }
+  }
+  catch {
+    await toastFailure()
   }
   finally {
     busyHandle.set('')
