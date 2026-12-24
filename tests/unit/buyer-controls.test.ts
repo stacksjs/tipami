@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { translateFor } from '../../app/Actions/Locale/translate'
 import { dismiss, PASS_OFFER, wasDismissed } from '../../resources/functions/dismissed'
 import { mountedPages, reachable } from '../support/mounted-page'
@@ -39,6 +39,16 @@ test('the party panel names its buttons, says what is chosen, and Escape gives t
 })
 
 describe('a closed Co-op Pass offer', () => {
+  // The offer is only on the page where a pass can be bought.
+  const before = process.env.TIPAMI_ALLOW_DEMO_PASS
+  beforeAll(() => { process.env.TIPAMI_ALLOW_DEMO_PASS = 'true' })
+  afterAll(() => {
+    if (before === undefined)
+      delete process.env.TIPAMI_ALLOW_DEMO_PASS
+    else
+      process.env.TIPAMI_ALLOW_DEMO_PASS = before
+  })
+
   const dineOut = async () => { await render('<main><DineOutDiscovery regionSlug="los-angeles" /></main>') }
   const home = async () => { await page('index.stx') }
 
