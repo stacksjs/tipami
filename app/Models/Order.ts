@@ -446,6 +446,14 @@ export default defineModel({
       factory: () => '',
     },
 
+    /** When the kitchen was told the order is theirs to make. Null until it is paid, or its scheduled start comes. */
+    kitchenNotifiedAt: {
+      order: 38,
+      fillable: false,
+      validation: { rule: schema.timestamp() },
+      factory: () => null,
+    },
+
     /** Failed handover checks follow the order across workers and courier changes. */
     dropoffPinFailures: {
       order: 37,
