@@ -16,6 +16,7 @@ import { confinedToDemo, demoBusinessIds, demoCourierIds, demoListingSlugs, demo
 import { currentLocale, t, translateFor } from '../Locale/translate'
 import { dashboardLanguages } from '../../../config/dashboard'
 import { marketplaceOverview } from './marketplace-overview'
+import { missingServerSetup } from './server-setup'
 import { runGuards } from './guards'
 import { claims, decideClaim } from '../Claim/claims'
 import { saveMarketplaceConfigOverride } from '../Config/marketplace'
@@ -68,6 +69,14 @@ export async function getAdminMarketplaceOverview(request: any) {
   const businesses = await demoBusinessIds(viewer)
   const overview = await marketplaceOverview(businesses ? { businesses, claimant: isReservedAddress } : null)
   return Response.json({ data: overview }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+/** Which settings this server still lacks. Not for the public demo operator, who can set none of them. */
+export async function getAdminServerSetup(request: any) {
+  const viewer = await viewerOf(request)
+  if (!can(viewer, 'guards.read'))
+    return refuse(viewer)
+  return Response.json({ data: { missing: confinedToDemo(viewer) ? [] : missingServerSetup() } }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 /**

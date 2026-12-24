@@ -150,7 +150,11 @@ Without them no connection is opened and nothing fails: the activity marks itsel
 | `LOGHQ_KEY`, `LOGHQ_READ_KEY`, `LOGHQ_PROJECT_ID` | LogHQ structured server log shipping (`config/loghq.ts`) |
 | `COMMSHQ_KEY`, `COMMSHQ_READ_KEY` | CommsHQ support and outbound messaging (`config/commshq.ts`) |
 | `ANALYTICSHQ_READ_KEY`, `ANALYTICSHQ_SITE_ID` | AnalyticsHQ traffic and conversion reporting (`config/analyticshq.ts`) |
-| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Stacks Mail transactional delivery (`mail.stacksjs.com`) |
+| `STACKS_MAIL_API_KEY` (secret), `STACKS_MAIL_API_URL`, `STACKS_MAIL_TENANT` | Stacks Mail transactional delivery. The key is what turns mail on; the address defaults to `https://mail.stacksjs.com` and the tenant to `tipami` |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` (secrets), `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT` | SMTP delivery, for a server without a Stacks Mail key (`MAIL_MAILER=smtp`) |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Who mail is from (`hello@tipami.org`, `Tipami`) |
+
+With neither a key nor an SMTP login no mail is sent: no receipts, password resets or alarms. The deploy warns about it, and the operations dashboard lists it with every other setting the server lacks (`app/Actions/Admin/server-setup.ts`).
 
 ### GitHub Production Environment Infrastructure Secrets
 

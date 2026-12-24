@@ -36,6 +36,8 @@ export function backupEnv(env: Record<string, string | undefined>): string {
 if (import.meta.main) {
   try {
     appendFileSync('.env', backupEnv(process.env))
+    if (!process.env.DB_BACKUP_DESTINATION)
+      console.warn('::warning title=No backup leaves the server::Set DB_BACKUP_DESTINATION and its key and credentials (docs/reference/backups.md).')
   }
   catch (error) {
     console.error(`::error::${error instanceof Error ? error.message : 'The backup settings are not valid.'}`)

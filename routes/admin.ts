@@ -1,5 +1,5 @@
 import { route } from '@stacksjs/router'
-import { getAdminCourierCoverage, getAdminCourierInvitationLink, getAdminCourierInvitations, getAdminDeliveryIssues, getAdminGuards, getAdminListingDetails, getAdminListingMerge, getAdminListings, getAdminMarketplaceOverview, getAdminMarkets, getAdminReviewFlags, getAdminReviewHolds, getClaims, postAdminCourierCoverage, postAdminCourierInvitationRevoke, postAdminCourierInvitations, postAdminDeliveryAssignmentRelease, postAdminDeliveryIssueCancel, postAdminDeliveryIssueRetry, postAdminDeliveryIssueRetryRefund, postAdminListingAction, postAdminListingDetails, postAdminListingMerge, postAdminMarketOrders, postAdminMarketplaceConfig, postAdminRestaurantHandoverRecover, postAdminReviewFlagDecide, postAdminReviewHoldDecide, postClaimDecision } from '../app/Actions/Admin/endpoints'
+import { getAdminCourierCoverage, getAdminCourierInvitationLink, getAdminCourierInvitations, getAdminDeliveryIssues, getAdminGuards, getAdminListingDetails, getAdminListingMerge, getAdminListings, getAdminMarketplaceOverview, getAdminMarkets, getAdminReviewFlags, getAdminReviewHolds, getAdminServerSetup, getClaims, postAdminCourierCoverage, postAdminCourierInvitationRevoke, postAdminCourierInvitations, postAdminDeliveryAssignmentRelease, postAdminDeliveryIssueCancel, postAdminDeliveryIssueRetry, postAdminDeliveryIssueRetryRefund, postAdminListingAction, postAdminListingDetails, postAdminListingMerge, postAdminMarketOrders, postAdminMarketplaceConfig, postAdminRestaurantHandoverRecover, postAdminReviewFlagDecide, postAdminReviewHoldDecide, postClaimDecision } from '../app/Actions/Admin/endpoints'
 import { getAdminCancellationPaymentRefundEvidence, getAdminCancellationPayments, getAdminCancellationPaymentsByOrder, getAdminConnectTransferBalance, getAdminDestinationSettlements, getAdminDineRefunds, getAdminFarmBoxHolds, getAdminIssueSettlement, getAdminIssues, getAdminUnplacedGroupPayments, getAdminWalletTransfers, postAdminCancellationPaymentRetry, postAdminDestinationSettlementRecheck, postAdminDineRefundRecheck, postAdminIssueDecide, postAdminIssueRecheck, postAdminIssueSettlementResolve, postAdminWalletTransferRecheck } from '../app/Actions/Admin/money-endpoints'
 
 /**
@@ -14,6 +14,7 @@ route.get('/claims', getClaims)
 route.post('/claims/{id}/{decision}', postClaimDecision).rateLimit(60, 'minute')
 route.get('/admin/marketplace-overview', getAdminMarketplaceOverview)
 route.get('/admin/guards', getAdminGuards)
+route.get('/admin/server-setup', getAdminServerSetup)
 route.get('/admin/listings', getAdminListings)
 route.get('/admin/listings/{slug}/details', getAdminListingDetails)
 route.post('/admin/listings/{slug}/details', postAdminListingDetails).rateLimit(60, 'minute')

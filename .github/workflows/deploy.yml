@@ -248,12 +248,17 @@ jobs:
           COMMSHQ_READ_KEY: ${{ secrets.COMMSHQ_READ_KEY }}
           ANALYTICSHQ_READ_KEY: ${{ secrets.ANALYTICSHQ_READ_KEY }}
           ANALYTICSHQ_SITE_ID: ${{ secrets.ANALYTICSHQ_SITE_ID }}
-          MAIL_MAILER: ${{ vars.MAIL_MAILER || 'stacks-mail' }}
-          MAIL_HOST: ${{ vars.MAIL_HOST || 'mail.stacksjs.com' }}
-          MAIL_PORT: ${{ vars.MAIL_PORT || '587' }}
-          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME || 'Tipami' }}
-          MAIL_FROM_ADDRESS: ${{ vars.MAIL_FROM_ADDRESS || 'hello@tipami.org' }}
-          MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+          MAIL_MAILER: ${{ vars.MAIL_MAILER }}
+          MAIL_HOST: ${{ vars.MAIL_HOST }}
+          MAIL_PORT: ${{ vars.MAIL_PORT }}
+          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          MAIL_FROM_ADDRESS: ${{ vars.MAIL_FROM_ADDRESS }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          STACKS_MAIL_API_URL: ${{ vars.STACKS_MAIL_API_URL }}
+          STACKS_MAIL_API_KEY: ${{ secrets.STACKS_MAIL_API_KEY }}
+          STACKS_MAIL_TENANT: ${{ vars.STACKS_MAIL_TENANT }}
+          ANDROID_APP_LINK_CERT_SHA256: ${{ vars.ANDROID_APP_LINK_CERT_SHA256 }}
           TIPAMI_PERSONAL_DATA_RETENTION_DAYS: ${{ vars.TIPAMI_PERSONAL_DATA_RETENTION_DAYS }}
           DB_BACKUP_DESTINATION: ${{ vars.DB_BACKUP_DESTINATION }}
           DB_BACKUP_KEY: ${{ secrets.DB_BACKUP_KEY }}
@@ -276,18 +281,13 @@ jobs:
             echo "DB_DATABASE=/var/lib/smakelo/smakelo.sqlite"
             echo "DB_DATABASE_PATH=/var/lib/smakelo/smakelo.sqlite"
             echo "STORAGE_ROOT=/var/lib/smakelo/uploads"
-            echo "MAIL_MAILER=$MAIL_MAILER"
-            echo "MAIL_HOST=$MAIL_HOST"
-            echo "MAIL_PORT=$MAIL_PORT"
-            echo "MAIL_FROM_NAME=$MAIL_FROM_NAME"
-            echo "MAIL_FROM_ADDRESS=$MAIL_FROM_ADDRESS"
           } > .env
 
           if [ -n "$TIPAMI_DEMO_KITCHEN_ROSTER_BASE64" ]; then
             printf 'TIPAMI_DEMO_KITCHEN_ROSTER_BASE64=%s\n' "$TIPAMI_DEMO_KITCHEN_ROSTER_BASE64" >> .env
           fi
 
-          for hq_var in BUGHQ_KEY BUGHQ_READ_KEY BUGHQ_PROJECT_ID LOGHQ_KEY LOGHQ_READ_KEY LOGHQ_PROJECT_ID COMMSHQ_KEY COMMSHQ_READ_KEY ANALYTICSHQ_READ_KEY ANALYTICSHQ_SITE_ID MAIL_API_KEY; do
+          for hq_var in BUGHQ_KEY BUGHQ_READ_KEY BUGHQ_PROJECT_ID LOGHQ_KEY LOGHQ_READ_KEY LOGHQ_PROJECT_ID COMMSHQ_KEY COMMSHQ_READ_KEY ANALYTICSHQ_READ_KEY ANALYTICSHQ_SITE_ID; do
             val=${!hq_var}
             if [ -n "$val" ]; then
               printf '%s=%s\n' "$hq_var" "$val" >> .env
@@ -297,6 +297,8 @@ jobs:
           bun .github/scripts/write-social-env.ts
           bun .github/scripts/write-download-env.ts
           bun .github/scripts/write-backup-env.ts
+          bun .github/scripts/write-mail-env.ts
+          bun .github/scripts/write-app-link-env.ts
 
           if [ -n "$FCM_PROJECT_ID$FCM_CLIENT_EMAIL$FCM_PRIVATE_KEY" ]; then
             if [[ ! "$FCM_PROJECT_ID" =~ ^[a-z0-9-]+$ || ! "$FCM_CLIENT_EMAIL" =~ ^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$ || -z "$FCM_PRIVATE_KEY" ]]; then

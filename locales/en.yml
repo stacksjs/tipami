@@ -1997,6 +1997,28 @@ season:
   status_active: Active
   status_paused: Paused
 
+server_setup:
+  title: 'Not set up on this server'
+  intro: 'These features are built, but this server has no settings for them. They are set on the GitHub production environment.'
+  mail:
+    title: 'Email'
+    effect: 'No receipts, password resets or alarms are sent.'
+  offsite_backup:
+    title: 'Backups outside the server'
+    effect: 'Every backup is on the same disk as the database.'
+  apple_push:
+    title: 'Apple push notifications'
+    effect: 'Order updates on a locked iPhone stop when the app closes.'
+  android_push:
+    title: 'Android push notifications'
+    effect: 'Android phones get no notifications.'
+  android_links:
+    title: 'Android app links'
+    effect: 'Links to Tipami open the browser instead of the app.'
+  subscriptions:
+    title: 'Subscriptions'
+    effect: 'Farm shares and the Co-op Pass cannot be sold.'
+
 farm_holds:
   title: Farm box holds
   empty: No farm boxes are on hold.

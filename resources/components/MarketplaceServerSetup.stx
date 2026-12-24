@@ -1,0 +1,28 @@
+<script server>
+/**
+ * What this server cannot do yet because a setting is missing, on the
+ * operations overview. Shows nothing when everything is set.
+ *
+ * Client props: `missing` (keys from missingServerSetup), `copy` (title and
+ * consequence per key).
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { ServerSetupKey } from '../../app/Actions/Admin/server-setup'
+
+const missing = useReactiveProp<ServerSetupKey[]>('missing', [])
+const copy = useReactiveProp('copy', {} as Record<ServerSetupKey, { title: string, effect: string }>)
+</script>
+
+<section :if="missing().length" x-cloak class="mb-5 p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 rounded-2xl dark:border-amber-900/60" aria-labelledby="marketplace-server-setup">
+  <h2 id="marketplace-server-setup" class="font-semibold text-amber-900 dark:text-amber-100">{{ t('server_setup.title') }}</h2>
+  <p class="mt-1 text-amber-900 text-sm dark:text-amber-200">{{ t('server_setup.intro') }}</p>
+  <ul class="mt-3 space-y-2">
+    <li :for="key in missing()" :key="key" class="text-amber-900 text-sm dark:text-amber-200">
+      <strong class="font-semibold">{{ copy()[key].title }}</strong>
+      <span class="block">{{ copy()[key].effect }}</span>
+    </li>
+  </ul>
+</section>

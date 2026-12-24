@@ -2,6 +2,7 @@
 
 <script server>
 import { buttonVariantClasses } from '@stacksjs/defaults/functions/dashboard-button'
+import { serverSetupKeys } from '../../../app/Actions/Admin/server-setup'
 import { farmHoldCopy } from '../../../app/Actions/Locale/farm-holds'
 import { ledgerActivityCopy } from '../../../app/Actions/Locale/ledger'
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
@@ -245,7 +246,8 @@ const overviewRows = [
   { section: 'claims', label: t('marketplace.summary.claims'), icon: 'i-hugeicons-store-01' },
   { section: 'reviewFlags', label: t('marketplace.summary.reviewFlags'), icon: 'i-hugeicons-flag-01' },
 ] as const
-defineClientPayload({ operationLabels, showListingConnect })
+const serverSetupCopy = Object.fromEntries(serverSetupKeys.map(key => [key, { title: t(`server_setup.${key}.title`), effect: t(`server_setup.${key}.effect`) }]))
+defineClientPayload({ operationLabels, serverSetupCopy, showListingConnect })
 </script>
 
 @section('content')
@@ -313,6 +315,7 @@ defineClientPayload({ operationLabels, showListingConnect })
   </p>
 
   <section :if="active() === 'overview' && overview() && !failure() && !loading()" class="mt-6" aria-labelledby="marketplace-overview">
+    <MarketplaceServerSetup :missing="missingSetup()" :copy="serverSetupCopy" />
     <div class="flex flex-wrap gap-3 items-center justify-between mb-4">
       <div>
         <h2 id="marketplace-overview" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.summary.open_work') }}</h2>
@@ -1223,6 +1226,7 @@ defineClientPayload({ operationLabels, showListingConnect })
 import type { courierCoverage } from '../../../app/Actions/Admin/courier-coverage'
 import type { CurationRow, listingDetails } from '../../../app/Actions/Admin/curation'
 import type { marketplaceOverview } from '../../../app/Actions/Admin/marketplace-overview'
+import type { ServerSetupKey } from '../../../app/Actions/Admin/server-setup'
 import type { GuardReport } from '../../functions/demo-checks'
 import type { mergeCandidates } from '../../../app/Actions/Admin/listing-merge'
 import type { ClaimRow } from '../../../app/Actions/Claim/claims'
@@ -1280,6 +1284,7 @@ const failure = state<{ message: string, status: number } | null>(null)
 const notice = state(false)
 type WorkCounts = Awaited<ReturnType<typeof marketplaceOverview>>
 const overview = state<WorkCounts | null>(null)
+const missingSetup = state<ServerSetupKey[]>([])
 const overviewTime = state('')
 const hideEmptyQueues = state(false)
 const focusedQueue = state<keyof WorkCounts | null>(null)
@@ -1606,6 +1611,10 @@ async function loadQueue(background: boolean) {
           overview.set(data)
           overviewTime.set(new Date().toLocaleTimeString(labels.numberLocale))
         })
+        // Settings change with a release, not between refreshes. The queues
+        // are what the page is for, so they do not wait for this or fail with it.
+        if (!background)
+          void receive(read<Data<{ missing: ServerSetupKey[] }>>('/api/admin/server-setup'), ({ data }) => missingSetup.set(data.missing)).catch(() => {})
         break
       case 'claims':
         await receive(read<Data<ClaimRow[]>>('/api/claims'), ({ data }) => claims.set(data))

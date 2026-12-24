@@ -1994,6 +1994,28 @@ season:
   status_active: Actief
   status_paused: Gepauzeerd
 
+server_setup:
+  title: 'Niet ingesteld op deze server'
+  intro: 'Deze functies zijn klaar, maar op deze server ontbreken de instellingen. Ze worden ingesteld in de GitHub-omgeving "production".'
+  mail:
+    title: 'E-mail'
+    effect: 'Er worden geen bonnen, wachtwoordlinks of waarschuwingen verstuurd.'
+  offsite_backup:
+    title: 'Back-ups buiten de server'
+    effect: 'Alle back-ups staan op dezelfde schijf als de database.'
+  apple_push:
+    title: 'Apple-meldingen'
+    effect: 'Bestellingen op een vergrendelde iPhone worden niet meer bijgewerkt zodra de app dicht is.'
+  android_push:
+    title: 'Android-meldingen'
+    effect: 'Android-telefoons krijgen geen meldingen.'
+  android_links:
+    title: 'Android-applinks'
+    effect: 'Links naar Tipami openen de browser in plaats van de app.'
+  subscriptions:
+    title: 'Abonnementen'
+    effect: 'Boerderijaandelen en de Co-op Pass kunnen niet worden verkocht.'
+
 farm_holds:
   title: Geblokkeerde boerderijboxen
   empty: Er zijn geen boerderijboxen geblokkeerd.

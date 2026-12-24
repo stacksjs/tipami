@@ -1994,6 +1994,28 @@ season:
   status_active: Aktiv
   status_paused: Pausiert
 
+server_setup:
+  title: 'Auf diesem Server nicht eingerichtet'
+  intro: 'Diese Funktionen sind fertig, aber auf diesem Server fehlen ihre Einstellungen. Sie werden in der GitHub-Umgebung „production“ gesetzt.'
+  mail:
+    title: 'E-Mail'
+    effect: 'Es werden keine Belege, Passwort-Links oder Warnungen verschickt.'
+  offsite_backup:
+    title: 'Backups außerhalb des Servers'
+    effect: 'Alle Backups liegen auf derselben Festplatte wie die Datenbank.'
+  apple_push:
+    title: 'Apple-Mitteilungen'
+    effect: 'Bestellungen auf einem gesperrten iPhone werden nach dem Schließen der App nicht mehr aktualisiert.'
+  android_push:
+    title: 'Android-Mitteilungen'
+    effect: 'Android-Handys erhalten keine Mitteilungen.'
+  android_links:
+    title: 'Android-App-Links'
+    effect: 'Links zu Tipami öffnen den Browser statt der App.'
+  subscriptions:
+    title: 'Abonnements'
+    effect: 'Hofanteile und der Co-op Pass können nicht verkauft werden.'
+
 farm_holds:
   title: Zurückgestellte Hofkisten
   empty: Es sind keine Hofkisten zurückgestellt.
