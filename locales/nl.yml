@@ -1151,6 +1151,8 @@ manage:
   share_plan_opened: "Abonnement geopend voor leden."
   share_plan_paused: "Gesloten voor nieuwe leden. Huidige leden krijgen hun pakket gewoon."
   load_failed: "Je restaurant kon niet worden geladen."
+  fulfilment_failed: "De bestelopties konden niet worden gewijzigd. Probeer het opnieuw."
+  season_load_failed: "Je boerderijseizoen kon niet worden geladen."
 
 admin:
   title: Bedrijfsvoering
@@ -1981,18 +1983,7 @@ operator:
 # Het seizoen zoals de boerderij het ziet: de kratten en voor wie ze zijn.
 season:
   title: Het seizoen
-  boxes_next: kratten te vullen
-  members_active: leden
-  members_paused: gepauzeerd
-  per_box: "{amount} per krat"
-  active_count: "{count} op dit abonnement"
-  paused_count: "{count} gepauzeerd"
-  next_box: "Volgend krat {date}"
   paused_until: "Gepauzeerd tot {date}"
-  boxes_delivered: "{count} geleverd"
-  member_unnamed: Een lid
-  status_active: Actief
-  status_paused: Gepauzeerd
 
 farm_holds:
   title: Geblokkeerde boerderijboxen
@@ -2713,6 +2704,8 @@ studio:
   back_home: "Terug naar home"
   browse_discover: "Ontdek plekken"
   closed_to_new: "Gesloten voor nieuwe leden"
+  name_required: "Geef de box een naam."
+  price_range: "Vul een prijs in van {min} tot {max}."
 
 activity:
   title_lead: "Recente"

@@ -1153,6 +1153,8 @@ manage:
   share_plan_opened: "Share plan opened for members."
   share_plan_paused: "Closed to new members. Current members keep getting their boxes."
   load_failed: "Your restaurant could not be loaded."
+  fulfilment_failed: "Could not change how people order. Try again."
+  season_load_failed: "Your farm season could not be loaded."
 
 admin:
   title: Operations
@@ -1984,18 +1986,7 @@ operator:
 # A farm's own view of its season: the boxes to pack, and who they are for.
 season:
   title: The season
-  boxes_next: boxes to pack
-  members_active: members
-  members_paused: paused
-  per_box: "{amount} a box"
-  active_count: "{count} on this plan"
-  paused_count: "{count} paused"
-  next_box: "Next box {date}"
   paused_until: "Paused until {date}"
-  boxes_delivered: "{count} delivered"
-  member_unnamed: A member
-  status_active: Active
-  status_paused: Paused
 
 farm_holds:
   title: Farm box holds
@@ -2716,6 +2707,8 @@ studio:
   back_home: "Back to home"
   browse_discover: "Browse places"
   closed_to_new: "Closed to new members"
+  name_required: "Give the box a name."
+  price_range: "Enter a price from {min} to {max}."
 
 activity:
   title_lead: "Recent"

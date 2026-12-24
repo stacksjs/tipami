@@ -1151,6 +1151,8 @@ manage:
   share_plan_opened: "Abo-Plan für Mitglieder geöffnet."
   share_plan_paused: "Für neue Mitglieder geschlossen. Bestehende Mitglieder bekommen ihre Kisten weiter."
   load_failed: "Dein Restaurant konnte nicht geladen werden."
+  fulfilment_failed: "Die Bestellarten konnten nicht geändert werden. Versuche es erneut."
+  season_load_failed: "Deine Hofsaison konnte nicht geladen werden."
 
 admin:
   title: Betrieb
@@ -1981,18 +1983,7 @@ operator:
 # Die Saison aus Sicht des Hofes: Kisten zu packen, und für wen.
 season:
   title: Die Saison
-  boxes_next: Kisten zu packen
-  members_active: Mitglieder
-  members_paused: pausiert
-  per_box: "{amount} pro Kiste"
-  active_count: "{count} in diesem Abo"
-  paused_count: "{count} pausiert"
-  next_box: "Nächste Kiste {date}"
   paused_until: "Pausiert bis {date}"
-  boxes_delivered: "{count} geliefert"
-  member_unnamed: Ein Mitglied
-  status_active: Aktiv
-  status_paused: Pausiert
 
 farm_holds:
   title: Zurückgestellte Hofkisten
@@ -2713,6 +2704,8 @@ studio:
   back_home: "Zur Startseite"
   browse_discover: "Orte entdecken"
   closed_to_new: "Für neue Mitglieder geschlossen"
+  name_required: "Gib der Kiste einen Namen."
+  price_range: "Gib einen Preis von {min} bis {max} ein."
 
 activity:
   title_lead: "Neues"

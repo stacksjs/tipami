@@ -15,8 +15,6 @@
 import { farmHoldCopy } from '../../app/Actions/Locale/farm-holds'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 
-const holdCopy = farmHoldCopy()
-const heldBoxesLabel = t('farm_holds.affected_boxes')
 const manageLocale = currentLocale()
 const tableMessages = {
   saved: t('table_management.saved'),
@@ -35,7 +33,7 @@ const tableMessages = {
   error: t('common.error'),
   layout_saved: t('table_management.layout_saved'),
 }
-defineClientPayload({ holdCopy, heldBoxesLabel, manageLocale, tableMessages })
+defineClientPayload({ manageLocale, tableMessages })
 
 /*
  * The strings this page's own script writes, already translated.
@@ -57,6 +55,7 @@ const clientStrings = JSON.stringify({
   'manage.share_plan_update_failed': t('manage.share_plan_update_failed'),
   'manage.share_plan_opened': t('manage.share_plan_opened'),
   'manage.share_plan_paused': t('manage.share_plan_paused'),
+  'manage.fulfilment_failed': t('manage.fulfilment_failed'),
   'common.save': t('common.save'),
   'common.saved': t('common.saved'),
   'common.saving': t('common.saving'),
@@ -96,18 +95,6 @@ const clientStrings = JSON.stringify({
   'merchant_connect.ready': t('merchant_connect.ready'),
   'merchant_connect.review': t('merchant_connect.review'),
   'merchant_connect.unavailable': t('merchant_connect.unavailable'),
-  'season.boxes_next': t('season.boxes_next'),
-  'season.members_active': t('season.members_active'),
-  'season.members_paused': t('season.members_paused'),
-  'season.per_box': t('season.per_box', { amount: '{amount}' }),
-  'season.active_count': t('season.active_count', { count: '{count}' }),
-  'season.paused_count': t('season.paused_count', { count: '{count}' }),
-  'season.next_box': t('season.next_box', { date: '{date}' }),
-  'season.paused_until': t('season.paused_until', { date: '{date}' }),
-  'season.boxes_delivered': t('season.boxes_delivered', { count: '{count}' }),
-  'season.member_unnamed': t('season.member_unnamed'),
-  'season.status_active': t('season.status_active'),
-  'season.status_paused': t('season.status_paused'),
   'studio.local_farm': t('studio.local_farm'),
   'studio.home_kitchen': t('studio.home_kitchen'),
   'studio.merchant': t('studio.merchant'),
@@ -170,6 +157,14 @@ const farmPanelLabels = {
   farm_pickup: t('studio.farm_pickup'),
   delivery: t('order.delivery'),
   next_box: t('shares.next_box'),
+  paused_until: t('season.paused_until', { date: '{date}' }),
+  name_required: t('studio.name_required'),
+  price_range: t('studio.price_range', { min: '{min}', max: '{max}' }),
+  // Why a box is held and what puts it right: `hold_<reason>` and `hold_next_<reason>`.
+  ...Object.fromEntries(Object.entries(farmHoldCopy()).flatMap(([reason, copy]) => [
+    [`hold_${reason}`, copy.title],
+    [`hold_next_${reason}`, copy.nextStep],
+  ])),
   packed: t('studio.packed'),
   csa_member: t('studio.csa_member'),
   farm_season_studio: t('studio.farm_season_studio'),
@@ -305,6 +300,10 @@ const includeMerchantStyles = true
               @selectPrep="saveKitchenProfile({ prepTimeMinutes: $event })"
               @selectRadius="saveKitchenProfile({ deliveryRadiusMeters: $event })"
             />
+          </div>
+
+          <div :if="seasonFailed()" x-cloak class="mt-8">
+            <ScreenState message="{{ t('manage.season_load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="loadSeason(slug())" />
           </div>
 
           <div :if="season()">
@@ -469,8 +468,6 @@ const includeMerchantStyles = true
             </div>
           </section>
 
-          {{-- Farm season is now rendered above via the shared FarmSeasonPanel STX component. --}}
-
           <section id="ordering-options" class="mt-12 scroll-mt-24">
             <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('manage.how_people_order') }}</h2>
 
@@ -478,7 +475,8 @@ const includeMerchantStyles = true
               <button
                 :for="mode in modes()" :key="mode.key" x-cloak
                 type="button"
-                :aria-pressed="mode.on"
+                :aria-pressed="mode.on ? 'true' : 'false'"
+                :disabled="modeSaving()"
                 @click="setMode(mode.key, !mode.on)"
                 class="px-4 py-2 text-[14px] rounded-full duration-500 transition-all"
                 :class="mode.on ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'"
@@ -488,8 +486,8 @@ const includeMerchantStyles = true
             <fieldset :if="view().business.offersDelivery" class="mt-5">
               <legend class="font-medium text-[14px]">{{ t('manage.who_delivers') }}</legend>
               <div class="flex flex-wrap gap-2 mt-2">
-                <button type="button" :aria-pressed="view().business.selfDelivery ? 'true' : 'false'" @click="setMode('selfDelivery', true)" class="!rounded-full pill">{{ t('manage.own_delivery') }}</button>
-                <button type="button" :aria-pressed="!view().business.selfDelivery ? 'true' : 'false'" @click="setMode('selfDelivery', false)" class="!rounded-full pill">{{ t('manage.marketplace_delivery') }}</button>
+                <button type="button" :aria-pressed="view().business.selfDelivery ? 'true' : 'false'" :disabled="modeSaving()" @click="setMode('selfDelivery', true)" class="!rounded-full pill">{{ t('manage.own_delivery') }}</button>
+                <button type="button" :aria-pressed="!view().business.selfDelivery ? 'true' : 'false'" :disabled="modeSaving()" @click="setMode('selfDelivery', false)" class="!rounded-full pill">{{ t('manage.marketplace_delivery') }}</button>
               </div>
             </fieldset>
             <p :if="modeError()" role="alert" class="mt-3 text-[13px] web-text-ink-soft">{{ modeError() }}</p>
@@ -514,7 +512,7 @@ const includeMerchantStyles = true
     </main>
 
     <script client>
-      import type { Season, SeasonMember, SeasonPlan } from '../../app/Actions/Csa/membership'
+      import type { Season, SeasonPlan } from '../../app/Actions/Csa/membership'
       import type { CsaPlanInput } from '../../app/Actions/Csa/manage-plans'
       import type { merchantTabs } from '../../app/Actions/Dine/merchant-tabs'
       import type { ManageItem, ManageView, SavedMenuItem } from '../../app/Actions/Merchant/manage'
@@ -603,6 +601,7 @@ const includeMerchantStyles = true
 
       /* A farm's season, or null for a business that does not sell one. */
       const season = state<Season | null>(null)
+      const seasonFailed = state(false)
       const seasonSaving = state(false)
       const seasonError = state('')
       const seasonNotice = state('')
@@ -704,6 +703,9 @@ const includeMerchantStyles = true
           }
           profileNotice.set(opening ? say('manage.cooking_day_opened', 'Cooking day opened.') : say('manage.cooking_day_closed', 'Cooking day closed.'))
         }
+        catch {
+          profileNotice.set(say('manage.cooking_day_failed', 'Could not update the cooking day.'))
+        }
         finally {
           profileSaving.set(false)
         }
@@ -732,6 +734,9 @@ const includeMerchantStyles = true
           })
           profileNotice.set(say('manage.kitchen_settings_saved', 'Kitchen settings saved.'))
         }
+        catch {
+          profileNotice.set(say('manage.kitchen_settings_failed', 'Could not save the kitchen settings.'))
+        }
         finally {
           profileSaving.set(false)
         }
@@ -753,6 +758,9 @@ const includeMerchantStyles = true
           if (payload.data)
             season.set(payload.data)
           seasonNotice.set(say('manage.share_plan_created', 'Share box plan created.'))
+        }
+        catch {
+          seasonError.set(say('manage.share_plan_create_failed', 'Could not create the share box plan.'))
         }
         finally {
           seasonSaving.set(false)
@@ -777,6 +785,9 @@ const includeMerchantStyles = true
             season.set(payload.data)
           seasonNotice.set(nextActive ? say('manage.share_plan_opened', 'Share plan opened for members.') : say('manage.share_plan_paused', 'Share plan paused.'))
         }
+        catch {
+          seasonError.set(say('manage.share_plan_update_failed', 'Could not update the share box plan.'))
+        }
         finally {
           seasonSaving.set(false)
         }
@@ -797,6 +808,7 @@ const includeMerchantStyles = true
       let nextShiftKey = 0
 
       const modeError = state('')
+      const modeSaving = state(false)
       const diningTabs = state<NonNullable<Awaited<ReturnType<typeof merchantTabs>>>>([])
       const tabsLoading = state(true)
       const tabsUnavailable = state(false)
@@ -879,95 +891,6 @@ const includeMerchantStyles = true
           list.push({ key: 'dineIn', label: say('order.dine_in', 'Dine in'), on: current.business.offersDineIn })
         return list
       })
-
-      /*
-       * A date, as somebody reading this screen would write it.
-       *
-       * The API sends an ISO day, which is right for a wire and wrong for a
-       * farm looking at when the next box goes out. `Intl` puts it in the
-       * language being served, which is the same reason the weekday names
-       * above come from there.
-       */
-      function day(iso: string) {
-        if (!iso)
-          return ''
-
-        const parsed = new Date(`${String(iso).slice(0, 10)}T00:00:00Z`)
-
-        return Number.isNaN(parsed.getTime())
-          ? String(iso)
-          : new Intl.DateTimeFormat(manageLocale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(parsed)
-      }
-
-      function fill(key: string, english: string, values: Record<string, string | number>) {
-        let text = say(key, english)
-
-        for (const [name, value] of Object.entries(values))
-          text = text.replace(`{${name}}`, String(value))
-
-        return text
-      }
-
-      /* Packing counts lead, followed by the season membership totals. */
-      const seasonTiles = derived(() => {
-        const current = season()
-
-        if (!current)
-          return []
-
-        return [
-          { count: current.boxesNext, label: say('season.boxes_next', 'boxes to pack') },
-          { count: current.members.filter(member => member.hold).length, label: heldBoxesLabel },
-          { count: current.activeMembers, label: say('season.members_active', 'members') },
-          { count: current.pausedMembers, label: say('season.members_paused', 'paused') },
-        ]
-      })
-
-      function perBox(plan: SeasonPlan) {
-        return fill('season.per_box', '{amount} a box', {
-          amount: money(plan.priceCents, view()?.business.currency),
-        })
-      }
-
-      function planLine(plan: SeasonPlan) {
-        const parts = [fill('season.active_count', '{count} on this plan', { count: plan.active })]
-
-        if (plan.paused > 0)
-          parts.push(fill('season.paused_count', '{count} paused', { count: plan.paused }))
-
-        return parts.join(' · ')
-      }
-
-      /* A member whose name this site never asked for is still a member. */
-      function memberName(member: SeasonMember) {
-        return member.name || say('season.member_unnamed', 'A member')
-      }
-
-      function memberLine(member: SeasonMember) {
-        const parts = [member.planName]
-
-        if (member.status === 'paused' && member.pausedUntil)
-          parts.push(fill('season.paused_until', 'Paused until {date}', { date: day(member.pausedUntil) }))
-        else if (member.nextBoxAt && !member.hold)
-          parts.push(fill('season.next_box', 'Next box {date}', { date: day(member.nextBoxAt) }))
-
-        if (member.boxesDelivered > 0)
-          parts.push(fill('season.boxes_delivered', '{count} delivered', { count: member.boxesDelivered }))
-
-        return parts.filter(Boolean).join(' · ')
-      }
-
-      function memberHoldCopy(reason: string, field: 'title' | 'nextStep') {
-        return holdCopy[reason]?.[field] ?? ''
-      }
-
-      function hasOrderingOption(reason: string) {
-        return reason === 'farm_pickup_disabled' || reason === 'farm_delivery_disabled'
-      }
-
-      function memberStatus(member: SeasonMember) {
-        return say(`season.status_${member.status}`, member.status)
-      }
 
       function clock(minutes: number | null) {
         if (minutes === null)
@@ -1152,12 +1075,21 @@ const includeMerchantStyles = true
        * The season, for a business that has one.
        *
        * Only a farm holds the permission, and only a farm's account asks. A
-       * refusal that arrives anyway leaves the section absent.
+       * refusal that arrives anyway leaves the section absent. A season that
+       * could not be read says so, and what was already shown stays.
        */
       async function loadSeason(asked: string) {
-        const response = await apiGet(`/api/manage/${encodeURIComponent(asked)}/shares`)
-
-        season.set(response.ok ? (await response.json()).data : null)
+        seasonFailed.set(false)
+        const response = await apiGet(`/api/manage/${encodeURIComponent(asked)}/shares`).catch(() => null)
+        const body = response?.ok ? await response.json().catch(() => null) : null
+        if (asked !== slug())
+          return
+        if (body?.data)
+          season.set(body.data)
+        else if (!response || response.ok || response.status >= 500 || response.status === 429)
+          seasonFailed.set(true)
+        else
+          season.set(null)
       }
 
       function itemPriceText(item: ManageItem) {
@@ -1326,17 +1258,27 @@ const includeMerchantStyles = true
         }
       }
 
-      async function setMode(key: FulfilmentMode, on: boolean) {
-        const response = await send(`/api/manage/${slug()}/fulfilment`, { [key]: on })
-
-        if (!response.ok) {
-          const error = await response.json()
-          modeError.set(error.code === 'delivery_method_busy' ? say('manage.delivery_method_busy', error.message) : error.message)
+      async function setMode(key: FulfilmentMode | 'selfDelivery', on: boolean) {
+        if (modeSaving())
           return
-        }
-
+        const failure = say('manage.fulfilment_failed', 'Could not change how people order. Try again.')
+        modeSaving.set(true)
         modeError.set('')
-        load()
+        try {
+          const response = await send(`/api/manage/${encodeURIComponent(slug())}/fulfilment`, { [key]: on })
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}))
+            modeError.set((error.code === 'delivery_method_busy' ? say('manage.delivery_method_busy', error.message) : error.message) || failure)
+            return
+          }
+          await load()
+        }
+        catch {
+          modeError.set(failure)
+        }
+        finally {
+          modeSaving.set(false)
+        }
       }
 
       load()
