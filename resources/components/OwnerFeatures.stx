@@ -7,6 +7,7 @@
  * Owns its state and its requests. Client props: `slug`, `ui` (the
  * dashboard's labels).
  */
+import { t } from '../../app/Actions/Locale/translate'
 </script>
 
 <script client>
@@ -14,41 +15,60 @@ import type { BusinessFeatureSettings } from '../../app/Actions/Config/marketpla
 import { apiGet, send } from '../functions/session'
 import { showToast } from '../functions/toast'
 
+type FeatureKey = keyof BusinessFeatureSettings
+
 const slug = useReactiveProp('slug', '')
 const ui = useReactiveProp<Record<string, string>>('ui', {})
 
-const features = state<BusinessFeatureSettings>({
-  loyaltyEnabled: true,
-  rescueBagsEnabled: true,
-  storyEnabled: true,
-  groupOrderingEnabled: true,
-  waitlistEnabled: false,
-})
+/** The saved switches, or null until they have been read. Nothing is switched from a guess. */
+const features = state<BusinessFeatureSettings | null>(null)
+const featuresFailed = state(false)
 const featuresSaving = state(false)
 
-async function loadFeatures(slugValue: string) {
-  try {
-    const res = await apiGet(`/api/merchant/${encodeURIComponent(slugValue)}/features`, 'no-store')
-    if (res.ok) {
-      const body = await res.json().catch(() => ({}))
-      if (body?.data)
-        features.set(body.data)
-    }
-  }
-  catch {}
+const rows = derived(() => {
+  const saved = features()
+  const labels = ui()
+  if (!saved)
+    return []
+  const row = (key: FeatureKey, label: string, hint: string) => ({ key, label, hint, on: saved[key] })
+  return [
+    row('loyaltyEnabled', labels.featureLoyalty, labels.featureLoyaltyHint),
+    row('rescueBagsEnabled', labels.featureRescue, labels.featureRescueHint),
+    row('storyEnabled', labels.featureStory, labels.featureStoryHint),
+    row('groupOrderingEnabled', labels.featureGroup, labels.featureGroupHint),
+    row('waitlistEnabled', labels.featureWaitlist, labels.featureWaitlistHint),
+  ]
+})
+
+async function loadFeatures() {
+  const wanted = slug()
+  if (!wanted)
+    return
+  featuresFailed.set(false)
+  const res = await apiGet(`/api/merchant/${encodeURIComponent(wanted)}/features`, 'no-store').catch(() => null)
+  const body = res?.ok ? await res.json().catch(() => null) : null
+  if (wanted !== slug())
+    return
+  if (body?.data)
+    features.set(body.data)
+  else
+    featuresFailed.set(true)
 }
 
-async function toggleFeature(key: keyof BusinessFeatureSettings) {
+async function toggleFeature(key: FeatureKey) {
   const s = slug()
-  if (!s || featuresSaving())
-    return
   const previous = features()
-  const next = { ...previous, [key]: !previous[key] }
-  features.set(next)
+  if (!s || !previous || featuresSaving())
+    return
+  const on = !previous[key]
+  features.set({ ...previous, [key]: on })
   featuresSaving.set(true)
   try {
-    const res = await send(`/api/merchant/${encodeURIComponent(s)}/features`, next)
+    // Only the switch that was tapped: the server keeps the rest as they are.
+    const res = await send(`/api/merchant/${encodeURIComponent(s)}/features`, { [key]: on })
     const body = await res.json().catch(() => ({}))
+    if (s !== slug())
+      return
     if (res.ok && body?.data) {
       features.set(body.data)
       showToast(ui().featuresSaved, 'success')
@@ -59,7 +79,8 @@ async function toggleFeature(key: keyof BusinessFeatureSettings) {
     }
   }
   catch {
-    features.set(previous)
+    if (s === slug())
+      features.set(previous)
     showToast(ui().featureFailed, 'warning')
   }
   finally {
@@ -73,7 +94,8 @@ effect(() => {
   if (!current || loadedFor === current)
     return
   loadedFor = current
-  void loadFeatures(current)
+  features.set(null)
+  void loadFeatures()
 })
 </script>
 
@@ -83,26 +105,14 @@ effect(() => {
       <h3 class="font-semibold text-[16px]">{{ ui().featuresTitle }}</h3>
       <p class="mt-1 text-[13.5px] web-text-ink-soft">{{ ui().featuresHint }}</p>
     </div>
-    <div class="grid gap-2.5 sm:grid-cols-2">
-      <button type="button" class="feature-toggle-row" :aria-pressed="features().loyaltyEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('loyaltyEnabled')">
-        <span><strong>{{ ui().featureLoyalty }}</strong><small>{{ ui().featureLoyaltyHint }}</small></span>
-        <span class="feature-toggle-pill" aria-hidden="true">{{ features().loyaltyEnabled ? ui().stateOn : ui().stateOff }}</span>
-      </button>
-      <button type="button" class="feature-toggle-row" :aria-pressed="features().rescueBagsEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('rescueBagsEnabled')">
-        <span><strong>{{ ui().featureRescue }}</strong><small>{{ ui().featureRescueHint }}</small></span>
-        <span class="feature-toggle-pill" aria-hidden="true">{{ features().rescueBagsEnabled ? ui().stateOn : ui().stateOff }}</span>
-      </button>
-      <button type="button" class="feature-toggle-row" :aria-pressed="features().storyEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('storyEnabled')">
-        <span><strong>{{ ui().featureStory }}</strong><small>{{ ui().featureStoryHint }}</small></span>
-        <span class="feature-toggle-pill" aria-hidden="true">{{ features().storyEnabled ? ui().stateOn : ui().stateOff }}</span>
-      </button>
-      <button type="button" class="feature-toggle-row" :aria-pressed="features().groupOrderingEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('groupOrderingEnabled')">
-        <span><strong>{{ ui().featureGroup }}</strong><small>{{ ui().featureGroupHint }}</small></span>
-        <span class="feature-toggle-pill" aria-hidden="true">{{ features().groupOrderingEnabled ? ui().stateOn : ui().stateOff }}</span>
-      </button>
-      <button type="button" class="feature-toggle-row" :aria-pressed="features().waitlistEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('waitlistEnabled')">
-        <span><strong>{{ ui().featureWaitlist }}</strong><small>{{ ui().featureWaitlistHint }}</small></span>
-        <span class="feature-toggle-pill" aria-hidden="true">{{ features().waitlistEnabled ? ui().stateOn : ui().stateOff }}</span>
+    <p :if="!features() && !featuresFailed()" role="status" class="text-[13.5px] web-text-ink-soft">{{ t('common.loading') }}</p>
+    <div :if="!features() && featuresFailed()" x-cloak>
+      <ScreenState message="{{ t('owner_dash.features_load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="loadFeatures()" />
+    </div>
+    <div :if="features()" x-cloak class="grid gap-2.5 sm:grid-cols-2">
+      <button :for="row in rows()" :key="row.key" type="button" class="feature-toggle-row" :aria-pressed="row.on ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature(row.key)">
+        <span><strong>{{ row.label }}</strong><small>{{ row.hint }}</small></span>
+        <span class="feature-toggle-pill" aria-hidden="true">{{ row.on ? ui().stateOn : ui().stateOff }}</span>
       </button>
     </div>
   </div>

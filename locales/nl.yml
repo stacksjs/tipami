@@ -3914,6 +3914,7 @@ owner_dash:
   feature_waitlist: "Live wachtlijst in het restaurant"
   feature_waitlist_hint: "Gasten zonder reservering kunnen zich online op de wachtlijst zetten"
   load_failed: "Je opgeslagen verhaal en stempelkaart konden niet worden geladen en zijn nu niet te wijzigen."
+  features_load_failed: "De functie-instellingen konden niet worden geladen."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

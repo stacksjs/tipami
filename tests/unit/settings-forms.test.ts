@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { db } from '@stacksjs/database/runtime'
@@ -23,6 +23,12 @@ const stxOptions = {
   buildMode: 'serve',
   cache: false,
 } as never
+
+// The page announces on the browser's global, where the window's own listeners are.
+const dispatched = spyOn(globalThis, 'dispatchEvent').mockImplementation(event => window.dispatchEvent(event))
+afterAll(() => {
+  dispatched.mockRestore()
+})
 
 let fetched: ReturnType<typeof spyOn> | undefined
 afterEach(() => {
@@ -104,5 +110,35 @@ describe('the stamp card and story editor', () => {
     }
     expect(document.querySelector('[role="alert"]')!.textContent).toContain('could not be loaded')
     expect(writes).toEqual([])
+  })
+})
+
+describe('the kitchen feature switches', () => {
+  const saved = { loyaltyEnabled: false, rescueBagsEnabled: false, storyEnabled: true, groupOrderingEnabled: false, waitlistEnabled: true }
+  const switches = () => Array.from(document.querySelectorAll('.feature-toggle-row')) as HTMLButtonElement[]
+
+  test('show nothing to switch until the saved ones are read, and offer another try', async () => {
+    let up = false
+    const writes = await show('<MerchantOwnerDashboard slug="a-shop" currency="usd" />', url => up && url.endsWith('/features') ? Response.json({ data: saved }) : Response.json({}, { status: 500 }))
+    buttons(/Features/)[0]!.click()
+    await settle(40)
+    expect(switches()).toHaveLength(0)
+    expect(document.body.textContent).toContain('The feature settings could not be loaded')
+
+    up = true
+    // The dashboard's own notice has a retry too; the switches' one is the last on the page.
+    const panel = Array.from(document.querySelectorAll('.storefront-empty')).find(node => node.textContent?.includes('The feature settings could not be loaded'))!
+    ;(panel.querySelector('button') as HTMLButtonElement).click()
+    await settle()
+    expect(switches().map(row => row.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'true'])
+    expect(writes).toEqual([])
+  })
+
+  test('send only the one that was tapped', async () => {
+    const writes = await show('<MerchantOwnerDashboard slug="a-shop" currency="usd" />', url => url.endsWith('/features') ? Response.json({ data: saved }) : Response.json({}, { status: 500 }))
+    switches()[1]!.click()
+    await settle()
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toBe('/api/merchant/a-shop/features {"rescueBagsEnabled":true}')
   })
 })

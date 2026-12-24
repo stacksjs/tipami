@@ -3917,6 +3917,7 @@ owner_dash:
   feature_waitlist: "Live dine-in waitlist"
   feature_waitlist_hint: "Let walk-in guests join your table waitlist online"
   load_failed: "Your saved story and stamp card could not be loaded, so they cannot be changed right now."
+  features_load_failed: "The feature settings could not be loaded."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

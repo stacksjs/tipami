@@ -3914,6 +3914,7 @@ owner_dash:
   feature_waitlist: "Live-Warteliste vor Ort"
   feature_waitlist_hint: "Laufkundschaft kann sich online auf die Warteliste setzen"
   load_failed: "Deine gespeicherte Geschichte und Stempelkarte konnten nicht geladen werden und lassen sich gerade nicht ändern."
+  features_load_failed: "Die Funktionseinstellungen konnten nicht geladen werden."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
