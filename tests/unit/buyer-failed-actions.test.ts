@@ -28,9 +28,9 @@ const valueOf = (selector: string) => (document.querySelector(selector) as HTMLI
 describe('a message to the kitchen', () => {
   const field = 'form input[type="text"]'
 
-  async function open(send: () => Response | Promise<Response>) {
+  async function open(send: (init?: RequestInit) => Response | Promise<Response>) {
     answers((url, init) => url.endsWith('/kitchen-messages')
-      ? init?.method === 'POST' ? send() : Response.json({ data: { open: true, messages: [] } })
+      ? init?.method === 'POST' ? send(init) : Response.json({ data: { open: true, messages: [] } })
       : url.endsWith('/issues') ? Response.json({ data: [], canReport: false }) : undefined)
     await render(`<script client>const order = state({ status: 'PREPARING', handoff: { mine: true } })</script>
       <main><TrackOrderSupport code="abc" :order="order()" /></main>`)
@@ -49,12 +49,20 @@ describe('a message to the kitchen', () => {
 
   test('gives the kitchen\'s own reason, and forgets it once a message arrives', async () => {
     let answer = () => refused('This order is already on its way.')
-    await open(() => answer())
+    const keys: string[] = []
+    await open((init) => {
+      keys.push(JSON.parse(String(init?.body)).key)
+      return answer()
+    })
     await until(() => words().includes('This order is already on its way.'), 'the reason')
     answer = () => Response.json({ data: { messages: [{ id: 1, mine: true, sender: 'Ada', body: 'No onions please' }] } })
     document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await until(() => valueOf(field) === '', 'the field to clear')
     expect(words()).not.toContain('already on its way')
+    // The second try carries the first one's key, so the kitchen keeps one line.
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toMatch(/^[a-z0-9-]{8,64}$/i)
+    expect(keys[1]).toBe(keys[0]!)
   })
 })
 

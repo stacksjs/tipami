@@ -10,7 +10,7 @@ import { onNativeReopen } from '../functions/native-lifecycle'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeCheckout, openNativePayment } from '../lib/native-checkout'
 import { orderHistorySchedule } from '../../app/Shared/order-progress'
-import { pickupDayLabel, placedOrderDate, scheduledTimeLabel } from '../../app/Shared/order-time'
+import { pickupDayLabel, placedOrderDate, reservationTimeLabel, scheduledTimeLabel } from '../../app/Shared/order-time'
 
 interface BuyerOrder {
   id: number
@@ -466,7 +466,7 @@ onMount(() => {
             <Text :class="ui.pillText" :text="cancellingBookingId() === booking.id ? copy.t('common.loading') : copy.t('dine_out.cancel_reservation')" />
           </Pressable>
         </View>
-        <Text :text="booking.partySize + ' ' + copy.t('dine_out.guests') + ' · ' + booking.reservedDate + ' · ' + booking.timeLabel" :class="ui.caption" />
+        <Text :text="booking.partySize + ' ' + copy.t('dine_out.guests') + ' · ' + reservationTimeLabel(booking.reservedDate, booking.timeSlot, copy.locale)" :class="ui.caption" />
         <Text :text="booking.confirmationCode" class="font-semibold text-[13px] text-accent" />
       </View>
     </View>

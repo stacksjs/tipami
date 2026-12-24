@@ -82,7 +82,7 @@ export function cleanMessage(body: unknown): string {
 }
 
 /** The key a sender's device gives a line, or null from an app that sends none. */
-function sendKeyFrom(value: unknown): string | null {
+export function sendKeyFrom(value: unknown): string | null {
   return typeof value === 'string' && /^[a-z0-9-]{8,64}$/i.test(value) ? value : null
 }
 

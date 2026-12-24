@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets } from '../../resources/functions/place-ux'
-import { filterMenuSections } from '../../resources/lib/native-place-menu'
+import { translateFor } from '../../app/Actions/Locale/translate'
+import { foodPreferences } from '../../app/Shared/food-preferences'
+import { allergenLabelKey, dietLabelKey } from '../../resources/functions/place-ux'
+import { dishDietLine, filterMenuSections } from '../../resources/lib/native-place-menu'
 
 /** What the menu hides for somebody with an allergy, and what it offers somebody on a diet. */
 
@@ -17,6 +20,24 @@ describe('hiding my allergens', () => {
     expect(dishAvoidsAllergens({ allergens: ['egg'] }, ['nuts'])).toBe(true)
     expect(dishAvoidsAllergens({ allergens: [] }, ['eggs'])).toBe(true)
     expect(dishAvoidsAllergens({ allergens: ['egg'] }, [])).toBe(true)
+  })
+})
+
+describe('what a dish badge says', () => {
+  const inGerman = { t: (key: string, values?: Record<string, unknown>) => translateFor(key, 'de', values as never) } as never
+  const dish = (more: object) => ({ id: 1, name: 'Dish', ...more }) as never
+
+  test('names the allergen and the diet in the reader\'s language', () => {
+    expect(dishDietLine(inGerman, dish({ allergens: ['egg'] }), { dietaryTags: [], allergenExclusions: ['eggs'] })).toContain('Eier')
+    expect(dishDietLine(inGerman, dish({ dietaryTags: ['spicy'] }), { dietaryTags: ['spicy'], allergenExclusions: [] })).toContain('Scharf')
+  })
+
+  test('has a word for every choice a profile offers', () => {
+    const keys = [...foodPreferences.dietaryTags.map(({ value }) => dietLabelKey(value)), ...foodPreferences.allergens.map(({ value }) => allergenLabelKey(value))]
+    for (const locale of ['en', 'de', 'nl']) {
+      for (const key of keys)
+        expect(translateFor(key, locale)).not.toBe(key)
+    }
   })
 })
 

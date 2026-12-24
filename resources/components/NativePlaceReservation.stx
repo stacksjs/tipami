@@ -16,13 +16,14 @@
  */
 import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
 import type { ReservationSlot } from '../../app/Shared/commerce-extensions'
+import { reservationTimeLabel } from '../../app/Shared/order-time'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeInputText } from '../lib/native-signal'
 
 const emit = defineEmits(['toggle', 'partySize', 'day', 'slot', 'guestName', 'retry', 'submit'])
 const copy = useReactiveProp<I18n | null>('copy', null)
 const open = useReactiveProp<boolean>('open', false)
-const confirmed = useReactiveProp<{ confirmationCode: string, reservedDate: string, timeLabel: string, partySize: number } | null>('confirmed', null)
+const confirmed = useReactiveProp<{ confirmationCode: string, reservedDate: string, timeSlot: string, partySize: number } | null>('confirmed', null)
 const partySize = useReactiveProp<number>('partySize', 2)
 const dayOffset = useReactiveProp<number>('dayOffset', 0)
 const date = useReactiveProp<string>('date', '')
@@ -59,7 +60,7 @@ function dayLabel(): string {
   <Button :class="ui.action" :title="t('dine_out.make_reservation')" testID="native-make-reservation" @click="emit('toggle')" />
   <View :show="confirmed()" class="p-3 bg-panel border border-line rounded-control" testID="native-reservation-confirmed">
     <Text :text="t('dine_out.confirmed_title') + ' · ' + (confirmed()?.confirmationCode || '')" :class="ui.titleStrong" />
-    <Text :text="(confirmed()?.partySize || 2) + ' ' + t('dine_out.guests') + ' · ' + (confirmed()?.reservedDate || '') + ' · ' + (confirmed()?.timeLabel || '')" :class="ui.caption" />
+    <Text :text="(confirmed()?.partySize || 2) + ' ' + t('dine_out.guests') + ' · ' + reservationTimeLabel(confirmed()?.reservedDate, confirmed()?.timeSlot, copy()?.locale)" :class="ui.caption" />
   </View>
   <View :show="open()" class="gap-2.5 pt-2 border-line border-t" testID="native-reservation-form">
     <View class="flex-row items-center justify-between">

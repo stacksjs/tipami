@@ -1941,6 +1941,7 @@ checkout:
   order_details: "Bestelldetails"
 
 food_choices:
+  spicy_dish: "Scharf"
   dietaryTags:
     vegetarian: "Vegetarisch"
     vegan: "Vegan"

@@ -487,7 +487,7 @@ export async function postOrderKitchenMessages(request: any) {
   const token = String(request?.getParam?.('token') ?? '')
   const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
   const body = await readJsonBody(request)
-  const res = await sendBuyerKitchenMessage(token, buyer, body.body)
+  const res = await sendBuyerKitchenMessage(token, buyer, body.body, body.key)
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.data })

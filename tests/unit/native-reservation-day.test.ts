@@ -29,7 +29,7 @@ function screen() {
       }),
       bindSession: async () => ({ send: async (_path: string, _method: string, body: any) => {
         posted.push(body)
-        return { ok: true, body: { data: { confirmationCode: 'C1', reservedDate: body.date, timeLabel: body.time, partySize: 2 } } }
+        return { ok: true, body: { data: { confirmationCode: 'C1', reservedDate: body.date, timeSlot: body.time, partySize: 2 } } }
       } }),
     },
   }

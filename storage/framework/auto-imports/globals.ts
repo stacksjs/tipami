@@ -222,6 +222,8 @@ declare global {
   const REVIEW_FLAG_REASONS: typeof autoImports.REVIEW_FLAG_REASONS
   const placeHandlers: typeof autoImports.placeHandlers
   const whenNear: typeof autoImports.whenNear
+  const dietLabelKey: typeof autoImports.dietLabelKey
+  const allergenLabelKey: typeof autoImports.allergenLabelKey
   const matchDishDietary: typeof autoImports.matchDishDietary
   const dishAvoidsAllergens: typeof autoImports.dishAvoidsAllergens
   const dishSuitsDiet: typeof autoImports.dishSuitsDiet

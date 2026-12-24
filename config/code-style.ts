@@ -46,10 +46,11 @@ const config: PickierOptions = {
         // Added columns on a table no model owns. Giving it a model now would
         // rebuild the live table, so it keeps to plain ALTERs like 0000000332.
         '1797966000000-alter-order_substitutions-columns.sql',
-        // The same, for order_issues, curated_list_items and membership_passes.
+        // The same, for order_issues, curated_list_items, membership_passes and kitchen_messages.
         '1798070400000-add-refund-attempt-to-order-issues.sql',
         '1798070400011-create-curated-list-items-business-index.sql',
         '1798071000000-add-cancel-at-period-end-to-membership-passes.sql',
+        '1798071000001-add-send-key-to-kitchen-messages.sql',
         // Keep the original five expression indexes in the immutable migration history.
         '1797760411982-create-time-ordered-indexes.sql',
       ],

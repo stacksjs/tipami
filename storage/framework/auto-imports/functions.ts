@@ -67,7 +67,7 @@ export { placeFacts, popularDishIds, ratingBars, reviewComposerState, shownRevie
 export type { PlaceFactInput, PlaceFact, ReviewSort, ReviewStats, ReviewComposerState } from '../../../resources/functions/place-details'
 export { placeHandlers, whenNear } from '../../../resources/functions/place-page'
 export type { PlaceSignals } from '../../../resources/functions/place-page'
-export { matchDishDietary, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, observeMenuSections, bindLightboxKeyboard } from '../../../resources/functions/place-ux'
+export { dietLabelKey, allergenLabelKey, matchDishDietary, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, observeMenuSections, bindLightboxKeyboard } from '../../../resources/functions/place-ux'
 export type { ViewerDietaryProfile, DishDietaryBadges } from '../../../resources/functions/place-ux'
 export { pollDelay, createPoller } from '../../../resources/functions/polling'
 export type { PollerOptions, Poller } from '../../../resources/functions/polling'

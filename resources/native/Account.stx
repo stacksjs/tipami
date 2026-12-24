@@ -195,6 +195,21 @@ async function openPolicy(path: '/terms' | '/privacy') {
   }
 }
 
+/** The reset link arrives by email and opens on the web, so asking for it happens there too. */
+async function openPasswordReset() {
+  const url = api.origin + nativeLocalizedPath('/forgot-password', copy.locale)
+  error.set('')
+  try {
+    if (craft.browser?.open)
+      await craft.browser.open(url, { mode: 'safari' })
+    else if (!await craft.linking?.openURL(url))
+      throw new Error('No browser took the link')
+  }
+  catch {
+    error.set('common.action_failed')
+  }
+}
+
 async function signIn() {
   if (busy())
     return
@@ -553,6 +568,9 @@ onMount(() => {
         x-model="password"
         testID="native-account-password"
       />
+      <Pressable class="self-end justify-center min-h-11" testID="native-account-forgot-password" @click="openPasswordReset()">
+        <Text class="text-[15px] text-accent" :text="copy.t('password_reset.forgot_link')" />
+      </Pressable>
       <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" />
       <Button :class="ui.action" :disabled="busy" :title="copy.t(busy() ? 'account.one_moment' : 'account.sign_in')" @click="signIn()" />
     </View>

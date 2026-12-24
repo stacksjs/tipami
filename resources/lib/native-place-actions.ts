@@ -17,7 +17,7 @@ import type { NativeReadable, NativeWritable } from './native-signal'
 
 type Shopper = ReturnType<typeof nativeCheckout>
 
-export interface ReservationConfirmation { confirmationCode: string, reservedDate: string, timeLabel: string, partySize: number }
+export interface ReservationConfirmation { confirmationCode: string, reservedDate: string, timeSlot: string, partySize: number }
 export interface SurplusBag { id: number, title: string, description: string, originalPriceCents: number, rescuePriceCents: number, savingsPercent: number, quantityRemaining: number, pickupStart: string, pickupEnd: string, currency: string }
 export interface SurplusNotice { bagId: number, uncertain: boolean, message: string }
 export type ClaimIntent = 'claim_orders' | 'claim_manage' | 'update_info' | 'remove_listing'
@@ -197,7 +197,7 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
       page.resConfirmed.set({
         confirmationCode: String(res.body.data.confirmationCode),
         reservedDate: String(res.body.data.reservedDate),
-        timeLabel: String(res.body.data.timeLabel),
+        timeSlot: String(res.body.data.timeSlot),
         partySize: Number(res.body.data.partySize),
       })
       page.resBookingOpen.set(false)

@@ -5,7 +5,7 @@ import { buildConfiguredLine, configuredLineCents } from '@stacksjs/commerce/mod
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { evaluateLineOffer, selectOffersForYou } from '../../app/Shared/order-offers'
 import { popularDishIds } from '../functions/place-details'
-import { dishSuitsDiet, matchDishDietary } from '../functions/place-ux'
+import { allergenLabelKey, dietLabelKey, dishSuitsDiet, matchDishDietary } from '../functions/place-ux'
 
 /*
  * What the native place screen works out from a menu and a basket, with no
@@ -39,9 +39,9 @@ export function dishHasWarning(item: MenuItem, viewer: ViewerDietary): boolean {
 export function dishDietLine(copy: Pick<I18n, 't'>, item: MenuItem, viewer: ViewerDietary): string {
   const badges = matchDishDietary(dietary(item), viewer)
   if (badges.warnings.length > 0)
-    return copy.t('story.place_allergen_warn', { allergen: badges.warnings[0] })
+    return copy.t('story.place_allergen_warn', { allergen: copy.t(allergenLabelKey(badges.warnings[0]!)) })
   if (badges.matches.length > 0)
-    return copy.t('story.place_matches_diet', { tag: badges.matches[0] })
+    return copy.t('story.place_matches_diet', { tag: copy.t(dietLabelKey(badges.matches[0]!)) })
   return ''
 }
 

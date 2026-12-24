@@ -14,6 +14,7 @@ import { openReorderBasket } from '../functions/cart-badge'
 import { failureReason } from '../functions/failure'
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
+import { lineKeys } from '../lib/line-keys'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 
 const code = useReactiveProp('code', '')
@@ -119,6 +120,7 @@ async function loadKitchen(trackingCode: string, signal: AbortSignal) {
 
 function clearSupport() {
   supportVersion++
+  lines.clear()
   kitchenMessages.set([])
   kitchenOpen.set(false)
   draftMessage.set('')
@@ -180,6 +182,9 @@ function retrySupport() {
     void refreshSupport?.()
 }
 
+/* A line sent again after a lost answer keeps its key, so it is not posted twice. */
+const lines = lineKeys(() => crypto.randomUUID())
+
 async function sendKitchenMessage() {
   const text = draftMessage().trim()
   if (!text || sendingMsg() || !code() || !mine())
@@ -189,7 +194,7 @@ async function sendKitchenMessage() {
   messageProblem.set('')
   // What was typed stays in the field until the kitchen has it.
   try {
-    const res = await send(`/api/orders/${encodeURIComponent(code())}/kitchen-messages`, { body: text })
+    const res = await send(`/api/orders/${encodeURIComponent(code())}/kitchen-messages`, { body: text, key: await lines.keyFor(text) })
     if (!res.ok) {
       const reason = await failureReason(res, supportMessageFailed)
       if (version === supportVersion)
@@ -197,6 +202,7 @@ async function sendKitchenMessage() {
       return
     }
     const json = await res.json()
+    lines.sent(text)
     if (version !== supportVersion)
       return
     kitchenMessages.set(Array.isArray(json.data?.messages) ? json.data.messages : [])

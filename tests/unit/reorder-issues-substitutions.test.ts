@@ -1253,6 +1253,14 @@ describe('buyer-to-kitchen live messaging', () => {
     if (reply.ok)
       expect(reply.data.messages).toHaveLength(2)
 
+    // The same line sent again after a lost answer, and the same words said twice on purpose.
+    for (const [key, count] of [['line-key-1', 3], ['line-key-1', 3], ['line-key-2', 4]] as const) {
+      expect(await sendBuyerKitchenMessage(seeded.trackingToken, seeded.buyer, 'Thank you!', key))
+        .toMatchObject({ ok: true, data: { messages: { length: count } } })
+    }
+    expect(await sendMerchantKitchenMessage(seeded.slug, seeded.orderId, 'Any time', 'line-key-1'))
+      .toMatchObject({ ok: true, data: { messages: { length: 5 } } })
+
     const buyerView = await buyerKitchenThread(seeded.trackingToken, seeded.buyer)
     const merchantView = await merchantKitchenThread(seeded.slug, seeded.orderId)
     expect(buyerView.ok).toBe(true)

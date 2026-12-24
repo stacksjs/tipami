@@ -5,7 +5,9 @@ import { currentLocale, t } from '../../../app/Actions/Locale/translate'
 import { placeViewModel } from '../../../app/Actions/Business/place-view'
 import { businessBySlug } from '../../../app/Actions/Business/search'
 import { storefrontOrigin } from '../../../app/Actions/Request/context'
+import { foodPreferences } from '../../../app/Shared/food-preferences'
 import { localePrefixFor } from '../../../app/Shared/locale-path'
+import { allergenLabelKey, dietLabelKey } from '../../functions/place-ux'
 
 definePageMeta({ middleware: ['listing-redirect'] })
 
@@ -142,6 +144,10 @@ const clientStrings = JSON.stringify({
   'allergen.soy': t('allergen.soy'),
   'allergen.sesame': t('allergen.sesame'),
   'allergen.celery': t('allergen.celery'),
+  ...Object.fromEntries([
+    ...foodPreferences.dietaryTags.map(({ value }) => dietLabelKey(value)),
+    ...foodPreferences.allergens.map(({ value }) => allergenLabelKey(value)),
+  ].map(key => [key, t(key)])),
   'story.place_matches_diet': t('story.place_matches_diet', { tag: '{tag}' }),
   'story.place_allergen_warn': t('story.place_allergen_warn', { allergen: '{allergen}' }),
   'checkout.promo_add': t('checkout.promo_add'),
@@ -250,7 +256,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
       import { placeHandlers, whenNear } from '../../functions/place-page'
       import { pathWithQuery } from '../../lib/route-path'
-      import { bindLightboxKeyboard, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
+      import { allergenLabelKey, bindLightboxKeyboard, dietLabelKey, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { localPath } from '../../functions/local-path'
       import { qrDataUri } from '../../functions/qr'
@@ -329,11 +335,11 @@ defineClientPayload({ galleryPhotos, takesReservations })
       }
 
       function dietMatchLabel(tag: string) {
-        return say('story.place_matches_diet', 'Matches {tag}').replace('{tag}', tag)
+        return say('story.place_matches_diet', 'Matches {tag}').replace('{tag}', say(dietLabelKey(tag), tag))
       }
 
       function allergenWarnLabel(allergen: string) {
-        return say('story.place_allergen_warn', 'Contains {allergen} (avoid list)').replace('{allergen}', allergen)
+        return say('story.place_allergen_warn', 'Contains {allergen} (avoid list)').replace('{allergen}', say(allergenLabelKey(allergen), allergen))
       }
 
       useEventListener(ACCOUNT_CHANGED, viewerDietaryCheck.accountChanged)

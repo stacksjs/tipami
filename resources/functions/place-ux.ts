@@ -3,6 +3,7 @@ export interface ViewerDietaryProfile {
   allergenExclusions: string[]
 }
 
+/** Profile values, not words: `dietLabelKey` and `allergenLabelKey` name them. */
 export interface DishDietaryBadges {
   matches: string[]
   warnings: string[]
@@ -18,15 +19,14 @@ const ALLERGEN_SYNONYMS: Record<string, string[]> = {
   sesame: ['sesame'],
 }
 
-const DIETARY_LABELS: Record<string, string> = {
-  vegetarian: 'Vegetarian',
-  vegan: 'Vegan',
-  gluten_free: 'Gluten-free',
-  halal: 'Halal',
-  kosher: 'Kosher',
-  dairy_free: 'Dairy-free',
-  nut_free: 'Nut-free',
-  spicy: 'Spicy',
+/** The locale key that names a badge, for the page or the app to say in the reader's language. */
+export function dietLabelKey(tag: string): string {
+  // On a profile "spicy" is a taste; on a dish it is a fact about the dish.
+  return tag === 'spicy' ? 'food_choices.spicy_dish' : `food_choices.dietaryTags.${tag}`
+}
+
+export function allergenLabelKey(allergen: string): string {
+  return `food_choices.allergens.${allergen}`
 }
 
 function normalizeToken(value: string): string {
@@ -47,7 +47,7 @@ export function matchDishDietary(
   for (const tag of profile.dietaryTags) {
     const key = normalizeToken(tag)
     if (itemTags.has(key))
-      matches.push(DIETARY_LABELS[key] || key.replace(/_/g, ' '))
+      matches.push(key)
   }
 
   const warnings: string[] = []
@@ -55,7 +55,7 @@ export function matchDishDietary(
     const key = normalizeToken(excluded)
     const variants = ALLERGEN_SYNONYMS[key] || [key]
     if (variants.some(v => itemAllergens.has(v)))
-      warnings.push(key.replace(/_/g, ' '))
+      warnings.push(key)
   }
 
   return { matches, warnings }

@@ -477,7 +477,7 @@ test('table bookings that did not load say so and can be asked for again', async
       if (path !== '/api/reservations/mine')
         return { data: [] }
       return up
-        ? { data: [{ id: 3, businessName: 'Nonna Pia', partySize: 2, reservedDate: day, reservedTime: '19:00', timeLabel: '7:00 PM', confirmationCode: 'TBL-3', status: 'confirmed' }] }
+        ? { data: [{ id: 3, businessName: 'Nonna Pia', partySize: 2, reservedDate: day, timeSlot: '19:00', timeLabel: '7:00 PM', confirmationCode: 'TBL-3', status: 'confirmed' }] }
         : status(503, {})
     },
   })
@@ -485,5 +485,7 @@ test('table bookings that did not load say so and can be asked for again', async
   up = true
   screen.press(screen.byTestID('native-orders-bookings-retry')!)
   await screen.waitFor(() => screen.texts().includes('TBL-3'), 'the booking')
+  // The day as people say it, not the stored date.
+  expect(screen.texts().join(' ')).not.toContain(day)
   expect(isNativeVisible(screen, 'native-orders-bookings-failed')).toBe(false)
 })

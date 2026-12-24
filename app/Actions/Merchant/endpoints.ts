@@ -227,7 +227,7 @@ export async function postMerchantOrderKitchenMessages(request: any) {
   if (!await canActOnBusiness(viewer, slug, 'business.board'))
     return refuse(viewer)
   const body = await readJsonBody(request)
-  const res = await sendMerchantKitchenMessage(slug, orderId, body.body)
+  const res = await sendMerchantKitchenMessage(slug, orderId, body.body, body.key)
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.data })

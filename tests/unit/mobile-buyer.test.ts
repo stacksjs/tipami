@@ -1637,7 +1637,7 @@ describe('native buyer changes', () => {
       api(path, request) {
         if (path === '/api/reservations/mine')
           return { data: request.headers?.Authorization === 'Bearer first-fixture'
-            ? [{ id: 5, businessName: 'First table', confirmationCode: 'PRIVATE-TABLE', reservedDate: '2099-01-01', partySize: 2, timeLabel: '18:00' }]
+            ? [{ id: 5, businessName: 'First table', confirmationCode: 'PRIVATE-TABLE', reservedDate: '2099-01-01', partySize: 2, timeSlot: '18:00', timeLabel: '18:00' }]
             : [] }
         expect(path).toBe('/api/orders/mine')
         if (request.headers?.Authorization === 'Bearer first-fixture')

@@ -1,7 +1,7 @@
 import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import type { Buyer } from './photos'
 import { buyerOrder } from './photos'
-import { cleanMessage, MESSAGE_LIMIT, MESSAGE_MAX_LENGTH, MESSAGE_WINDOW_MS } from './messages'
+import { cleanMessage, MESSAGE_LIMIT, MESSAGE_MAX_LENGTH, MESSAGE_WINDOW_MS, sendKeyFrom } from './messages'
 import { t } from '../Locale/translate'
 import { publishTrackingChange } from './tracking-stream'
 
@@ -54,7 +54,15 @@ async function loadThread(orderId: number, viewerSide: 'buyer' | 'merchant', ope
   }
 }
 
-async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: unknown): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {
+/** Whether this very line has already arrived: its sender never heard the answer and sent it again. */
+async function alreadyPosted(orderId: number, sender: 'buyer' | 'merchant', key: string | null): Promise<boolean> {
+  if (!key)
+    return false
+  const rows = await db.unsafe('SELECT id FROM kitchen_messages WHERE order_id = ? AND sender = ? AND send_key = ?', [orderId, sender, key]).execute() as unknown[]
+  return rows.length > 0
+}
+
+async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: unknown, key: string | null): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {
   const text = cleanMessage(body)
   if (!text)
     return { ok: false, status: 422, reason: t('refusals.message_empty') }
@@ -71,12 +79,11 @@ async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: 
   if (recent.length >= MESSAGE_LIMIT)
     return { ok: false, status: 429, reason: t('refusals.message_slow') }
 
-  await db.insertInto('kitchen_messages' as never).values({
-    uuid: crypto.randomUUID(),
-    order_id: orderId,
-    sender,
-    body: text,
-  } as never).executeTakeFirst()
+  // Two copies of one line can arrive together; the unique key keeps the first.
+  await db.unsafe(`
+    INSERT INTO kitchen_messages (uuid, order_id, sender, body, send_key) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (order_id, sender, send_key) DO NOTHING
+  `, [crypto.randomUUID(), orderId, sender, text, key]).execute()
 
   return { ok: true }
 }
@@ -89,14 +96,18 @@ export async function buyerKitchenThread(token: string, buyer: Buyer): Promise<{
   return { ok: true, data: await loadThread(Number(order.id), 'buyer', open) }
 }
 
-export async function sendBuyerKitchenMessage(token: string, buyer: Buyer, body: unknown): Promise<{ ok: true, data: KitchenChatThread } | { ok: false, status: 404 | 409 | 422 | 429, reason: string }> {
+export async function sendBuyerKitchenMessage(token: string, buyer: Buyer, body: unknown, sendKey?: unknown): Promise<{ ok: true, data: KitchenChatThread } | { ok: false, status: 404 | 409 | 422 | 429, reason: string }> {
   const order = await buyerOrder(token, buyer)
   if (!order)
     return { ok: false, status: 404, reason: t('refusals.order_not_found') }
-  if (!KITCHEN_CHAT_STATUSES.includes(String(order.status)))
+  const open = KITCHEN_CHAT_STATUSES.includes(String(order.status))
+  const key = sendKeyFrom(sendKey)
+  if (await alreadyPosted(Number(order.id), 'buyer', key))
+    return { ok: true, data: await loadThread(Number(order.id), 'buyer', open) }
+  if (!open)
     return { ok: false, status: 409, reason: t('refusals.message_closed') }
 
-  const posted = await postMessage(Number(order.id), 'buyer', body)
+  const posted = await postMessage(Number(order.id), 'buyer', body, key)
   if (!posted.ok)
     return posted
 
@@ -118,7 +129,7 @@ export async function merchantKitchenThread(businessSlug: string, orderId: numbe
   return { ok: true, data: await loadThread(Number(order.id), 'merchant', KITCHEN_CHAT_STATUSES.includes(String(order.status))) }
 }
 
-export async function sendMerchantKitchenMessage(businessSlug: string, orderId: number, body: unknown): Promise<{ ok: true, data: KitchenChatThread } | { ok: false, status: 404 | 409 | 422 | 429, reason: string }> {
+export async function sendMerchantKitchenMessage(businessSlug: string, orderId: number, body: unknown, sendKey?: unknown): Promise<{ ok: true, data: KitchenChatThread } | { ok: false, status: 404 | 409 | 422 | 429, reason: string }> {
   const order = await db.selectFrom('orders')
     .innerJoin('businesses', 'businesses.id', '=', 'orders.business_id')
     .where('orders.id', '=', orderId)
@@ -128,10 +139,14 @@ export async function sendMerchantKitchenMessage(businessSlug: string, orderId: 
 
   if (!order)
     return { ok: false, status: 404, reason: t('refusals.order_not_found') }
-  if (!KITCHEN_CHAT_STATUSES.includes(String(order.status)))
+  const open = KITCHEN_CHAT_STATUSES.includes(String(order.status))
+  const key = sendKeyFrom(sendKey)
+  if (await alreadyPosted(Number(order.id), 'merchant', key))
+    return { ok: true, data: await loadThread(Number(order.id), 'merchant', open) }
+  if (!open)
     return { ok: false, status: 409, reason: t('refusals.message_inactive') }
 
-  const posted = await postMessage(Number(order.id), 'merchant', body)
+  const posted = await postMessage(Number(order.id), 'merchant', body, key)
   if (!posted.ok)
     return posted
 
