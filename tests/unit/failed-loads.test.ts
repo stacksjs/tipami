@@ -37,6 +37,8 @@ const words = () => (document.body.textContent ?? '').replace(/\s+/g, ' ')
 
 afterEach(() => {
   cleanup()
+  // The router reads the next page's payload when it navigates; a second mount has no router.
+  delete (window as any).__STX_CLIENT_PAYLOAD__
   fetched?.mockRestore()
   localStorage.clear()
 })

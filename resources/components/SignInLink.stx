@@ -1,0 +1,40 @@
+<script server>
+/**
+ * A link to the account page for somebody who has to sign in first, which
+ * brings them back to the page they are on.
+ *
+ * Props: `label` (already translated), `className`, and `unlessSignedIn` for
+ * a page that also serves people who are signed in: they go to their account
+ * and stay there. A screen that already knows nobody is signed in leaves it
+ * out, because a session that just ended is still remembered here.
+ */
+import { currentLocale } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../../app/Shared/locale-path'
+
+export const label = String($props.label || '')
+export const className = String($props.className || '')
+export const unlessSignedIn = $props.unlessSignedIn === true || $props.unlessSignedIn === 'true'
+export const accountPath = `${localePrefixFor(currentLocale())}/account`
+
+defineClientPayload({ accountPath, unlessSignedIn })
+</script>
+
+<script client>
+import { ACCOUNT_CHANGED, me } from '../functions/session'
+import { signInPath } from '../lib/route-path'
+
+const route = useRoute()
+const ownAccount = {{ accountPath }}
+const staysWhenSignedIn = {{ unlessSignedIn }}
+const staysThere = state(false)
+
+async function syncAccount() {
+  if (staysWhenSignedIn)
+    staysThere.set(Boolean((await me())?.user))
+}
+
+useEventListener(ACCOUNT_CHANGED, syncAccount)
+void syncAccount()
+</script>
+
+<a href="{{ accountPath }}" :href="staysThere() ? ownAccount : signInPath(route)" class="{{ className }}">{{ label }}</a>

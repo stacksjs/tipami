@@ -8,7 +8,7 @@ import { templatePage } from '../support/template-page'
  */
 
 refreshDatabase()
-const { all, answers, button, down, page, press, settle, shown, signedIn, type, until, words } = await templatePage()
+const { all, answers, button, down, page, press, render, settle, shown, signedIn, type, until, words } = await templatePage()
 
 const place = { id: 3, slug: 'hof', name: 'Hof', type: 'farm', city: 'Potsdam', offersDineIn: false, role: 'owner' }
 const hours = [1, 2, 3, 4, 5, 6, 0].map(dayOfWeek => ({ dayOfWeek, isClosed: true, recorded: true, revision: 'r', intervals: [], lastIntervals: [] }))
@@ -142,5 +142,29 @@ describe('a switch whose request is lost', () => {
     press(/^Mon/)
     await until(() => shown(/Could not update the cooking day/), 'the other failure')
     expect(words()).not.toContain('Cooking day opened.')
+  })
+})
+
+describe('the way back after signing in', () => {
+  const accountLink = () => all('main a').map(link => link.getAttribute('href')).find(href => href?.includes('/account'))
+
+  test('an operator screen asks for the sign-in and leads back to itself', async () => {
+    answers(() => undefined)
+    await page('kitchen.stx', '/de/kitchen?business=hof')
+    await until(() => Boolean(accountLink()?.includes('next')), 'the link')
+    expect(accountLink()).toBe(`/de/account?next=${encodeURIComponent('/de/kitchen?business=hof')}`)
+  })
+
+  test('a tracking page sends a visitor back, and somebody signed in to their account', async () => {
+    answers(() => undefined)
+    await render('<main><SignInLink label="Rewards" unlessSignedIn="true" /></main>')
+    await until(() => Boolean(accountLink()?.includes('?next=')), 'the link')
+  })
+
+  test('somebody signed in goes to the account and stays there', async () => {
+    const account = signedIn()
+    answers(url => url === '/api/me' ? Response.json({ data: account }) : undefined)
+    await render('<main><SignInLink label="Rewards" unlessSignedIn="true" /></main>')
+    await until(() => accountLink() === '/account', 'the plain link')
   })
 })

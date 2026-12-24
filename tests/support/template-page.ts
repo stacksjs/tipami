@@ -36,6 +36,8 @@ export async function templatePage(url = 'https://tipami.test/') {
   let fetched: Mock<any> | undefined
   afterEach(() => {
     cleanup()
+    // The router reads the next page's payload when it navigates; a second mount has no router.
+    delete (window as any).__STX_CLIENT_PAYLOAD__
     fetched?.mockRestore()
     localStorage.clear()
     toasts.length = 0
