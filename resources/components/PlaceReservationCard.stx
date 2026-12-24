@@ -19,6 +19,7 @@ defineClientPayload({
 <script client lang="ts">
 import type { ReservationSlot } from '../../app/Shared/commerce-extensions'
 import { parseReservationQuery } from '../../app/Shared/commerce-extensions'
+import { reservationTimeLabel } from '../../app/Shared/order-time'
 import { addDays } from '../../app/Shared/reservation-days'
 import { apiGet, authToken, discard, me, send } from '../functions/session'
 import { pageLocale } from '../functions/i18n'
@@ -37,8 +38,9 @@ const guestPhone = state('')
 const notes = state('')
 const submitting = state(false)
 const cancelling = state(false)
+const askingToCancel = state(false)
 const bookingError = state('')
-const confirmed = state<{ id: number, confirmationCode: string, reservedDate: string, timeLabel: string, partySize: number } | null>(null)
+const confirmed = state<{ id: number, confirmationCode: string, reservedDate: string, timeSlot: string, partySize: number } | null>(null)
 const timesFailed = state(false)
 /** The restaurant's own today and the day on show, as the server answered them. */
 const today = state('')
@@ -170,7 +172,7 @@ async function confirmReservation(): Promise<void> {
       id: Number(body.data.id || 0),
       confirmationCode: String(body.data.confirmationCode),
       reservedDate: String(body.data.reservedDate),
-      timeLabel: String(body.data.timeLabel),
+      timeSlot: String(body.data.timeSlot),
       partySize: Number(body.data.partySize),
     })
     bookingOpen.set(false)
@@ -193,6 +195,7 @@ async function cancelConfirmed(): Promise<void> {
     const res = await discard(`/api/reservations/${current.id}`)
     if (res.ok) {
       confirmed.set(null)
+      askingToCancel.set(false)
       showToast(resCancelledLabel, 'success')
       void loadSlots()
     }
@@ -226,11 +229,11 @@ void loadSlots()
           </p>
         </div>
 
-        <div class="flex gap-1.5 items-center px-3 py-1.5 rounded-full web-bg-paper-sunken web-bordered-panel">
+        <div class="flex items-center pl-3 rounded-full web-bg-paper-sunken web-bordered-panel">
           <i class="h-4 w-4 i-hugeicons-user-group" aria-hidden="true"></i>
-          <button type="button" class="inline-flex items-center justify-center p-1" aria-label="{{ t('dine_out.party_decrease') }}" @click="changeParty(-1)"><i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
+          <button type="button" class="inline-flex items-center justify-center h-11 w-11 rounded-full" aria-label="{{ t('dine_out.party_decrease') }}" @click="changeParty(-1)"><i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
           <span class="font-semibold tabular-nums text-[13.5px]" aria-live="polite">{{ partySize() }}</span>
-          <button type="button" class="inline-flex items-center justify-center p-1" aria-label="{{ t('dine_out.party_increase') }}" @click="changeParty(1)"><i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
+          <button type="button" class="inline-flex items-center justify-center h-11 w-11 rounded-full" aria-label="{{ t('dine_out.party_increase') }}" @click="changeParty(1)"><i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
         </div>
       </div>
 
@@ -238,18 +241,27 @@ void loadSlots()
         <div>
           <p class="font-semibold text-[15px]">{{ t('dine_out.confirmed_title') }} · <span class="font-mono">{{ confirmed()?.confirmationCode }}</span></p>
           <p class="mt-1 text-[13.5px] web-text-ink-soft">
-            {{ confirmed()?.partySize }} {{ t('dine_out.guests') }} · {{ confirmed()?.reservedDate }} · {{ confirmed()?.timeLabel }}
+            {{ confirmed()?.partySize }} {{ t('dine_out.guests') }} · {{ reservationTimeLabel(confirmed()?.reservedDate, confirmed()?.timeSlot) }}
           </p>
         </div>
         <button
           :if="(confirmed()?.id ?? 0) > 0"
           type="button"
-          class="!px-3.5 !min-h-9 font-semibold text-[12.5px] pill"
+          class="!px-3.5 !min-h-11 font-semibold text-[12.5px] pill"
           :disabled="cancelling()"
-          @click="cancelConfirmed()"
-        >
-          <span :if="cancelling()">{{ t('common.loading') }}</span><span :if="!(cancelling())">{{ t('dine_out.cancel_reservation') }}</span>
-        </button>
+          :aria-expanded="askingToCancel() ? 'true' : 'false'"
+          @click="askingToCancel.set(true)"
+        >{{ t('dine_out.cancel_reservation') }}</button>
+        <ConfirmStep
+          :open="askingToCancel()"
+          :busy="cancelling()"
+          label="{{ t('dine_out.cancel_reservation') }}"
+          question="{{ t('dine_out.cancel_confirm') }}"
+          confirmLabel="{{ t('dine_out.cancel_yes') }}"
+          keepLabel="{{ t('dine_out.cancel_keep') }}"
+          @confirm="cancelConfirmed()"
+          @keep="askingToCancel.set(false)"
+        />
       </div>
 
       <div :if="today()" x-cloak class="flex overflow-x-auto gap-1.5 mt-3.5 pb-1" role="group" aria-label="{{ t('dine_out.day') }}">
@@ -257,7 +269,7 @@ void loadSlots()
           :for="offset in DAY_CHOICES"
           :key="offset"
           type="button"
-          class="flex-none px-3 min-h-9 font-semibold text-[12.5px] rounded-full"
+          class="flex-none px-3 min-h-11 font-semibold text-[12.5px] rounded-full"
           :class="dateOffset() === offset ? 'web-bg-ink web-text-paper' : 'web-bordered-panel web-text-ink-soft'"
           :aria-pressed="dateOffset() === offset ? 'true' : 'false'"
           @click="changeDay(offset)"
@@ -267,7 +279,7 @@ void loadSlots()
       <p :if="!loadingSlots() && !timesFailed() && slots().length === 0" x-cloak role="status" class="mt-3.5 text-[13.5px] web-text-ink-soft">{{ t('dine_out.no_times') }}</p>
       <p :if="timesFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-3.5 text-[13.5px]">
         <span>{{ t('dine_out.times_failed') }}</span>
-        <button type="button" class="!min-h-9 font-semibold text-[12.5px] pill" @click="loadSlots()">{{ t('common.retry') }}</button>
+        <button type="button" class="!min-h-11 font-semibold text-[12.5px] pill" @click="loadSlots()">{{ t('common.retry') }}</button>
       </p>
 
       <div :if="!loadingSlots() && !timesFailed() && slots().length > 0" x-cloak class="flex flex-wrap gap-2 mt-3.5" role="group" aria-label="{{ t('dine_out.time') }}">
@@ -275,7 +287,7 @@ void loadSlots()
           :for="slot in slots()"
           :key="slot.time"
           type="button"
-          class="flex-none px-4 py-2 font-semibold tabular-nums text-[13.5px] rounded-xl transition-colors"
+          class="flex-none px-4 min-h-11 font-semibold tabular-nums text-[13.5px] rounded-xl transition-colors"
           :class="selectedSlot() === slot.time ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
           :aria-pressed="selectedSlot() === slot.time ? 'true' : 'false'"
           @click="openBooking(slot.time)"
@@ -288,7 +300,7 @@ void loadSlots()
       <div :if="bookingOpen()" x-cloak class="mt-4 p-5 space-y-3 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="reservation-form">
         <div class="flex items-center justify-between">
           <h3 class="font-semibold text-[16px]">{{ t('dine_out.confirm_heading') }}</h3>
-          <button type="button" class="font-medium text-[13px] web-text-ink-soft" @click="bookingOpen.set(false)">{{ t('common.cancel') }}</button>
+          <button type="button" class="min-h-11 font-medium text-[13px] web-text-ink-soft" @click="bookingOpen.set(false)">{{ t('common.cancel') }}</button>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">

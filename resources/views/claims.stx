@@ -111,7 +111,7 @@ const canonicalPath = '/claims'
               <div class="p-6 rounded-[calc(1.5rem-0.375rem)]">
                 <div class="flex flex-wrap gap-3 items-baseline justify-between">
                   <div class="flex flex-wrap gap-2 items-center">
-                    <a :if="claim.businessSlug" :href="claimPlaceHref(claim.businessSlug)" class="font-semibold text-[16px] hover:opacity-70 duration-500 transition-opacity">{{ claim.businessName }}</a>
+                    <a :if="claim.businessSlug" :href="placePath(claim.businessSlug)" class="font-semibold text-[16px] hover:opacity-70 duration-500 transition-opacity">{{ claim.businessName }}</a>
                     <span :if="!claim.businessSlug" class="font-semibold text-[16px]">{{ claim.businessName }}</span>
                     <span :if="claim.businessCity" class="text-[12.5px] web-text-ink-soft">{{ claim.businessCity }}</span>
                     <span :if="claim.referenceCode" class="px-2 py-0.5 font-mono text-[11px] rounded-full web-bg-paper-sunken web-text-ink-soft">{{ claim.referenceCode }}</span>
@@ -170,17 +170,14 @@ const canonicalPath = '/claims'
       import type { ClaimIntent, ClaimRole, ClaimRow } from '../../app/Actions/Claim/claims'
       import { say } from '../functions/i18n'
       import { accountUnavailable, apiGet, authToken, me, send } from '../functions/session'
-      import { pathLocalePrefix } from '../../app/Shared/locale-path'
+      import { placePath } from '../functions/activity'
+      import { localPath } from '../functions/local-path'
 
       const claims = state<ClaimRow[]>([])
       const loading = state(true)
       const error = state('')
       const erroredOn = state(0)
       const decidingId = state(0)
-
-      function claimPlaceHref(slug: string) {
-        return `${pathLocalePrefix(useRoute().path)}/places/${encodeURIComponent(String(slug || ''))}`
-      }
 
       function intentLabel(intent: ClaimIntent) {
         const map = {
@@ -214,7 +211,7 @@ const canonicalPath = '/claims'
       const slug = state('')
 
       /* operator-empty links each business it lists by slug; this screen lists none. */
-      const operatorLink: (slug: string) => string = () => '/claims'
+      const operatorLink: (slug: string) => string = () => localPath('/claims')
 
       const pending = derived(() => claims().filter(claim => claim.status === 'pending'))
       const decided = derived(() => claims().filter(claim => claim.status !== 'pending'))

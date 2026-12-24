@@ -102,7 +102,7 @@ const canonicalPath = '/rate'
             <h2 id="rate-tip-title" class="rate-heading">{{ tipHeading() }}</h2>
             <p class="rate-question">{{ beforeDiscountsLine() }}</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2 items-center mt-4">
-              <a :href="tipHref()" class="pill">
+              <a :href="localPath(tipHref())" class="pill">
                 <i class="h-4 w-4 i-hugeicons-coins-01 web-text-accent" aria-hidden="true"></i>{{ tipButton() }}
               </a>
               <p class="tabular-nums text-[14px] web-text-ink-soft">{{ tipLine() }}</p>
@@ -200,7 +200,7 @@ const canonicalPath = '/rate'
           </div>
 
           <div class="flex flex-wrap gap-3 mt-6">
-            <a :href="'/places/' + (rating()?.business.slug ?? '') + '#reviews'" class="storefront-cta storefront-cta-small">{{ t('rating.see_place') }}</a>
+            <a :href="placePath(rating()?.business.slug ?? '') + '#reviews'" class="storefront-cta storefront-cta-small">{{ t('rating.see_place') }}</a>
             <StxLink to="/orders" class="pill">{{ t('rating.your_orders') }}</StxLink>
           </div>
         </section>
@@ -209,6 +209,8 @@ const canonicalPath = '/rate'
 
     <script client>
       import type { OrderRating } from '../../app/Actions/Review/order-rating'
+      import { placePath } from '../functions/activity'
+      import { localPath } from '../functions/local-path'
       import type { RatePhase } from '../functions/rate-order'
       import { newRatingForm, rateHandlers } from '../functions/rate-order'
 

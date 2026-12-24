@@ -95,7 +95,12 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           </button>
         </div>
 
-        <div :if="!loading() && !failed() && orders().length === 0 && reservations().length === 0 && tableBookings().length === 0">
+        <div :if="bookingsFailed() && !failed()" x-cloak data-testid="orders-bookings-failed">
+          <ScreenState message="{{ t('dine_out.bookings_failed') }}" retryLabel="{{ t('common.retry') }}" :busy="bookingsLoading()" @retry="loadBookings()" />
+        </div>
+
+        {{-- Only once the bookings have answered too: a table for tonight is not "nothing here". --}}
+        <div :if="!loading() && !failed() && !bookingsLoading() && !bookingsFailed() && !hasHistory() && upcomingTables().length === 0" x-cloak data-testid="orders-empty">
           <EmptyStateCard
             icon="i-hugeicons-delivery-truck-01"
             symbol="bag"
@@ -112,7 +117,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
               <div class="min-w-0">
                 <a :href="placePath(booking.businessSlug) + '?mode=dineout'" class="font-semibold text-[16px] hover:underline">{{ booking.businessName }}</a>
                 <p class="mt-0.5 tabular-nums text-[13.5px] web-text-ink-soft">
-                  {{ booking.partySize }} {{ t('dine_out.guests') }} · {{ booking.reservedDate }} · {{ booking.timeLabel }}
+                  {{ booking.partySize }} {{ t('dine_out.guests') }} · {{ reservationTimeLabel(booking.reservedDate, booking.timeSlot) }}
                 </p>
                 <p class="mt-1 text-[12.5px] web-text-ink-soft">
                   <span class="font-mono font-semibold web-text-ink">{{ booking.confirmationCode }}</span>
@@ -120,17 +125,26 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
               </div>
               <button
                 type="button"
-                class="!px-3.5 !min-h-9 font-semibold text-[12.5px] pill"
-                :disabled="cancellingBookingId() === booking.id"
-                @click="cancelTableBooking(booking.id)"
-              >
-                <span :if="cancellingBookingId() === booking.id">{{ t('common.loading') }}</span><span :if="!(cancellingBookingId() === booking.id)">{{ t('dine_out.cancel_reservation') }}</span>
-              </button>
+                class="!px-3.5 !min-h-11 font-semibold text-[12.5px] pill"
+                :disabled="cancellingBookingId() !== null"
+                :aria-expanded="askingToCancel() === booking.id ? 'true' : 'false'"
+                @click="askingToCancel.set(booking.id)"
+              >{{ t('dine_out.cancel_reservation') }}</button>
+              <ConfirmStep
+                :open="askingToCancel() === booking.id"
+                :busy="cancellingBookingId() !== null"
+                label="{{ t('dine_out.cancel_reservation') }}"
+                question="{{ t('dine_out.cancel_confirm') }}"
+                confirmLabel="{{ t('dine_out.cancel_yes') }}"
+                keepLabel="{{ t('dine_out.cancel_keep') }}"
+                @confirm="cancelTableBooking(booking.id)"
+                @keep="askingToCancel.set(null)"
+              />
             </article>
           </div>
         </section>
 
-        <div :if="!loading() && !failed() && (orders().length > 0 || reservations().length > 0)" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-6">
+        <div :if="!loading() && !failed() && hasHistory()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-6">
           <div :if="primaryTab() === 'all'" class="tonight-tabs" role="group" aria-label="{{ t('orders.title') }}">
             <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}</button>
             <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}</button>
@@ -170,7 +184,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         </section>
 
         {{-- Order list rows matching Screenshot 7: circular avatar, meta line, item snippet, Reorder/View store pill, inline 5-star quick rating --}}
-        <div :if="orderTab() !== 'rescue'" class="overflow-hidden mt-6 divide-y rounded-[1.5rem]" :class="filteredOrders().length > 0 ? 'web-bg-paper-raised web-bordered-panel web-shadow-rest' : ''">
+        <div :if="primaryTab() === 'reorder' || orderTab() !== 'rescue'" class="overflow-hidden mt-6 divide-y rounded-[1.5rem]" :class="filteredOrders().length > 0 ? 'web-bg-paper-raised web-bordered-panel web-shadow-rest' : ''">
           <article :for="order in filteredOrders()" :key="order.id" x-cloak :data-buyer-order="order.id" class="p-5 sm:p-6 web-border-line">
             <div class="flex gap-4 items-start">
               <a :href="placePath(order.businessSlug)" tabindex="-1" aria-hidden="true" class="flex overflow-hidden items-center justify-center shrink-0 h-14 w-14 rounded-full cover" :data-blur="order.photoBlur" :data-hue="order.hue" :data-hue-end="order.hueEnd">
@@ -264,7 +278,17 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           </article>
         </div>
 
-        <div :if="!loading() && !failed() && primaryTab() === 'reorder' && orders().length > 0 && filteredOrders().length === 0" x-cloak class="mt-6">
+        <div :if="!loading() && !failed() && nothingShown() === 'no-match'" x-cloak class="mt-6" data-testid="orders-no-match">
+          <EmptyStateCard
+            icon="i-hugeicons-search-01"
+            title="{{ t('common.no_match_title') }}"
+            description="{{ t('common.no_match_body') }}"
+            actionLabel="{{ t('common.clear_filters') }}"
+            @action="clearFilters()"
+          />
+        </div>
+
+        <div :if="!loading() && !failed() && nothingShown() === 'no-reorders'" x-cloak class="mt-6">
           <EmptyStateCard
             icon="i-hugeicons-refresh"
             symbol="bag"
@@ -295,7 +319,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import { qrDataUri } from '../functions/qr'
       import { takePaymentReturn } from '../lib/order-payment'
       import { LIVE_STATUSES, orderHistorySchedule, orderHistoryStatus } from '../../app/Shared/order-progress'
-      import { pickupDayLabel, placedOrderDate, scheduledTimeLabel } from '../../app/Shared/order-time'
+      import { pickupDayLabel, placedOrderDate, reservationTimeLabel, scheduledTimeLabel } from '../../app/Shared/order-time'
       import { ACCOUNT_CHANGED, apiGet, authToken, discard, money, send } from '../functions/session'
       import { showToast } from '../functions/toast'
 
@@ -305,6 +329,9 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         closePayment()
         orders.set([])
         reservations.set([])
+        tableBookings.set([])
+        bookingsFailed.set(false)
+        askingToCancel.set(null)
         void load()
       })
 
@@ -328,11 +355,15 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       const reorderingId = state<number | null>(null)
       const ratingId = state<number | null>(null)
       const cancellingBookingId = state<number | null>(null)
+      const askingToCancel = state<number | null>(null)
+      const bookingsLoading = state(true)
+      const bookingsFailed = state(false)
       const hoverRatingOrderId = state<number | null>(null)
       const hoverRatingStar = state(0)
       const selectedOrder = state<HistoryOrder | null>(null)
       const paymentOpen = derived(() => selectedOrder() !== null)
       const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
+      const hasHistory = derived(() => orders().length > 0 || reservations().length > 0)
 
       function setStarHover(orderId: number, star: number) {
         hoverRatingOrderId.set(orderId)
@@ -360,6 +391,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           const res = await discard(`/api/reservations/${id}`)
           if (res.ok) {
             tableBookings.set(tableBookings().filter(b => b.id !== id))
+            askingToCancel.set(null)
             showToast(historyLabels.reservationCancelled, 'success')
           }
           else {
@@ -400,8 +432,29 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           return reservations()
         return reservations().filter(r => `${r.businessName} ${r.title} ${r.pickupCode}`.toLowerCase().includes(needle))
       })
+
+      /** Why the list under the filters is empty, when it is: a history that has nothing for this view. */
+      const nothingShown = derived(() => {
+        if (!hasHistory())
+          return ''
+        if (primaryTab() === 'reorder') {
+          if (filteredOrders().length > 0)
+            return ''
+          return orderQuery().trim() && orders().some(order => order.canReorder && !isLive(order)) ? 'no-match' : 'no-reorders'
+        }
+        const shown = (orderTab() === 'rescue' ? 0 : filteredOrders().length)
+          + (orderTab() === 'all' || orderTab() === 'rescue' ? filteredReservations().length : 0)
+        return shown > 0 ? '' : 'no-match'
+      })
+
+      function clearFilters() {
+        orderQuery.set('')
+        orderTab.set('all')
+      }
+
       let returningOrderId = takePaymentReturn()
       let loadVersion = 0
+      let bookingsVersion = 0
 
       function openPayment(order: HistoryOrder) {
         selectedOrder.set(order)
@@ -473,8 +526,31 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         }
       }
 
+      async function loadBookings() {
+        const version = ++bookingsVersion
+        bookingsLoading.set(true)
+        try {
+          const response = await apiGet('/api/reservations/mine', 'no-store')
+          const body = response.ok ? await response.json() : null
+          if (version !== bookingsVersion)
+            return
+          bookingsFailed.set(!Array.isArray(body?.data))
+          if (!bookingsFailed())
+            tableBookings.set(body.data)
+        }
+        catch {
+          if (version === bookingsVersion)
+            bookingsFailed.set(true)
+        }
+        finally {
+          if (version === bookingsVersion)
+            bookingsLoading.set(false)
+        }
+      }
+
       async function load() {
         const version = ++loadVersion
+        void loadBookings()
         loading.set(true)
         failed.set(false)
 
@@ -504,12 +580,6 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           }))
           orders.set(history)
           reservations.set(Array.isArray(surplusReservations) ? surplusReservations : [])
-          void apiGet('/api/reservations/mine', 'no-store').then(async (res) => {
-            if (!res.ok || version !== loadVersion)
-              return
-            const body = await res.json().catch(() => ({}))
-            tableBookings.set(Array.isArray(body?.data) ? body.data : [])
-          }).catch(() => {})
           const returning = history.find(order => order.id === returningOrderId && order.canPay)
           returningOrderId = null
           if (returning)

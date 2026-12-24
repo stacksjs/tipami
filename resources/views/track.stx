@@ -251,12 +251,12 @@ defineClientPayload({ supportHref })
               Anybody else with this link is offered the public review form. --}}
             <a
               :if="order().ratePath"
-              :href="order().ratePath"
+              :href="localPath(order().ratePath)"
               class="storefront-cta storefront-cta-small"
             >{{ t('rating.rate_order') }}</a>
             <a
               :if="!order().ratePath"
-              :href="order().reviewPath"
+              :href="localPath(order().reviewPath)"
               class="storefront-cta storefront-cta-small"
             >{{ t('review.write') }}</a>
             <details class="py-2 text-[14px]">
@@ -332,7 +332,7 @@ defineClientPayload({ supportHref })
       import type { trackOrder } from '../../app/Actions/Order/api'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { finishOrderActivity, orderActivity, orderActivityEnd, syncOrderActivity } from '../lib/order-activity'
-      import { pathLocalePrefix } from '../../app/Shared/locale-path'
+      import { localPath } from '../functions/local-path'
       import { orderProgress } from '../../app/Shared/order-progress'
       import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
@@ -577,7 +577,7 @@ defineClientPayload({ supportHref })
             if (fromActivity) {
               fromActivity = false
               if (data.status === 'DELIVERED' && data.ratePath) {
-                navigate(data.ratePath, { reload: true, replace: true })
+                navigate(localPath(data.ratePath), { reload: true, replace: true })
                 return
               }
             }
@@ -717,7 +717,7 @@ defineClientPayload({ supportHref })
       function trackEntered() {
         const typed = trackingCodeFrom(entered())
         if (typed)
-          navigate(`${pathLocalePrefix(useRoute().path)}/track?code=${encodeURIComponent(typed)}`, { reload: true })
+          navigate(localPath(`/track?code=${encodeURIComponent(typed)}`), { reload: true })
       }
 
       const query = new URLSearchParams(useRoute().query)

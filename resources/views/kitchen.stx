@@ -142,7 +142,7 @@ const includeMerchantStyles = true
                 <div :if="mine().length > 1" class="flex flex-wrap gap-1.5 mt-3">
                   <a
                     :for="place in mine()" :key="place.slug" x-cloak
-                    :href="'/kitchen?business=' + place.slug"
+                    :href="operatorLink(place.slug)"
                     class="px-3 py-1.5 font-semibold text-[12px] rounded-full duration-300 transition-all"
                     :class="place.slug === slug() ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'"
                   >{{ place.name }}</a>
@@ -150,15 +150,15 @@ const includeMerchantStyles = true
               </div>
 
               <div class="flex flex-wrap gap-2">
-                <a :if="board()?.business?.isHomeKitchen" :href="'/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#home-kitchen-studio'" class="storefront-cta-small storefront-secondary">
+                <a :if="board()?.business?.isHomeKitchen" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#home-kitchen-studio')" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
                   {{ t('studio.cooking_days_and_prep') }}
                 </a>
-                <a :if="board()?.business?.isFarm" :href="'/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#farm-season'" class="storefront-cta-small storefront-secondary">
+                <a :if="board()?.business?.isFarm" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#farm-season')" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
                   {{ t('studio.farm_season') }}
                 </a>
-                <a :href="'/manage?business=' + encodeURIComponent(board()?.business?.slug || '')" class="storefront-cta-small storefront-secondary">
+                <a :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || ''))" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-settings-02" aria-hidden="true"></i>
                   {{ t('manage.title') }}
                 </a>
@@ -178,7 +178,7 @@ const includeMerchantStyles = true
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.gross') }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ money(board()?.today.grossCents ?? 0, board()?.business.currency) }}</p>
               </div>
-              <a :href="'/earnings?party=business:' + board()?.business.id" class="hover:border-current transition-colors console-stat-card">
+              <a :href="localPath('/earnings?party=business:' + board()?.business.id)" class="hover:border-current transition-colors console-stat-card">
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.yours') }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink">{{ money(board()?.today.netCents ?? 0, board()?.business.currency) }}</p>
               </a>
@@ -364,6 +364,7 @@ const includeMerchantStyles = true
     <script client>
       import { pageLocale, say } from '../functions/i18n'
       import type { BoardOrder, MerchantBoard } from '../../app/Actions/Merchant/board'
+      import { localPath } from '../functions/local-path'
       import type { MeState } from '../functions/session'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { ACCOUNT_CHANGED, accountUnavailable, apiGet, authToken, me, money, send } from '../functions/session'
@@ -385,7 +386,7 @@ const includeMerchantStyles = true
 
       /* Where the chooser in partials/operator-empty points. */
       function operatorLink(slug: string) {
-        return `/kitchen?business=${encodeURIComponent(slug)}`
+        return localPath(`/kitchen?business=${encodeURIComponent(slug)}`)
       }
       const board = state<MerchantBoard | null>(null)
       const boardError = state('')

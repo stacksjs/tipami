@@ -925,6 +925,10 @@ common:
   loading: Laden
   retry: Opnieuw proberen
   error: Er ging iets mis.
+  action_failed: "Dat is niet gelukt. Probeer het opnieuw."
+  no_match_title: "Niets gevonden"
+  no_match_body: "Niets hier past bij je zoekopdracht en filters."
+  clear_filters: "Zoekopdracht en filters wissen"
   saved: Opgeslagen
   back: Terug
   done: Klaar
@@ -1185,6 +1189,7 @@ admin:
   put_back: Terugzetten
   take_down: Weghalen
   checks_unavailable: De democontroles konden niet worden geladen. Probeer het opnieuw.
+  update_failed: "De vermelding kon niet worden bijgewerkt. Probeer het opnieuw."
   guards_lede: Controleer sandboxbetalingen, demobestellingen en recensies, contactgegevens en de zichtbaarheid in zoekmachines.
   listings_lede: Een verborgen vermelding verdwijnt uit Ontdekken, de zoekresultaten en de kaart. De pagina en bestellen zijn pas weer beschikbaar als je de vermelding herstelt.
 
@@ -2266,6 +2271,7 @@ group_order:
   stop_card: "Kaartinvoer annuleren"
   back_menu: "Terug naar menu"
   unavailable: "Rekening niet beschikbaar. Open de uitnodiging in de browser waarmee je hebt meegedaan."
+  not_updating: "Deze rekening kon nu niet worden bijgewerkt. We blijven het proberen."
   again: "Opnieuw proberen"
   collect: "Afhalen"
   deliver: "Bezorging"
@@ -2948,6 +2954,7 @@ social:
   create_list_submit: "Lijst maken"
   create_list_creating: "Maken"
   create_list_failed: "Lijst kon niet worden gemaakt. Controleer de titel en probeer opnieuw."
+  lists_failed: "Je lijsten konden niet worden geladen."
   add_to_list: "Aan lijst toevoegen"
   added_to_list: "Toegevoegd aan lijst"
   choose_list: "Kies een lijst"
@@ -3086,6 +3093,8 @@ story:
   place_social_failed: "Check-ins en lijsten voor deze plek konden niet worden geladen."
   place_matches_diet: "Past bij {tag}"
   place_allergen_warn: "Bevat {allergen} (vermijdlijst)"
+  place_allergens_failed: "We konden dit menu niet vergelijken met je allergenen. Gerechten kunnen ze bevatten zonder dat hier een waarschuwing staat."
+  place_allergens_checking: "We vergelijken dit menu met je allergenen. Tot dat klaar is, tonen gerechten geen waarschuwingen."
   place_gallery_open: "Fotogalerij openen"
   place_gallery_close: "Galerie sluiten"
   place_gallery_prev: "Vorige foto"
@@ -3446,6 +3455,10 @@ dine_out:
   help: Hulp
   see_all_dine_out: Alle restaurants bekijken
   cancel_reservation: Annuleren
+  cancel_confirm: "Deze reservering annuleren? Het restaurant geeft de tafel dan aan iemand anders."
+  cancel_yes: "Ja, annuleren"
+  cancel_keep: "Mijn tafel houden"
+  bookings_failed: "Je tafelreserveringen konden niet worden geladen."
   upcoming_reservations: Aankomende reserveringen
   load_failed: "Plekken die reserveringen aannemen konden niet worden geladen."
   empty: "Hier neemt nog geen plek tafelreserveringen aan."
@@ -3704,6 +3717,7 @@ track_support:
   message_kitchen_hint: Allergie-opmerking of snelle vraag over de bereiding? Bereik de keuken direct.
   message_placeholder: Vraag de keuken naar ingrediënten of bereiding...
   send: Versturen
+  message_failed: "Je bericht is niet verstuurd. Probeer het opnieuw."
 
 buyer_loyalty:
   redeem_at_checkout: "Je beloning gaat er bij het afrekenen af, vanaf een bestelling van {minimum}."

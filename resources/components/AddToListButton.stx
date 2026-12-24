@@ -28,7 +28,8 @@ defineClientPayload({ city, slug })
 </script>
 
 <script client lang="ts">
-import { localePrefix } from '../functions/activity'
+import { failureReason } from '../functions/failure'
+import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
 
@@ -39,6 +40,7 @@ const open = state(false)
 const signedIn = state(Boolean(authToken()))
 const lists = state<Array<{ slug: string, title: string, city: string, itemCount: number }>>([])
 const loading = state(false)
+const listsFailed = state(false)
 const saving = state(false)
 const selectedSlug = state('')
 const dish = state('')
@@ -50,7 +52,7 @@ const notice = state('')
 const problem = state('')
 
 function accountHref(): string {
-  return `${localePrefix()}/account`
+  return localPath('/account')
 }
 
 async function loadLists() {
@@ -61,15 +63,20 @@ async function loadLists() {
   loading.set(true)
   try {
     const res = await apiGet('/api/lists/mine', 'no-store')
-    if (res.ok) {
-      const body = await res.json()
-      if (token !== authToken())
-        return
-      const items = Array.isArray(body?.data) ? body.data : []
-      lists.set(items)
-      if (!selectedSlug() && items[0]?.slug)
-        selectedSlug.set(items[0].slug)
-    }
+    const body = res.ok ? await res.json() : null
+    if (token !== authToken())
+      return
+    listsFailed.set(!Array.isArray(body?.data))
+    if (listsFailed())
+      return
+    const items = body.data
+    lists.set(items)
+    if (!selectedSlug() && items[0]?.slug)
+      selectedSlug.set(items[0].slug)
+  }
+  catch {
+    if (token === authToken())
+      listsFailed.set(true)
   }
   finally {
     if (token === authToken())
@@ -103,13 +110,17 @@ async function addSelected() {
     if (token !== authToken())
       return
     if (!res.ok) {
-      problem.set(say('social.create_list_failed', 'Could not update the list. Try again.'))
+      problem.set(await failureReason(res))
       return
     }
     dish.set('')
     note.set('')
     notice.set(say('social.added_to_list', 'Added to list'))
     await loadLists()
+  }
+  catch {
+    if (token === authToken())
+      problem.set(await failureReason(null))
   }
   finally {
     if (token === authToken())
@@ -134,7 +145,7 @@ async function createAndAdd() {
     if (token !== authToken())
       return
     if (!created.ok) {
-      problem.set(say('social.create_list_failed', 'Could not create the list. Check the title and try again.'))
+      problem.set(await failureReason(created, say('social.create_list_failed', 'Could not create the list. Check the title and try again.')))
       return
     }
     const createdBody = await created.json()
@@ -145,26 +156,32 @@ async function createAndAdd() {
       problem.set(say('social.create_list_failed', 'Could not create the list. Check the title and try again.'))
       return
     }
+    // The list exists from here on: a place that did not make it in is added to
+    // that list on the next try, never to a second list of the same name.
     const added = await send(`/api/lists/${encodeURIComponent(slug)}/items`, {
       businessSlug: placeSlug(),
       recommendedDish: dish().trim() || undefined,
       note: note().trim() || undefined,
-    })
+    }).catch(() => null)
     if (token !== authToken())
       return
     selectedSlug.set(slug)
     newTitle.set('')
     newPublic.set(false)
     creatingNew.set(false)
-    if (added.ok) {
+    if (added?.ok) {
       dish.set('')
       note.set('')
       notice.set(say('social.added_to_list', 'Added to list'))
     }
     else {
-      problem.set(say('social.create_list_failed', 'Could not update the list. Try again.'))
+      problem.set(await failureReason(added))
     }
     await loadLists()
+  }
+  catch {
+    if (token === authToken())
+      problem.set(await failureReason(null))
   }
   finally {
     if (token === authToken())
@@ -185,6 +202,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
   creatingNew.set(false)
   saving.set(false)
   loading.set(false)
+  listsFailed.set(false)
   if (open())
     void loadLists()
 })
@@ -210,6 +228,11 @@ useEventListener(ACCOUNT_CHANGED, () => {
       </div>
 
       <div :if="signedIn()" class="space-y-3">
+        <div :if="listsFailed()" class="space-y-2.5">
+          <p role="alert" class="text-[13px] web-text-accent">{{ t('social.lists_failed') }}</p>
+          <button type="button" class="pill" :disabled="loading()" @click="loadLists()">{{ t('common.retry') }}</button>
+        </div>
+
         <div :if="!creatingNew() && lists().length > 0" class="space-y-2.5">
           <label class="block font-medium text-[12px] web-text-ink-soft">
             <span>{{ strChooseList }}</span>
@@ -248,7 +271,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
           </div>
         </div>
 
-        <div :if="creatingNew() || (!loading() && lists().length === 0)" class="space-y-2.5">
+        <div :if="creatingNew() || (!loading() && !listsFailed() && lists().length === 0)" class="space-y-2.5">
           <label class="block font-medium text-[12px] web-text-ink-soft">
             <span>{{ strListTitle }}</span>
             <input

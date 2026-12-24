@@ -1,0 +1,57 @@
+<script server>
+/**
+ * "Are you sure?", in place, for something that cannot be taken back: leaving
+ * a farm share, cancelling a table.
+ *
+ * Sits under the button that asks. Opening it moves the focus to the way out,
+ * so a second tap in the same spot, or Enter, never does the thing by
+ * accident; Escape is the way out too, and focus then goes back to the button
+ * that asked.
+ *
+ * Props: `open`, `busy`, and the words, already translated: `question`,
+ * `label` (names the group), `confirmLabel`, `keepLabel`.
+ * Emits `confirm` and `keep`, never while busy.
+ */
+export const question = String($props.question || '')
+export const label = String($props.label || '')
+export const confirmLabel = String($props.confirmLabel || '')
+export const keepLabel = String($props.keepLabel || '')
+</script>
+
+<script client lang="ts">
+const emit = defineEmits(['confirm', 'keep'])
+const asking = useReactiveProp('open', false)
+const working = useReactiveProp('busy', false)
+const step = useRef<HTMLElement>('step')
+const keepButton = useRef<HTMLButtonElement>('keepButton')
+let askedFrom: HTMLElement | null = null
+
+watch(asking, (open) => {
+  if (!open)
+    return
+  askedFrom = (step.current?.ownerDocument.activeElement as HTMLElement | null) ?? null
+  void nextTick(() => keepButton.current?.focus())
+})
+
+function keep() {
+  if (working())
+    return
+  emit('keep')
+  void nextTick(() => askedFrom?.focus())
+}
+
+function confirm() {
+  if (!working())
+    emit('confirm')
+}
+</script>
+
+<div ref="step" class="w-full">
+  <div :if="asking()" x-cloak role="group" aria-label="{{ label }}" class="mt-4 p-4 rounded-[1rem] web-bg-paper web-bordered-panel" @keydown.escape="keep()">
+    <p role="status" class="text-[14px]">{{ question }}</p>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button type="button" :disabled="working()" :aria-busy="working() ? 'true' : 'false'" @click="confirm()" class="!min-h-11 pill">{{ confirmLabel }}</button>
+      <button ref="keepButton" type="button" :disabled="working()" @click="keep()" class="!min-h-11 pill">{{ keepLabel }}</button>
+    </div>
+  </div>
+</div>

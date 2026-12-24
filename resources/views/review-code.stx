@@ -74,10 +74,11 @@ const canonicalPath = '/review-code'
 
 <script client>
 import { printCurrentPage } from '../functions/browser-actions'
+import { localPath } from '../functions/local-path'
 import { apiGet } from '../functions/session'
 
 const business = new URLSearchParams(useRoute().query).get('business') ?? ''
-const backPath = business ? '/manage?business=' + encodeURIComponent(business) : '/manage'
+const backPath = localPath(business ? '/manage?business=' + encodeURIComponent(business) : '/manage')
 const filename = business + '-review-qr.svg'
 /* The business's review code: its name, the address it opens and the QR image made for it here. */
 interface ReviewCard {

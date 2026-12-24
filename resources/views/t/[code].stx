@@ -3,6 +3,7 @@
 @include('table-session')
 
 <script client lang="ts">
+import { localPath } from '../../functions/local-path'
 import { money } from '../../functions/session'
 import { createTableSession } from '../../functions/table-session'
 

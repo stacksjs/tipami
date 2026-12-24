@@ -127,7 +127,9 @@ export default {
     'web-bordered-top': '[border-top:1px_solid_var(--line)]',
     'web-shadow-card': '[box-shadow:var(--shadow-card)]',
     'web-shadow-rest': '[box-shadow:var(--shadow-rest)]',
-    'web-text-accent': '[color:var(--accent)]',
+    // Words take the readable tone of the accent; an icon wearing the class keeps the brand one.
+    'web-text-accent': '[color:var(--accent-text)] [&:is(i)]:[color:var(--accent)]',
+    'web-icon-accent': '[color:var(--accent)]',
     'web-text-action': '[color:var(--action)]',
     'web-text-action-ink': '[color:var(--action-ink)]',
     'web-text-field': '[color:var(--field)]',

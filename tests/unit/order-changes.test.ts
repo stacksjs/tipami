@@ -394,7 +394,7 @@ describe('adding to the order', () => {
     sheet.addOne(PLAIN.id)
     await settled()
     expect(sheet.quoteRows().map(row => [row.label, row.value])).toEqual([
-      ['Food and drink', '$6.00'], ['Discount', '−$0.50'], ['Service fee', '$0.55'], ['Tax', '$0.95'],
+      ['Food and drink', '$6.00'], ['Discount', '-$0.50'], ['Service fee', '$0.55'], ['Tax', '$0.95'],
       ['Added to your order', '$7.00'], ['New total', '$38.00'],
     ])
   })

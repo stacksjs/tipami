@@ -404,7 +404,9 @@ import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import type { NotificationRow } from '../lib/header-notifications'
 import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
 import { pathWithQuery } from '../lib/route-path'
-import { communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
+import { communityPath, listPath, personPath, placePath } from '../functions/activity'
+import { toastFailure } from '../functions/failure'
+import { localePrefix } from '../functions/local-path'
 import {
   bindEscapeOrOutsideClose,
   bindSearchShortcut,
@@ -687,8 +689,13 @@ async function markNotifsRead() {
     if (response.ok) {
       setNotifications(notifications.map(item => ({ ...item, unread: false })), 0)
     }
+    else {
+      await toastFailure(response)
+    }
   }
-  catch {}
+  catch {
+    await toastFailure()
+  }
 }
 
 function syncPathname() {

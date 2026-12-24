@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { formatMoney, numberLocale } from '../../app/Shared/money'
+import { money } from '../../resources/functions/session'
+import { optionPriceLabel } from '../../resources/lib/cart/core'
 
 describe('formatMoney', () => {
   test.each([
@@ -30,6 +32,14 @@ describe('formatMoney', () => {
     expect(numberLocale('de')).toBe('de-DE')
     expect(numberLocale('nl-BE')).toBe('nl-NL')
     expect(numberLocale('en')).toBe('en-US')
+  })
+
+  test('an amount taken off keeps its minus, in the page\'s own money helper too', () => {
+    expect(formatMoney(-500, 'usd', 'en')).toBe('-$5.00')
+    expect(money(-500, 'usd')).toBe('-$5.00')
+    expect(money(500, 'usd')).toBe('$5.00')
+    expect(money(-0, 'usd')).toBe('$0.00')
+    expect(optionPriceLabel({ priceDeltaCents: -150 }, cents => money(cents, 'usd'))).toBe(' -$1.50')
   })
 
   test('an unknown currency still reads as an amount', () => {

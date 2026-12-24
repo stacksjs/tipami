@@ -1,4 +1,5 @@
 import { confirmShareAddress } from './csa-address'
+import { toastFailure } from './failure'
 import { say } from './i18n'
 import { apiGet, send } from './session'
 import { showToast } from './toast'
@@ -89,6 +90,9 @@ export function placeHandlers(page: PlaceSignals) {
             : say('story.toast_removed', 'Removed from saved places'),
           nextSaved ? 'success' : 'default',
         )
+      }
+      else {
+        await toastFailure(response)
       }
     }
     finally {
@@ -225,8 +229,13 @@ export function placeHandlers(page: PlaceSignals) {
             : review))
         }
       }
+      else {
+        await toastFailure(response)
+      }
     }
-    catch {}
+    catch {
+      await toastFailure()
+    }
     finally {
       votingReviewIds.delete(reviewId)
     }

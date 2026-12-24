@@ -180,7 +180,7 @@ const structuredDataJson = JSON.stringify({
           <div :for="share in live()" :key="share.id" class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
             <div class="flex flex-wrap gap-4 items-baseline justify-between">
               <div>
-                <a :href="'/places/' + share.farmSlug" class="font-semibold text-[16px] hover:opacity-70 duration-300 transition-opacity">{{ share.farmName }}</a>
+                <a :href="placePath(share.farmSlug)" class="font-semibold text-[16px] hover:opacity-70 duration-300 transition-opacity">{{ share.farmName }}</a>
                 <p class="mt-1 text-[13px] web-text-ink-soft">
                   {{ share.planName }} · {{ money(share.priceCents, share.currency) }} {{ cadence(share.cadence) }}
                 </p>
@@ -196,7 +196,7 @@ const structuredDataJson = JSON.stringify({
               {{ share.fulfilment === 'delivery' ? say('shares.delivered', 'Delivered') : say('shares.collected', 'Collected from the farm') }}{{ share.boxesDelivered > 0 ? ' · ' + boxCount(share.boxesDelivered) : '' }}
             </p>
 
-            <a :if="share.latestBox" :href="'/track?code=' + share.latestBox.trackingToken" class="inline-block mt-3 font-medium text-[14px] underline underline-offset-4">{{ t('shares.view_box') }}</a>
+            <a :if="share.latestBox" :href="localPath('/track?code=' + share.latestBox.trackingToken)" class="inline-block mt-3 font-medium text-[14px] underline underline-offset-4">{{ t('shares.view_box') }}</a>
 
             <div :if="share.fulfilment === 'delivery'" class="mt-4">
               <p :if="share.addressNeedsConfirmation" class="mb-2 text-[13px] web-text-accent">{{ t('shares.address_required') }}</p>
@@ -232,15 +232,18 @@ const structuredDataJson = JSON.stringify({
               </label>
               <button type="button" :if="share.status !== 'paused'" :disabled="actingOn() !== 0" @click="act(share.id, 'pause')" class="pill">{{ t('shares.pause') }}</button>
 
-              <button :if="leaving() !== share.id" type="button" @click="leaving.set(share.id)" class="ml-auto text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
+              <button type="button" :disabled="actingOn() !== 0" :aria-expanded="leaving() === share.id ? 'true' : 'false'" @click="leaving.set(share.id)" class="ml-auto min-h-11 text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
             </div>
-            <div :if="leaving() === share.id && share.status !== 'cancelled'" x-cloak role="group" aria-label="{{ t('shares.leave') }}" class="mt-4 p-4 rounded-[1rem] web-bg-paper web-bordered-panel">
-              <p class="text-[14px]">{{ t('shares.leave_confirm') }}</p>
-              <div class="flex flex-wrap gap-2 mt-3">
-                <button type="button" :disabled="actingOn() !== 0" @click="act(share.id, 'cancel')" class="!min-h-11 pill">{{ t('shares.leave_yes') }}</button>
-                <button type="button" :disabled="actingOn() !== 0" @click="leaving.set(0)" class="!min-h-11 pill">{{ t('shares.leave_no') }}</button>
-              </div>
-            </div>
+            <ConfirmStep
+              :open="leaving() === share.id && share.status !== 'cancelled'"
+              :busy="actingOn() !== 0"
+              label="{{ t('shares.leave') }}"
+              question="{{ t('shares.leave_confirm') }}"
+              confirmLabel="{{ t('shares.leave_yes') }}"
+              keepLabel="{{ t('shares.leave_no') }}"
+              @confirm="act(share.id, 'cancel')"
+              @keep="leaving.set(0)"
+            />
 
             <p :if="error() && erroredOn() === share.id" class="mt-3 text-[13px] web-text-accent">{{ error() }}</p>
           </div>
@@ -402,7 +405,7 @@ const structuredDataJson = JSON.stringify({
         <ul class="mt-3 space-y-2 text-[14px]">
           <li :for="share in past()" :key="share.id" class="web-text-ink-soft">
             {{ share.farmName }} · {{ share.planName }}
-            <a :if="share.latestBox" :href="'/track?code=' + share.latestBox.trackingToken" class="ml-2 underline underline-offset-4">{{ t('shares.view_box') }}</a>
+            <a :if="share.latestBox" :href="localPath('/track?code=' + share.latestBox.trackingToken)" class="ml-2 underline underline-offset-4">{{ t('shares.view_box') }}</a>
           </li>
         </ul>
       </section>
@@ -426,9 +429,11 @@ const structuredDataJson = JSON.stringify({
     </main>
 
     <script client>
+      import { placePath } from '../functions/activity'
       import { confirmShareAddress } from '../functions/csa-address'
       import { say } from '../functions/i18n'
       import type { MembershipRow } from '../../app/Actions/Csa/membership'
+      import { localPath } from '../functions/local-path'
       import { apiGet, money, send } from '../functions/session'
 
       /* The address form under one share: what has been typed, and how confirming it went. */

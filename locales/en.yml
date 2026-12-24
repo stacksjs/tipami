@@ -927,6 +927,10 @@ common:
   loading: Loading
   retry: Try again
   error: Something went wrong.
+  action_failed: "That did not go through. Please try again."
+  no_match_title: "Nothing matches"
+  no_match_body: "Nothing here fits your search and filters."
+  clear_filters: "Clear search and filters"
   saved: Saved
   back: Back
   done: Done
@@ -1187,6 +1191,7 @@ admin:
   put_back: Put it back
   take_down: Take it down
   checks_unavailable: Could not load demo checks. Please try again.
+  update_failed: "Could not update the listing. Please try again."
   guards_lede: Check sandbox payments, demo orders and reviews, contact details, and search engine visibility.
   listings_lede: Hiding a listing removes it from Discover, search and the map. Its page and ordering stay unavailable until you restore it.
 
@@ -2269,6 +2274,7 @@ group_order:
   stop_card: "Cancel card setup"
   back_menu: "Back to menu"
   unavailable: "Couldn’t load your bill. Open the invitation in the browser you used to join."
+  not_updating: "This bill could not be updated just now. We’ll keep trying."
   again: "Try again"
   collect: "Pickup"
   deliver: "Delivery"
@@ -2951,6 +2957,7 @@ social:
   create_list_submit: "Create list"
   create_list_creating: "Creating"
   create_list_failed: "Could not create the list. Check the title and try again."
+  lists_failed: "Your lists could not be loaded."
   add_to_list: "Add to list"
   added_to_list: "Added to list"
   choose_list: "Choose a list"
@@ -3089,6 +3096,8 @@ story:
   place_social_failed: "Could not load check-ins and lists for this place."
   place_matches_diet: "Matches {tag}"
   place_allergen_warn: "Contains {allergen} (avoid list)"
+  place_allergens_failed: "We could not check this menu against your allergens. Dishes may contain them without a warning here."
+  place_allergens_checking: "Checking this menu against your allergens. Until that is done, dishes show no warnings."
   place_gallery_open: "Open photo gallery"
   place_gallery_close: "Close gallery"
   place_gallery_prev: "Previous photo"
@@ -3449,6 +3458,10 @@ dine_out:
   help: Help
   see_all_dine_out: See all dine out restaurants
   cancel_reservation: Cancel
+  cancel_confirm: "Cancel this reservation? The restaurant gives the table to someone else."
+  cancel_yes: "Yes, cancel it"
+  cancel_keep: "Keep my table"
+  bookings_failed: "Your table reservations could not be loaded."
   upcoming_reservations: Upcoming reservations
   load_failed: "Could not load places that take bookings."
   empty: "No places here take table bookings yet."
@@ -3707,6 +3720,7 @@ track_support:
   message_kitchen_hint: Allergy note or quick prep question? Reach the kitchen directly.
   message_placeholder: Ask the kitchen about ingredients or prep...
   send: Send
+  message_failed: "Your message was not sent. Please try again."
 
 buyer_loyalty:
   redeem_at_checkout: "Your reward comes off at checkout on orders of at least {minimum}."

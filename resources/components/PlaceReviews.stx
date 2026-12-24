@@ -22,6 +22,7 @@ export const reviewsClosed = String($props.reviewsClosed || '')
 
 <script client>
 import { personPath } from '../functions/activity'
+import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { barsFrom, dishesLine, helpfulCount, ratingSummary, starLabel, stars } from '../lib/place-copy'
 
@@ -70,7 +71,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
 <div :if="canReview() && composer().ratePath" class="order-card mt-8">
   <p class="font-semibold text-[15px]">{{ t('rating.rate_order') }}</p>
   <p class="mt-1 leading-relaxed text-[13px] web-text-ink-soft">{{ t('rating.place_prompt') }}</p>
-  <a :href="composer().ratePath" class="mt-4 storefront-cta storefront-cta-small">{{ t('rating.rate_order') }}</a>
+  <a :href="localPath(composer().ratePath)" class="mt-4 storefront-cta storefront-cta-small">{{ t('rating.rate_order') }}</a>
 </div>
 
 <a :if="canReview() && !wroteOne() && !composer().ratePath" x-cloak href="#write-review" class="mt-4 storefront-cta storefront-cta-small">{{ t('review.write') }}</a>

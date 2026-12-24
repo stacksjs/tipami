@@ -142,7 +142,8 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
 </footer>
 
 <script client>
-import { communityPath, localePrefix } from '../functions/activity'
+import { communityPath } from '../functions/activity'
+import { localePrefix } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, me } from '../functions/session'
 import type { ThemePreference } from '../functions/theme'

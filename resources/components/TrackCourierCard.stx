@@ -91,6 +91,8 @@ import type { trackOrder } from '../../app/Actions/Order/api'
 import type { OrderMessage, OrderThread } from '../../app/Actions/Order/messages'
 import { say } from '../functions/i18n'
 import { clockLabel } from '../../app/Shared/order-time'
+import { localPath } from '../functions/local-path'
+import { tipPath } from '../lib/order-links'
 import { apiGet, send } from '../functions/session'
 
 const code = useReactiveProp('code', '')
@@ -154,7 +156,7 @@ function telLink() {
 
 /* The tip sheet belongs to the tracking page, which opens it for `tip=1`. */
 function tipLink() {
-  return `/track?code=${encodeURIComponent(code())}&tip=1`
+  return localPath(tipPath(code()))
 }
 
 function clock(instant: string) {

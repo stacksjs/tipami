@@ -75,6 +75,7 @@ import type { trackOrder } from '../../app/Actions/Order/api'
 import type { OrderPhotos } from '../../app/Actions/Order/photos'
 import { say } from '../functions/i18n'
 import { clockLabel } from '../../app/Shared/order-time'
+import { localPath } from '../functions/local-path'
 import { send } from '../functions/session'
 import { dropoffMap } from '../lib/dropoff-map'
 import { photoSource } from '../lib/order-photos'
@@ -180,7 +181,7 @@ function telLink() {
 
 /* Rating has a page of its own. */
 function rateLink() {
-  return `/rate?code=${encodeURIComponent(code())}`
+  return localPath(`/rate?code=${encodeURIComponent(code())}`)
 }
 
 function changed() {

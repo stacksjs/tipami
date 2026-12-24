@@ -2,6 +2,7 @@ import type { DineBill, DineSplit } from '../../app/Actions/Dine/bill'
 import type { dinePaymentStatus } from '../../app/Actions/Dine/billing'
 import type { TableSession } from '../../app/Actions/Dine/tables'
 import { say } from './i18n'
+import { localPath } from './local-path'
 import { apiGet, send } from './session'
 
 interface Signal<T> {
@@ -76,7 +77,7 @@ export function createTableSession(state: <T>(initial: T) => Signal<T>, focusBil
 
   function menuLink(): string {
     const current = session()
-    return current ? `/places/${current.business.slug}?table=${encodeURIComponent(token())}&tab=${current.tab.id}` : '/discover'
+    return localPath(current ? `/places/${current.business.slug}?table=${encodeURIComponent(token())}&tab=${current.tab.id}` : '/discover')
   }
 
   const currency = () => bill()?.currency ?? receipt()?.bill.currency ?? session()?.business.currency ?? 'usd'

@@ -22,8 +22,9 @@ const canonicalPath = '/payment/group'
         <span class="font-medium text-sm">{{ t('group_order.start') }}</span>
       </div>
       <p :if="!bill() && !failed()" role="status" class="mt-6">{{ t('group_order.checking') }}</p>
-      <section :if="failed()" role="alert" class="mt-5">
-        <p>{{ t('group_order.unavailable') }}</p>
+      <section :if="failed()" role="alert" class="mt-5" data-group-failed>
+        <p :if="!bill()">{{ t('group_order.unavailable') }}</p>
+        <p :if="bill()">{{ t('group_order.not_updating') }}</p>
         <button type="button" class="mt-3 storefront-secondary" @click="refresh()">{{ t('group_order.again') }}</button>
       </section>
       <div :if="bill()" data-group-bill>
@@ -91,7 +92,7 @@ const canonicalPath = '/payment/group'
           <p :if="error()" role="alert" class="mt-3 text-sm web-text-accent">{{ error() }}</p>
           <button :if="ready()" type="button" class="mt-4 w-full storefront-cta" :disabled="busy() || failed()" @click="act('place')" data-place-group>{{ t('group_order.send_order') }}</button>
           <button :if="bill()?.canReopen && !editing()" type="button" class="mt-4 w-full storefront-secondary" :disabled="busy() || failed()" @click="act('open')">{{ t('group_order.reopen_bill') }}</button>
-          <a :if="bill()?.trackingToken" :href="'/track?code=' + bill()?.trackingToken" class="mt-4 storefront-cta">{{ t('checkout.track_it') }}</a>
+          <a :if="bill()?.trackingToken" :href="localPath('/track?code=' + bill()?.trackingToken)" class="mt-4 storefront-cta">{{ t('checkout.track_it') }}</a>
         </section>
         <a :href="menuLink()" class="block mt-6 text-center text-sm underline underline-offset-4">{{ t('group_order.back_menu') }}</a>
       </div>
@@ -101,6 +102,7 @@ const canonicalPath = '/payment/group'
 
 <script client>
 import type { myGroupCheckout } from '../../../app/Actions/Order/group-split'
+import { localPath } from '../../functions/local-path'
 import { createPoller } from '../../functions/polling'
 import { apiGet, money, send } from '../../functions/session'
 import { scheduledTimeLabel } from '../../../app/Shared/order-time'
@@ -118,9 +120,11 @@ const refunded = derived(() => Boolean(bill()?.receipt) && (bill()?.receipt?.ref
 const open = derived(() => bill()?.status === 'locked')
 const canPay = derived(() => open() && share()?.status === 'pending')
 const ready = derived(() => open() && bill()?.isHost && Boolean(bill()?.diners.length) && bill()?.diners.every(diner => diner.status === 'paid'))
-const menuLink = derived(() => '/places/' + bill()?.businessSlug + '?group=' + code())
+const menuLink = derived(() => localPath('/places/' + bill()?.businessSlug + '?group=' + code()))
 let activeRead: AbortController | null = null
 let revision = 0
+// Whether the last answer was a refusal. Nothing asks again on its own after one.
+let denied = false
 
 function deadline() {
   const current = bill()
@@ -129,14 +133,18 @@ function deadline() {
 
 function schedule() {
   const current = bill()
-  return current?.scheduledFor ? new Date(current.scheduledFor).toLocaleString(undefined, { timeZone: current.timeZone ?? undefined, dateStyle: 'medium', timeStyle: 'short' }) : ''
+  return current?.scheduledFor ? scheduledTimeLabel(current.scheduledFor, current.timeZone || 'UTC') : ''
 }
 
 function price(amount: number | undefined) {
   return money(amount ?? 0, share()?.currency ?? bill()?.checkout?.currency)
 }
 
+/** Answers that say this browser may not see the bill (any more), rather than that it could not be read. */
+const DENIED = [401, 403, 404, 410]
+
 function clearPrivateBill() {
+  denied = true
   poll.pause()
   revision++
   activeRead?.abort()
@@ -149,23 +157,27 @@ function clearPrivateBill() {
 async function readBill() {
   const current = ++revision
   activeRead?.abort()
+  if (!code())
+    return clearPrivateBill()
   const request = new AbortController()
   activeRead = request
   try {
-    if (!code())
-      throw new Error()
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
     const response = await apiGet('/api/groups/' + code() + '/split/mine', 'no-store', signal)
     if (current !== revision)
       return
     // An access denial can arrive without a JSON body.
-    if (!response.ok)
+    if (DENIED.includes(response.status))
       return clearPrivateBill()
-    const payload = await response.json()
+    // Anything else that is not a bill is a bad moment: what is on screen, a card form included, stays.
+    const payload = response.ok ? await response.json() : null
     if (current !== revision)
       return
-    if (!payload?.data)
-      return clearPrivateBill()
+    if (!payload?.data) {
+      failed.set(true)
+      return
+    }
+    denied = false
     bill.set(payload.data)
     if (payload.data.hasCard || !canPay())
       editing.set(canPay())
@@ -193,7 +205,7 @@ async function act(action: 'cancel' | 'place' | 'open') {
     const result = action === 'cancel'
       ? await send(groupCardPath({ groupCode: code(), shareUuid: share()?.uuid ?? '' }), { cancel: true })
       : action === 'open' ? await send(base + '/status', { status: 'open' }) : await send(base + '/split/place', {})
-    if ([401, 403, 404, 410].includes(result.status))
+    if (DENIED.includes(result.status))
       return clearPrivateBill()
     const payload = await result.json()
     if (!result.ok)
@@ -216,7 +228,8 @@ async function act(action: 'cancel' | 'place' | 'open') {
 }
 
 // The bill re-reads every five seconds while someone at the table could still
-// change it, waits in a background tab, and backs off while the server fails.
+// change it, or until it could be read at all. It waits in a background tab,
+// and backs off while the server fails.
 function stillMoving() {
   const current = bill()
   return open() || current?.status === 'ordered' || ((current?.status === 'cancelled' || current?.status === 'expired') && current?.diners.some(diner => diner.status === 'paid'))
@@ -227,7 +240,7 @@ const poll = createPoller({
     if (busy())
       return true
     await readBill()
-    if (bill() && stillMoving())
+    if (!denied && (!bill() || stillMoving()))
       poll.start()
     else
       poll.pause()

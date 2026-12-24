@@ -274,16 +274,22 @@ export function summarizeMerchantCarts(
   return summaries.sort((a, b) => b.savedAt - a.savedAt || a.slug.localeCompare(b.slug))
 }
 
-export function filterUpcomingReservations<T extends { status?: string, reservedDate?: string }>(
+/**
+ * The bookings still ahead. "Today" is the restaurant's: at seven in the
+ * evening in Los Angeles it is already tomorrow in UTC, and tonight's table
+ * must not drop off the list before dinner.
+ */
+export function filterUpcomingReservations<T extends { status?: string, reservedDate?: string, timeZone?: string }>(
   reservations: readonly T[],
   todayIso?: string,
+  now = new Date(),
 ): T[] {
-  const cutoff = (todayIso ?? new Date().toISOString().slice(0, 10)).slice(0, 10)
   return reservations.filter((r) => {
     const status = String(r.status ?? '').toLowerCase()
     if (status === 'cancelled' || status === 'canceled' || status === 'completed' || status === 'no_show')
       return false
     const date = String(r.reservedDate ?? '').slice(0, 10)
-    return !date || date >= cutoff
+    const today = todayIso ?? new Intl.DateTimeFormat('en-CA', { timeZone: r.timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+    return !date || date >= today.slice(0, 10)
   })
 }
