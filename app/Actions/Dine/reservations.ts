@@ -53,6 +53,8 @@ export interface TableReservationView {
   reservedDate: string
   timeSlot: string
   timeLabel: string
+  /** The restaurant's zone, whose day and clock the booking is on. Only on a guest's own list. */
+  timeZone?: string
   status: string
   confirmationCode: string
   notes: string
@@ -435,15 +437,19 @@ export async function buyerReservations(
 
   const placeholders = customerIds.map(() => '?').join(', ')
   const rows = await db.unsafe(`
-    SELECT tr.*, b.slug AS business_slug, b.name AS business_name
+    SELECT tr.*, b.slug AS business_slug, b.name AS business_name, m.timezone AS market_timezone
     FROM table_reservations tr
     JOIN businesses b ON b.id = tr.business_id
+    LEFT JOIN markets m ON m.id = b.market_id
     WHERE tr.customer_id IN (${placeholders})
     ORDER BY tr.reserved_date DESC, tr.time_slot DESC, tr.id DESC
     LIMIT 40
   `, customerIds).execute() as unknown as Array<Record<string, unknown>>
 
-  return rows.map(row => shapeReservation(row, String(row.business_slug ?? ''), String(row.business_name ?? '')))
+  return rows.map(row => ({
+    ...shapeReservation(row, String(row.business_slug ?? ''), String(row.business_name ?? '')),
+    timeZone: marketTimezone(row.market_timezone),
+  }))
 }
 
 /** Return top dine-out reservable restaurants in a region for the "Most booked" showcase. */

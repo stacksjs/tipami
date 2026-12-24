@@ -41,6 +41,18 @@ export function pickupDayLabel(date: string | null | undefined, locale = orderTi
   return date ? orderDayLabel(`${date}T12:00:00Z`, 'UTC', locale) : ''
 }
 
+/**
+ * When a table is booked: "Thu, Dec 24 at 7:30 PM". The day and the time are on
+ * the restaurant's own wall clock, so they are written out as they are and
+ * never moved into the reader's zone.
+ */
+export function reservationTimeLabel(date: string | null | undefined, time: string | null | undefined, locale = orderTimeLocale()): string {
+  const at = new Date(`${date}T${time}:00Z`)
+  if (Number.isNaN(at.valueOf()))
+    return [date, time].filter(Boolean).join(' ')
+  return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(at)
+}
+
 export function orderSlotLabel(instant: string, timeZone: string, locale = orderTimeLocale()): string {
   return new Intl.DateTimeFormat(locale, {
     timeZone,

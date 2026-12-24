@@ -87,6 +87,16 @@ const savedPrefix = localePrefixFor(currentLocale())
           </div>
         </div>
 
+        <div :if="!loading() && !failed() && places().length > 0 && filteredPlaces().length === 0" x-cloak data-testid="saved-no-match">
+          <EmptyStateCard
+            icon="i-hugeicons-search-01"
+            title="{{ t('common.no_match_title') }}"
+            description="{{ t('common.no_match_body') }}"
+            actionLabel="{{ t('common.clear_filters') }}"
+            @action="clearFilters()"
+          />
+        </div>
+
         <div class="mt-8 space-y-3">
           <div :for="place in filteredPlaces()" :key="place.slug" x-cloak class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-5 sm:p-6 rounded-[1.5rem] settle web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <a
@@ -102,7 +112,7 @@ const savedPrefix = localePrefixFor(currentLocale())
                 <div class="min-w-0">
                   <h2 class="font-semibold text-[16px]">{{ place.name }}</h2>
                   <p class="mt-1 text-[13px] web-text-ink-soft">
-                    {{ place.cuisine }} · {{ place.city }}
+                    {{ placeLine(place) }}
                   </p>
                   <span :if="place.ratingCount > 0" class="inline-flex gap-1.5 items-center mt-1 text-[12px]">
                     <span class="text-[12px] stars">★★★★★<span :style="'width: ' + (place.ratingAverage / 5 * 100) + '%'">★★★★★</span></span>
@@ -161,7 +171,10 @@ const savedPrefix = localePrefixFor(currentLocale())
             </div>
           </form>
 
-          <p :if="signedIn() && !listsLoading() && myLists().length === 0" x-cloak class="mt-6 text-[14px] web-text-ink-soft">
+          <div :if="signedIn() && listsFailed()" x-cloak class="mt-6" data-testid="saved-lists-failed">
+            <ScreenState message="{{ t('social.lists_failed') }}" retryLabel="{{ t('common.retry') }}" :busy="listsLoading()" @retry="loadLists()" />
+          </div>
+          <p :if="signedIn() && !listsLoading() && !listsFailed() && myLists().length === 0" x-cloak class="mt-6 text-[14px] web-text-ink-soft">
             {{ t('social.no_lists_yet') }}
           </p>
 
@@ -185,6 +198,7 @@ const savedPrefix = localePrefixFor(currentLocale())
       import type { SavedPlace } from '../../app/Actions/Favorite/favorites'
       import type { userCuratedLists } from '../../app/Actions/Social/lists'
       import { listPath, placePath } from '../functions/activity'
+      import { failureReason } from '../functions/failure'
       import { say } from '../functions/i18n'
       import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
 
@@ -193,6 +207,7 @@ const savedPrefix = localePrefixFor(currentLocale())
         signedIn.set(Boolean(authToken()))
         myLists.set([])
         listsLoading.set(false)
+        listsFailed.set(false)
         closeListForm()
         creatingList.set(false)
         void loadLists()
@@ -203,6 +218,11 @@ const savedPrefix = localePrefixFor(currentLocale())
         return say('business.rating_from', '{average} from {count}')
           .replace('{average}', String(place.ratingAverage))
           .replace('{count}', String(place.ratingCount))
+      }
+
+      /* What a place cooks, or the kind of place it is where nobody said, and its city. */
+      function placeLine(place: SavedPlace) {
+        return [place.cuisine || say(`types.${place.type}`, ''), place.city].filter(Boolean).join(' · ')
       }
 
       function listSize(count: number) {
@@ -230,8 +250,14 @@ const savedPrefix = localePrefixFor(currentLocale())
         })
       })
 
+      function clearFilters() {
+        savedQuery.set('')
+        savedCity.set('')
+      }
+
       const myLists = state<Awaited<ReturnType<typeof userCuratedLists>>>([])
       const listsLoading = state(false)
+      const listsFailed = state(false)
       const showListForm = state(false)
       const newListTitle = state('')
       const newListDesc = state('')
@@ -256,11 +282,16 @@ const savedPrefix = localePrefixFor(currentLocale())
         listsLoading.set(true)
         try {
           const response = await apiGet('/api/lists/mine', 'no-store')
-          if (response.ok) {
-            const { data } = await response.json()
-            if (token === authToken())
-              myLists.set(Array.isArray(data) ? data : [])
-          }
+          const body = response.ok ? await response.json() : null
+          if (token !== authToken())
+            return
+          listsFailed.set(!Array.isArray(body?.data))
+          if (!listsFailed())
+            myLists.set(body.data)
+        }
+        catch {
+          if (token === authToken())
+            listsFailed.set(true)
         }
         finally {
           if (token === authToken())
@@ -284,11 +315,15 @@ const savedPrefix = localePrefixFor(currentLocale())
           if (token !== authToken())
             return
           if (!response.ok) {
-            listError.set(say('social.create_list_failed', 'Could not create the list. Check the title and try again.'))
+            listError.set(await failureReason(response, say('social.create_list_failed', 'Could not create the list. Check the title and try again.')))
             return
           }
           closeListForm()
           await loadLists()
+        }
+        catch {
+          if (token === authToken())
+            listError.set(await failureReason(null))
         }
         finally {
           if (token === authToken())

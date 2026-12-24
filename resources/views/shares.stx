@@ -232,15 +232,18 @@ const structuredDataJson = JSON.stringify({
               </label>
               <button type="button" :if="share.status !== 'paused'" :disabled="actingOn() !== 0" @click="act(share.id, 'pause')" class="pill">{{ t('shares.pause') }}</button>
 
-              <button :if="leaving() !== share.id" type="button" @click="leaving.set(share.id)" class="ml-auto text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
+              <button type="button" :disabled="actingOn() !== 0" :aria-expanded="leaving() === share.id ? 'true' : 'false'" @click="leaving.set(share.id)" class="ml-auto min-h-11 text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
             </div>
-            <div :if="leaving() === share.id && share.status !== 'cancelled'" x-cloak role="group" aria-label="{{ t('shares.leave') }}" class="mt-4 p-4 rounded-[1rem] web-bg-paper web-bordered-panel">
-              <p class="text-[14px]">{{ t('shares.leave_confirm') }}</p>
-              <div class="flex flex-wrap gap-2 mt-3">
-                <button type="button" :disabled="actingOn() !== 0" @click="act(share.id, 'cancel')" class="!min-h-11 pill">{{ t('shares.leave_yes') }}</button>
-                <button type="button" :disabled="actingOn() !== 0" @click="leaving.set(0)" class="!min-h-11 pill">{{ t('shares.leave_no') }}</button>
-              </div>
-            </div>
+            <ConfirmStep
+              :open="leaving() === share.id && share.status !== 'cancelled'"
+              :busy="actingOn() !== 0"
+              label="{{ t('shares.leave') }}"
+              question="{{ t('shares.leave_confirm') }}"
+              confirmLabel="{{ t('shares.leave_yes') }}"
+              keepLabel="{{ t('shares.leave_no') }}"
+              @confirm="act(share.id, 'cancel')"
+              @keep="leaving.set(0)"
+            />
 
             <p :if="error() && erroredOn() === share.id" class="mt-3 text-[13px] web-text-accent">{{ error() }}</p>
           </div>
