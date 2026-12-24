@@ -120,6 +120,7 @@ Before committing changes, run Tipami's standard verification suite:
 ./buddy typecheck            # TypeScript 7 check across app/, config/, resources/, routes/
 ./buddy lang:check --strict  # Verify en/de/nl translation parity
 ./buddy test                 # Unit and feature test suite
+bun run docs:media           # Fetch the screenshots and stories the docs link to
 bun run docs:links:check     # Verify internal documentation links resolve
 ./buddy build:docs           # Build the BunPress documentation site
 ```

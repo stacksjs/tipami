@@ -167,6 +167,13 @@ storage/framework/core/defaults/*
 /storage/framework/stacks/storage/framework/stx/bundle-tmp
 .stx-probe/
 
+# Screenshots and story recordings. The docs-media workflow publishes them as a
+# release asset, and `bun run docs:media` fetches them before the docs build.
+/docs/screens.md
+/docs/public/screens
+/docs/stories
+/docs/public/stories
+
 # Local test databases and incremental compiler state.
 /storage/framework/testing/*.sqlite*
 /tsconfig.tsbuildinfo

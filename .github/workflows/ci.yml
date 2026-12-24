@@ -102,7 +102,7 @@ jobs:
         run: ./buddy lang:check --strict
 
       - name: Check documentation links and build
-        run: ./buddy docs:links --check && bun run docs:build
+        run: bun run docs:media && ./buddy docs:links --check && bun run docs:build
 
       - name: Audit storefront source and built HTML
         env:

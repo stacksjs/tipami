@@ -301,6 +301,7 @@ Full documentation for Tipami lives in [`docs/`](docs/index.md), covering local 
 ```bash
 ./buddy dev:docs          # preview the documentation site locally
 ./buddy build:docs        # build the static documentation site to dist/docs
+bun run docs:media        # fetch the screenshots and stories the docs link to
 ./buddy docs:links:check  # verify internal documentation links
 ./buddy docs:stories      # record end-to-end user story videos and screenshots
 ```

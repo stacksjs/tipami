@@ -444,6 +444,12 @@ jobs:
             echo "dashboard=$dashboard" >> "$GITHUB_OUTPUT"
           fi
 
+      # The docs site is built during the deploy, and its screenshots and
+      # recordings are published apart from the source.
+      - name: Fetch the docs media
+        if: steps.check.outputs.configured == 'true'
+        run: bun run docs:media
+
       - name: Deploy
         id: deploy
         if: steps.check.outputs.configured == 'true'

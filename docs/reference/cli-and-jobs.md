@@ -25,6 +25,7 @@ Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/C
 | `bun run lint` / `lint:fix` | `./buddy lint` / `./buddy lint:fix` | Run Pickier linter |
 | `bun run typecheck` | `tsc --noEmit -p tsconfig.json` | Typecheck application code with TypeScript 7 |
 | `bun run test` | `./buddy test` | Run unit and feature tests |
+| `bun run docs:media` | `bun scripts/docs-media.ts fetch` | Fetch the published screenshots and user stories |
 | `bun run docs:links:check` | `./buddy docs:links --check` | Verify all internal documentation links resolve |
 
 ## Background Jobs and Queues
