@@ -15,7 +15,7 @@ The application models in `app/Models/` fall into eight groups. Models the frame
 | Delivery and Couriers | `Courier`, `CourierMarket`, `CourierInvitation`, `CourierPing`, `CourierRating`, `CourierTransfer`, `DeliveryOffer`, `DeliveryRoute`, `DeliveryStop`, `DeliveryRetry`, `DeliveryAssignmentRelease`, `HandoverRecovery` |
 | Farm Shares (CSA) | `CsaPlan`, `CsaSubscription`, `CsaEnrollment`, `CsaInvoice`, `CsaBox` |
 | Rewards and Offers | `Coupon`, `LoyaltyStamp`, `StoreCredit`, `OrderLoyaltyRedemption`, `MerchantReferral`, `SurplusBag`, `SurplusReservationDetails` |
-| Payments and Ledger | `Payment`, `BusinessConnectAccount`, `OrderConnectPayment`, `OrderWalletAllocation`, `OrderWalletRestoration`, `OrderWalletTransferReversal`, `OrderIssueReimbursement`, `LedgerEntry` |
+| Payments and Ledger | `Payment`, `BusinessConnectAccount`, `OrderConnectPayment`, `OrderWalletAllocation`, `OrderWalletRestoration`, `OrderWalletTransferReversal`, `OrderIssueReimbursement`, `PaymentReversal`, `LedgerEntry` |
 
 ## Double-Entry Settlement Ledger
 

@@ -175,6 +175,7 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET /api/manage/{slug}/codes` | `business.codes` | Printable SVG QR codes for every active table |
 | `GET /api/manage/{slug}/review-code` | `business.manage` | Printable SVG review QR code for the counter |
 | `GET /api/manage/{slug}/dine-tabs`, `POST .../dine-tabs/{id}/close` | `business.manage` | Inspect dining tabs and close empty open tabs |
+| `POST /api/manage/{slug}/dine-tabs/{id}/shares/{number}/close` | `business.manage` | Close an unpaid table share as `paid_directly` or `written_off` |
 | `GET /api/manage/{slug}/dine-payments`, `POST .../dine-payments/{id}/refund` | `business.manage` | View paid dine-in shares and initiate share refunds |
 | `GET /api/manage/{slug}/shares` | `shares.manage` | View farm CSA season, members, and packing holds |
 | `GET /api/manage/{slug}/stripe-connect`, `POST .../onboarding` | Team owner | Inspect Stripe Connect readiness and start/resume onboarding (5/min rate limit) |
@@ -224,6 +225,7 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | Method and path | Permission | Purpose |
 | --- | --- | --- |
 | `GET /api/admin/guards` | `guards.read` | Run and return the six automated safety guards. Optional `locale` (`en`, `de`, `nl`) selects the language of the report. |
+| `GET /api/admin/server-setup` | `guards.read` | Name the production settings that are still missing, such as mail, off-site backups and push. Values are never returned. |
 | `GET /api/admin/listings` | `listings.curate` | Search listings for curation with `q`. The response returns up to 60 rows in `data` and a `nextCursor`. Pass that cursor as `after` with the same search to get the next page. A null cursor marks the final page. |
 | `GET/POST /api/admin/listings/{slug}/details` | `listings.curate` | Read or edit listing details with revision check |
 | `POST /api/admin/listings/{slug}/{action}` | `listings.curate` | `hide` or `restore` a listing |
@@ -241,6 +243,7 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET /api/admin/farm-box-holds` | `shares.review_holds` | List grouped CSA packing holds |
 | `GET /api/admin/cancellation-payments`, `POST .../{id}/retry` | `payments.review` | Review and retry cancelled-order payment reconciliations |
 | `GET /api/admin/dine-refunds`, `POST .../{id}/recheck` | `payments.review` | Review and recheck dine-in share refunds |
+| `POST /api/admin/dine-refunds/{id}/settled` | `payments.review` | Record that a refund Stripe cannot carry out was paid back another way |
 | `GET /api/admin/marketplace-overview` | Read access to every queue it counts | Counts for the operations home page |
 | `POST /api/admin/marketplace-config` | `markets.manage` | Save marketplace features and limits |
 | `GET /api/admin/review-flags`, `POST .../{id}/decide` | `listings.curate` | Decide reported reviews |

@@ -74,47 +74,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # GitHub gives this repository few Macs at a time. Ten jobs asking at once
+  # waited until GitHub cancelled them unrun, so four each run several journeys.
   ios-acceptance:
-    name: Verify the iOS ${{ matrix.suite }} journey
+    name: Verify the iOS ${{ matrix.suite }} journeys
     needs: ios
     runs-on: macos-15
-    timeout-minutes: 35
+    timeout-minutes: 80
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - suite: buyer
-            journey: buyer
-            artifacts: tipami-ios-discover-acceptance
-          - suite: referral
-            journey: referral
-            artifacts: tipami-ios-referral-acceptance
-          - suite: Community
-            journey: community
-            artifacts: tipami-ios-community-acceptance
-          - suite: group order
-            journey: group-order
-            artifacts: tipami-ios-group-order-acceptance
-          - suite: checkout localization
-            journey: localization
-            artifacts: tipami-ios-localization-acceptance
-          - suite: offline catalog
-            journey: offline
-            artifacts: tipami-ios-offline-catalog-acceptance
-          - suite: order support
-            journey: order-support
-            artifacts: tipami-ios-order-support-acceptance
+            journeys: buyer referral
+          - suite: social
+            journeys: community group-order localization
+          - suite: recovery
+            journeys: offline order-support
           - suite: courier
-            journey: courier
-            artifacts: tipami-ios-courier-acceptance
-          - suite: courier (German)
-            journey: courier
-            locale: de
-            artifacts: tipami-ios-courier-de-acceptance
-          - suite: courier (Dutch)
-            journey: courier
-            locale: nl
-            artifacts: tipami-ios-courier-nl-acceptance
+            journeys: courier courier:de courier:nl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -138,56 +117,40 @@ jobs:
           PORT_API: '17228'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-ios-test.sqlite
-          TIPAMI_IOS_TEST_JOURNEY: ${{ matrix.journey }}
-          TIPAMI_IOS_TEST_LOCALE: ${{ matrix.locale }}
+          JOURNEYS: ${{ matrix.journeys }}
         run: |
           set -euo pipefail
-          if [ "$TIPAMI_IOS_TEST_JOURNEY" = referral ] || [ "$TIPAMI_IOS_TEST_JOURNEY" = order-support ]; then
-            # Same isolated wallet-only environment as the Android wallet journey.
-            export STRIPE_SECRET_KEY=sk_test_wallet_acceptance_fixture
-            export STRIPE_PUBLISHABLE_KEY=pk_test_wallet_acceptance_fixture
-          fi
-          logs="$RUNNER_TEMP/tipami-ios-acceptance"
-          mkdir -p "$logs"
           cp .env.example .env
           ./buddy key:generate
-          ./buddy migrate > "$logs/migrate.log" 2>&1
-          ./buddy seed:demo > "$logs/seed.log" 2>&1
-          timing_pid=''
-          trap 'scripts/acceptance-stack.sh stop --logs "$logs"; [ -z "$timing_pid" ] || kill "$timing_pid" 2>/dev/null || true' EXIT
-          scripts/acceptance-stack.sh start --logs "$logs" --web "$PORT" --attempts 45 --ready "$APP_URL/api/businesses?partners_only=1"
-          bun tests/acceptance/ios-server-timing.ts > "$logs/ios-server-timing.jsonl" &
-          timing_pid=$!
           tar -xzf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" -C "$RUNNER_TEMP"
-          bun tests/acceptance/ios-discover.ts \
-            "$RUNNER_TEMP/Tipami.app" \
-            "$DB_DATABASE_PATH" "$logs"
+          read -ra journeys <<< "$JOURNEYS"
+          scripts/ios-journeys.sh "$RUNNER_TEMP/Tipami.app" "$RUNNER_TEMP/tipami-ios-acceptance" "${journeys[@]}"
       - name: Upload iOS acceptance evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.artifacts }}
+          name: tipami-ios-${{ matrix.suite }}-acceptance
           path: |
-            ${{ runner.temp }}/tipami-ios-acceptance/*.log
-            ${{ runner.temp }}/tipami-ios-acceptance/*.png
-            ${{ runner.temp }}/tipami-ios-acceptance/failed-assertion-tree.txt
-            ${{ runner.temp }}/tipami-ios-acceptance/ios-test-summary.json
-            ${{ runner.temp }}/tipami-ios-acceptance/ios-launch-diagnosis.json
-            ${{ runner.temp }}/tipami-ios-acceptance/ios-controller-timing.json
-            ${{ runner.temp }}/tipami-ios-acceptance/ios-server-timing.jsonl
-            ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
-            ${{ runner.temp }}/tipami-ios-acceptance/tracking-stream.json
-            ${{ runner.temp }}/tipami-ios-acceptance/buyer-session.json
-            ${{ runner.temp }}/tipami-ios-acceptance/referral.json
-            ${{ runner.temp }}/tipami-ios-acceptance/group-order.json
-            ${{ runner.temp }}/tipami-ios-acceptance/share-sheet-diagnostics.json
-            ${{ runner.temp }}/tipami-ios-acceptance/localized-orders.json
-            ${{ runner.temp }}/tipami-ios-acceptance/offline-catalog.json
-            ${{ runner.temp }}/tipami-ios-acceptance/restaurant-menu-recovery.json
-            ${{ runner.temp }}/tipami-ios-acceptance/order-support.json
-            ${{ runner.temp }}/tipami-ios-acceptance/courier-journey.json
-            ${{ runner.temp }}/tipami-ios-acceptance/courier-console-requests.json
-            ${{ runner.temp }}/tipami-ios-acceptance/community.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/*.log
+            ${{ runner.temp }}/tipami-ios-acceptance/*/*.png
+            ${{ runner.temp }}/tipami-ios-acceptance/*/failed-assertion-tree.txt
+            ${{ runner.temp }}/tipami-ios-acceptance/*/ios-test-summary.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/ios-launch-diagnosis.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/ios-controller-timing.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/ios-server-timing.jsonl
+            ${{ runner.temp }}/tipami-ios-acceptance/*/discover-requests.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/tracking-stream.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/buyer-session.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/referral.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/group-order.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/share-sheet-diagnostics.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/localized-orders.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/offline-catalog.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/restaurant-menu-recovery.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/order-support.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/courier-journey.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/courier-console-requests.json
+            ${{ runner.temp }}/tipami-ios-acceptance/*/community.json
           retention-days: 7
 
   android:

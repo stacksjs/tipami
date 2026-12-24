@@ -23,6 +23,8 @@ const OPERATOR_ONLY = new Set([
   'The order is closed for this decision.',
   'The order was never paid, so nothing can be refunded or credited.',
   'Resolve the earlier card refund before approving another refund.',
+  'This was paid as part of a table bill. The restaurant can refund the share from its dine-in payments, or you can approve credit.',
+  'The restaurant has already refunded this meal on the table bill.',
   'Review flag not found.',
   'This flag has already been decided.',
   'This review is not waiting for a decision.',

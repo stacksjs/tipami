@@ -637,10 +637,17 @@ jobs:
           echo "::error::Deploy of ${TARGET_SHA::7} failed or did not pass its critical checks; sites it had switched were rolled back."
           exit 1
 
+      # Each check below asks for this instead of for the check before it, so one
+      # that fails hides none of the others. The job still ends red.
+      - name: Keep the release and report on it
+        id: release
+        if: steps.check.outputs.configured == 'true'
+        run: echo 'live=true' >> "$GITHUB_OUTPUT"
+
       # Below the rollback because anybody can sign in as the demo farm and close
       # its plans, and that must not take a release down.
       - name: Verify hosted farm-share plans
-        if: steps.runtime.outputs.stripe_csa_sandbox == 'true'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.runtime.outputs.stripe_csa_sandbox == 'true' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: |
@@ -656,7 +663,7 @@ jobs:
           exit 1
 
       - name: Verify hosted account providers
-        if: steps.check.outputs.configured == 'true'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           OAUTH_GOOGLE: ${{ steps.runtime.outputs.oauth_google }}
@@ -664,27 +671,47 @@ jobs:
         run: bun .github/scripts/verify-hosted-socials.ts
 
       - name: Verify the hosted map stylesheet
-        if: steps.check.outputs.configured == 'true'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: |
+          # The name pages link carries the file's hash. The bare name is a year
+          # old in Cloudflare's cache and says nothing about this release.
           stylesheet=$(mktemp)
           trap 'rm -f "$stylesheet"' EXIT
 
           for attempt in $(seq 1 6); do
-            if curl -fsS --max-time 10 -o "$stylesheet" "${SITE_URL%/}/assets/styles/ts-maps.css" \
+            linked=$(curl -fsS --max-time 20 "${SITE_URL%/}/discover" | grep -oE '/assets/styles/ts-maps\.stx-[0-9a-f]{16}\.css' | head -n 1 || true)
+            if [ -n "$linked" ] && curl -fsS --max-time 10 -o "$stylesheet" "${SITE_URL%/}$linked" \
               && cmp -s "$stylesheet" resources/assets/styles/ts-maps.css; then
               echo '::notice::The hosted map stylesheet matches the release.'
               exit 0
             fi
+            echo "attempt $attempt: Discover links ${linked:-no versioned map stylesheet}"
             sleep 5
           done
 
-          echo '::error::The hosted map stylesheet is missing or differs from the release.'
+          echo '::error::Discover links no versioned map stylesheet, or it differs from the release.'
+          exit 1
+
+      - name: Verify hosted Android app links
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.runtime.outputs.android_links == 'true' }}
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          for attempt in $(seq 1 6); do
+            if curl -fsS --max-time 10 "${SITE_URL%/}/.well-known/assetlinks.json" \
+              | jq -e 'length > 0 and all(.[]; .target.namespace == "android_app" and (.target.sha256_cert_fingerprints | length) > 0)' >/dev/null; then
+              echo '::notice::Android opens Tipami links in the app.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::/.well-known/assetlinks.json does not name the Android app, so its links open the browser.'
           exit 1
 
       - name: Verify hosted app download links and web ordering
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           APP_DOMAIN: ${{ vars.APP_DOMAIN || 'tipami.org' }}
@@ -694,7 +721,7 @@ jobs:
         run: bun tests/acceptance/storefront-app-downloads.ts "$SITE_URL" "https://$APP_DOMAIN"
 
       - name: Verify hosted browser offline assets
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: |
@@ -734,19 +761,19 @@ jobs:
           exit 1
 
       - name: Verify hosted browser offline recovery
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-offline-navigation.ts "$SITE_URL"
 
       - name: Verify hosted storefront appearance
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-theme.ts "$SITE_URL"
 
       - name: Verify the docs release left the application live
-        if: steps.scope.outputs.site == 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site == 'docs' }}
         env:
           TARGET_SHA: ${{ inputs.revision }}
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
@@ -769,56 +796,57 @@ jobs:
           echo 'The storefront and dashboard still serve the same builds.'
 
       - name: Verify generated Marketplace stylesheets
-        if: steps.check.outputs.configured == 'true'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' }}
         id: marketplace_styles
         run: |
+          # Recorded when it fails too: the operator journeys count these sign-ins.
+          trap 'echo "signed_in_by=$(date +%s)" >> "$GITHUB_OUTPUT"' EXIT
           bun .github/scripts/verify-marketplace-styles.ts
-          echo "signed_in_by=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Verify the narrow storefront in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-narrow-layout.ts "$SITE_URL"
 
       - name: Verify storefront search recovery in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-search-recovery.ts "$SITE_URL"
 
       - name: Verify buyer order support polling in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-order-support.ts "$SITE_URL"
 
       - name: Verify storefront reorder in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-reorder.ts "$SITE_URL"
 
       - name: Verify storefront sharing in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-share-links.ts "$SITE_URL"
 
       - name: Verify storefront order tracking recovery in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-tracking-retry.ts "$SITE_URL"
 
       - name: Verify Home order refresh in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-home-active-order.ts "$SITE_URL"
 
       - name: Verify kitchen order refresh in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/kitchen-board-refresh.ts "$SITE_URL"
@@ -826,7 +854,7 @@ jobs:
       # The stylesheet probe signs in once. Run independent storefront checks
       # before the five real sign-ins that exercise session recovery in Chromium.
       - name: Verify Marketplace operator journeys in Chromium
-        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' && steps.scope.outputs.site != 'docs' }}
         env:
           STYLES_SIGNED_IN_BY: ${{ steps.marketplace_styles.outputs.signed_in_by }}
         run: |
@@ -839,7 +867,7 @@ jobs:
           bun tests/acceptance/marketplace-payment-review.ts
 
       - name: Verify password-protected documentation
-        if: steps.check.outputs.configured == 'true'
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' }}
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           DOCS_AUTH_USER: ${{ secrets.DOCS_AUTH_USER }}

@@ -48,6 +48,16 @@ describe('deploying', () => {
     expect(source).not.toMatch(/--staging|--dev\b|inputs\.environment/)
   })
 
+  test('a hosted check that fails after the rollback hides none of the others', () => {
+    const steps = workflow('deploy').jobs.deploy!.steps
+    const release = steps.findIndex(step => step.id === 'release')
+    expect(release).toBeGreaterThan(steps.findIndex(step => step.name === 'Roll back what this deploy made live'))
+    const checks = steps.slice(release + 1)
+    expect(checks.length).toBeGreaterThan(15)
+    for (const step of checks)
+      expect(step.if).toStartWith("${{ !cancelled() && steps.release.outputs.live == 'true'")
+  })
+
   test('waits for the browser journeys, which run beside the unit suite', () => {
     const { jobs } = workflow('ci')
     expect(jobs.deploy!.needs).toEqual(['lint', 'typecheck', 'test', 'journeys'])

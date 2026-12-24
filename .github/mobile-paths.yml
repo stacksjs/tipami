@@ -36,6 +36,7 @@ native:
   - resources/native/**
   - resources/views/payment/native.stx
   - scripts/acceptance-stack.sh
+  - scripts/ios-journeys.sh
   - scripts/build-mobile-assets.ts
   - tests/acceptance/android-*.ts
   - tests/acceptance/ios-*.ts
