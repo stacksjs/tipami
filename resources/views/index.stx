@@ -55,7 +55,6 @@ const discoverPath = searchLocale === 'en' ? '/discover' : '/' + searchLocale + 
 const discoverHref = discoverPath + '?' + regionQueryParams(region)
 const homePathPrefix = localePrefixFor(searchLocale)
 const openHref = discoverHref + '&when=open'
-const farmHref = discoverHref + '&type=farm'
 
 // What the order card's script says, already translated.
 const orderStrings = JSON.stringify({
@@ -66,6 +65,7 @@ const pageTitle = t('meta.home_title')
 const pageDescription = t('meta.home_description', { region: region.name })
 const canonicalPath = '/'
 const ogImage = '/social/og.jpg'
+const includeHomeBentoStyles = true
 const structuredDataJson = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -187,17 +187,15 @@ const homeRegionLinks = regions.map(entry => ({
  * query above, so the card on the first screen leads somewhere.
  */
 const heroPlace = partnerCards[0] || openCards[0] || null
+const heroPlaceHref = heroPlace ? `${homePathPrefix}/places/${heroPlace.slug}` : ''
+const heroPlaceName = heroPlace ? heroPlace.name : ''
+const heroPlaceRating = heroPlace ? String(heroPlace.ratingAverage ?? '') : ''
+const heroPlaceRatingCount = heroPlace ? Number(heroPlace.ratingCount ?? 0) : 0
 const heroPlaceMeta = heroPlace ? [heroPlace.cuisine || typeLabel(heroPlace.type), heroPlace.price, heroPlace.city].filter(Boolean).join(' · ') : ''
 const heroPlaceEta = heroPlace && heroPlace.eta ? heroPlace.eta : ''
 
 // This page has just counted the region's farms: the header need not ask.
 noteFarmRegion(region.slug, farmCards.length > 0)
-
-/*
- * The line under the headline names farms where there are farms. A region
- * that has none yet is told what it does have, not what Los Angeles has.
- */
-const heroLede = farmCards.length > 0 ? t('home.lede_farms') : t('home.lede')
 
 /* Category tiles, over everything listed rather than the sixty this page
    renders, so the counts match what /discover will actually show. */
@@ -233,15 +231,15 @@ function typeIcon(type: string) {
     @include('head')
   </head>
 
-  <body>
+  <body data-home-bento="true">
     @include('chrome')
 
-    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="home-bento" data-stx-content>
       {{-- An order on its way comes before anything else on the page: it is
         the reason this person opened the app. Nothing is rendered, and no
         space is held, for everybody without one. --}}
       <div hidden data-i18n-strings="{{ orderStrings }}"></div>
-      <div :if="activeOrder()" x-cloak>
+      <div :if="activeOrder()" x-cloak class="bento-pane bento-pane-tight">
         <ActiveOrderBanner
           headingId="home-order-heading"
           testID="home-live-order-banner"
@@ -265,18 +263,11 @@ function typeIcon(type: string) {
         </ActiveOrderBanner>
       </div>
 
-      {{-- Screenshot 9: Global Location Switcher, Mode Tabs, Quick Category Tiles, and Horizontal Filter Pills --}}
-      <HomeQuickHub
-        regionName="{{ region.name }}"
-        regionCountry="{{ region.countryCode }}"
-        homePathPrefix="{{ homePathPrefix }}"
-        discoverHref="{{ discoverHref }}"
-      />
-
+      {{-- Band 1: 3-Column Full-Viewport Rex-Inspired Hero Masthead --}}
       <HomeHero
         localCount="{{ localCount }}"
+        regionName="{{ region.name }}"
         :regionLinks="homeRegionLinks"
-        lede="{{ heroLede }}"
         discoverPath="{{ discoverPath }}"
         discoverHref="{{ discoverHref }}"
         :regions="regions"
@@ -284,19 +275,31 @@ function typeIcon(type: string) {
         :hasFarms="farmCards.length > 0"
         openHref="{{ openHref }}"
         :openCount="local.openNow"
-        :place="heroPlace"
+        placeHref="{{ heroPlaceHref }}"
+        placeName="{{ heroPlaceName }}"
         placeMeta="{{ heroPlaceMeta }}"
         placeEta="{{ heroPlaceEta }}"
+        placeRating="{{ heroPlaceRating }}"
+        :placeRatingCount="heroPlaceRatingCount"
         homePathPrefix="{{ homePathPrefix }}"
       />
 
-      <div id="dine-out-showcase" class="scroll-mt-20">
-        <DineOutDiscovery regionSlug="{{ region.slug }}" />
+      {{-- Band 2: Quick Location Hub, Mode Tabs, Quick Categories, and Filter Pills --}}
+      <div class="bento-pane bento-pane-tight">
+        <HomeQuickHub
+          regionName="{{ region.name }}"
+          regionCountry="{{ region.countryCode }}"
+          homePathPrefix="{{ homePathPrefix }}"
+          discoverHref="{{ discoverHref }}"
+        />
       </div>
 
       @if (categories.length > 0)
-        <section class="home-section" aria-labelledby="home-categories">
-          <h2 id="home-categories" class="storefront-heading">{{ t('home.browse_lead') }} <span>{{ t('home.browse_rest') }}</span></h2>
+        <section class="bento-pane home-section" aria-labelledby="home-categories">
+          <div class="mb-6 inline-lead-group">
+            <h2 id="home-categories">{{ t('home.browse_lead') }} {{ t('home.browse_rest') }}.</h2>
+            <p class="inline-lead-muted"> {{ t('home.bento_categories_muted') }}</p>
+          </div>
           <ul class="home-categories">
             @foreach (categories as category)
               <li>
@@ -313,12 +316,12 @@ function typeIcon(type: string) {
         </section>
       @endif
 
-      {{-- Tabbed "Tonight in {Region}" discovery band: combines orderable kitchens,
-        trending dishes, open-now spots, and home kitchens into one scannable act. --}}
-      <section class="home-section" aria-labelledby="home-tonight">
+      {{-- Band 3: Tabbed "Tonight in {Region}" discovery pane --}}
+      <section class="bento-pane home-section" aria-labelledby="home-tonight">
         <div class="home-section-heading">
-          <div>
-            <h2 id="home-tonight" class="storefront-heading">{{ t('story.tonight_lead') }} <span>{{ region.name }}</span></h2>
+          <div class="inline-lead-group">
+            <h2 id="home-tonight">{{ t('story.tonight_lead') }} {{ region.name }}.</h2>
+            <p class="inline-lead-muted"> {{ t('home.bento_tonight_muted') }}</p>
           </div>
           <div class="tonight-tabs" role="group" aria-label="{{ t('story.tonight_lead') }} {{ region.name }}">
             @if (partnerCards.length > 0)
@@ -482,15 +485,24 @@ function typeIcon(type: string) {
         @endif
       </section>
 
-      {{-- Act 2: The Fairness Story right after browsing, so visitors grasp why Tipami exists. --}}
+      {{-- Band 4: Dine Out Discovery --}}
+      <div id="dine-out-showcase" class="scroll-mt-20 bento-pane bento-pane-tinted">
+        <DineOutDiscovery regionSlug="{{ region.slug }}" />
+      </div>
+
+      {{-- Band 5: The Fairness Story right after browsing, so visitors grasp why Tipami exists. --}}
       @if (receipt)
-        <HomeFairReceipt :receipt="receipt" marketLabel="{{ receiptMarketLabel }}" scenario="{{ receiptScenario }}" homePathPrefix="{{ homePathPrefix }}" />
+        <div class="bento-pane">
+          <HomeFairReceipt :receipt="receipt" marketLabel="{{ receiptMarketLabel }}" scenario="{{ receiptScenario }}" homePathPrefix="{{ homePathPrefix }}" />
+        </div>
       @endif
 
-      <HomeHowItWorks orderBody="{{ howOrderBody }}" />
+      <div class="bento-pane bento-pane-tinted">
+        <HomeHowItWorks orderBody="{{ howOrderBody }}" />
+      </div>
 
-      {{-- Act 3: Your neighborhood table (live social activity + tasters + curated food crawls). --}}
-      <section class="home-section" aria-labelledby="home-activity">
+      {{-- Band 6: Your neighborhood table (live social activity + tasters + curated food crawls). --}}
+      <section class="bento-pane home-section" aria-labelledby="home-activity">
         <div class="home-activity">
           <div class="home-activity-intro">
             <span class="icon-tile icon-tile-info"><i class="h-5 w-5 i-hugeicons-bubble-chat" aria-hidden="true"></i></span>
@@ -505,22 +517,28 @@ function typeIcon(type: string) {
         </div>
       </section>
 
-      <section class="home-section" aria-label="{{ t('social.community_title') }}">
+      <section class="bento-pane bento-pane-tinted home-section" aria-label="{{ t('social.community_title') }}">
         <SocialShowcase region="{{ region.slug }}" tasterLimit="4" listLimit="3" showCommunityLink="true" />
       </section>
 
-      {{-- Act 4: Beyond Restaurants (Farms + Home Kitchens unified editorial chapter). --}}
+      {{-- Band 7: Beyond Restaurants (Farms + Home Kitchens unified editorial chapter). --}}
       @if (farmCards.length > 0 || homeKitchenCards.length > 0)
-        <HomeBeyondRestaurants :farms="farmCards" homePathPrefix="{{ homePathPrefix }}" />
+        <div class="bento-pane">
+          <HomeBeyondRestaurants :farms="farmCards" homePathPrefix="{{ homePathPrefix }}" />
+        </div>
       @endif
 
-      <HomePillars homePathPrefix="{{ homePathPrefix }}" />
+      <div class="bento-pane bento-pane-tinted">
+        <HomePillars homePathPrefix="{{ homePathPrefix }}" />
+      </div>
 
-      <AppDownloadBand />
+      <div class="bento-pane">
+        <AppDownloadBand />
+      </div>
 
-      {{-- Unified closing band: merges Join Tipami + local updates signup into one calm finish. --}}
-      <section class="pb-24 sm:pb-32" aria-labelledby="home-closing-heading">
-        <div class="px-6 py-10 sm:px-12 sm:py-16 lg:px-16 home-subscribe">
+      {{-- Band 8: Unified closing pane: merges Join Tipami + local updates signup into one calm finish. --}}
+      <section class="bento-pane" aria-labelledby="home-closing-heading">
+        <div class="home-subscribe">
           <div class="grid gap-10 lg:grid-cols-2 lg:items-center">
             <div class="max-w-lg">
               <div class="flex gap-3 items-center mb-4">
@@ -625,7 +643,10 @@ function typeIcon(type: string) {
       import { apiGet, me, send } from '../functions/session'
       import { say } from '../functions/i18n'
       import { finishOrderActivity, orderActivity, orderActivityEnd, settleOrderActivities, syncOrderActivity } from '../lib/order-activity'
+      import { observeHomeBentoNav } from '../lib/home-bento-nav'
       import { LIVE_STATUSES, orderProgress } from '../../app/Shared/order-progress'
+
+      onDestroy(observeHomeBentoNav())
 
       const signedInUser = state(false)
       const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(initialTonightTab)

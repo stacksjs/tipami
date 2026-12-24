@@ -27,6 +27,7 @@ interface InheritedContext {
   ogImageAlt?: string
   includeMapStyles?: boolean
   includeMerchantStyles?: boolean
+  includeHomeBentoStyles?: boolean
   structuredDataJson?: string
 }
 
@@ -54,6 +55,7 @@ const headOgImageType = /\.png(?:\?|$)/i.test(headOgImage)
 const headOgImageAlt = typeof ogImageAlt !== 'undefined' && ogImageAlt ? String(ogImageAlt) : t('meta.social_alt')
 const headNeedsMapStyles = typeof includeMapStyles !== 'undefined' && Boolean(includeMapStyles)
 const headNeedsMerchantStyles = typeof includeMerchantStyles !== 'undefined' && Boolean(includeMerchantStyles)
+const headNeedsHomeBentoStyles = typeof includeHomeBentoStyles !== 'undefined' && Boolean(includeHomeBentoStyles)
 const headStructuredData = typeof structuredDataJson !== 'undefined' && structuredDataJson
   ? String(structuredDataJson)
       .replace(/</g, '\\u003c')
@@ -144,6 +146,9 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   <link rel="stylesheet" href="/assets/styles/ts-maps.css">
 @endif
 <link rel="stylesheet" href="/assets/styles/storefront.css">
+@if (headNeedsHomeBentoStyles)
+  <link rel="stylesheet" href="/assets/styles/home-bento.css">
+@endif
 {{-- The floor plan, the owner's figures and the menu editors: only the pages
   a place's own people use set includeMerchantStyles. --}}
 @if (headNeedsMerchantStyles)
