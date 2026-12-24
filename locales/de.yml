@@ -3313,6 +3313,10 @@ desktop_app:
   settings_version_label: "Version"
   settings_build_label: "Build"
   settings_open_link: "Öffnen"
+  settings_search: "Einstellungen durchsuchen"
+  settings_pane_permissions: "Berechtigungen"
+  ops_save_failed: "Die Marktplatz-Einstellungen konnten nicht gespeichert werden."
+  ops_claim_failed: "Diese Anfrage konnte nicht aktualisiert werden."
 
 carts_screen:
   load_failed: Deine Warenkörbe konnten nicht geladen werden.

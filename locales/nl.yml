@@ -3313,6 +3313,10 @@ desktop_app:
   settings_version_label: "Versie"
   settings_build_label: "Build"
   settings_open_link: "Openen"
+  settings_search: "Zoek in instellingen"
+  settings_pane_permissions: "Machtigingen"
+  ops_save_failed: "De marktplaatsinstellingen konden niet worden opgeslagen."
+  ops_claim_failed: "Deze claim kon niet worden bijgewerkt."
 
 carts_screen:
   load_failed: Je winkelmandjes konden niet worden geladen.

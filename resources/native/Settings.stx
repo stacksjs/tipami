@@ -346,11 +346,13 @@ onMount(() => {
   <SettingsWindow
     id="tipami-macos-settings"
     title="Settings"
+    :title="copy.t('desktop_app.settings_title')"
     presentation="window"
     initialPane="general"
     storageKey="tipami-desktop"
     searchable="true"
-    searchPlaceholder="Search Settings"
+    searchPlaceholder="Search settings"
+    :searchPlaceholder="copy.t('desktop_app.settings_search')"
     :pane="selectedPane()"
     @pane="onPaneChange($event)"
   >
@@ -359,6 +361,7 @@ onMount(() => {
         <SettingsSidebarItem
           id="general"
           label="General"
+          :label="copy.t('desktop_app.settings_pane_general')"
           symbol="gearshape.fill"
           tone="grey"
           keywords="appearance theme light dark language startup login software update"
@@ -366,6 +369,7 @@ onMount(() => {
         <SettingsSidebarItem
           id="permissions"
           label="Permissions"
+          :label="copy.t('desktop_app.settings_pane_permissions')"
           symbol="hand.raised.fill"
           tone="blue"
           keywords="location notifications camera privacy security macos tcc system settings"
@@ -375,6 +379,7 @@ onMount(() => {
         <SettingsSidebarItem
           id="account"
           label="Account"
+          :label="copy.t('desktop_app.settings_pane_account')"
           symbol="person.crop.circle.fill"
           tone="orange"
           keywords="profile sign in dietary orders saved places"
@@ -382,6 +387,7 @@ onMount(() => {
         <SettingsSidebarItem
           id="about"
           label="About & Legal"
+          :label="copy.t('desktop_app.settings_pane_about')"
           symbol="info.circle.fill"
           tone="green"
           keywords="version build terms privacy policy legal"
@@ -389,7 +395,7 @@ onMount(() => {
       </SettingsSidebarGroup>
     </template>
 
-    <SettingsPane id="general" title="General" active="true" keywords="appearance language startup login update">
+    <SettingsPane id="general" title="General" :title="copy.t('desktop_app.settings_pane_general')" active="true" keywords="appearance language startup login update">
       <SettingsPaneHeader
         symbol="gearshape.fill"
         tone="grey"
@@ -481,7 +487,7 @@ onMount(() => {
       </SettingsGroup>
     </SettingsPane>
 
-    <SettingsPane id="permissions" title="Permissions" keywords="location notifications camera privacy security macos">
+    <SettingsPane id="permissions" title="Permissions" :title="copy.t('desktop_app.settings_pane_permissions')" keywords="location notifications camera privacy security macos">
       <SettingsPaneHeader
         symbol="hand.raised.fill"
         tone="blue"
@@ -572,7 +578,7 @@ onMount(() => {
       </SettingsGroup>
     </SettingsPane>
 
-    <SettingsPane id="account" title="Account" keywords="profile sign in orders saved">
+    <SettingsPane id="account" title="Account" :title="copy.t('desktop_app.settings_pane_account')" keywords="profile sign in orders saved">
       <SettingsPaneHeader
         symbol="person.crop.circle.fill"
         tone="orange"
@@ -633,7 +639,7 @@ onMount(() => {
       </SettingsGroup>
     </SettingsPane>
 
-    <SettingsPane id="about" title="About & Legal" keywords="version build terms privacy legal">
+    <SettingsPane id="about" title="About & Legal" :title="copy.t('desktop_app.settings_pane_about')" keywords="version build terms privacy legal">
       <SettingsPaneHeader
         symbol="info.circle.fill"
         tone="green"

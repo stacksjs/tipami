@@ -172,11 +172,15 @@ async function saveConfig() {
     if (!active)
       return
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not save marketplace config.'))
+      error.set(String(res.body?.message || copy.t('desktop_app.ops_save_failed')))
       return
     }
     void craft.haptics?.notification?.('success')
     notice.set(copy.t('desktop_app.ops_saved'))
+  }
+  catch {
+    if (active)
+      error.set(copy.t('desktop_app.ops_save_failed'))
   }
   finally {
     if (active)
@@ -199,7 +203,7 @@ async function decide(claimId: number, decision: 'approved' | 'rejected') {
     if (!active)
       return
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not update claim.'))
+      error.set(String(res.body?.message || copy.t('desktop_app.ops_claim_failed')))
       return
     }
     void craft.haptics?.notification?.('success')

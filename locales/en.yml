@@ -3316,6 +3316,10 @@ desktop_app:
   settings_version_label: "Version"
   settings_build_label: "Build"
   settings_open_link: "Open"
+  settings_search: "Search settings"
+  settings_pane_permissions: "Permissions"
+  ops_save_failed: "Could not save the marketplace settings."
+  ops_claim_failed: "Could not update this claim."
 
 carts_screen:
   load_failed: Could not load your carts.
