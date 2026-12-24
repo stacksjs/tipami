@@ -667,7 +667,7 @@ try {
 
   await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=en` })
   await waitFor(() => hasText(review, 'Bay Bistro'), 10_000)
-  await dismissConfirmation(review + ' button', 'Check refund status', ['Bay Bistro', 'Bill #712', 'Table B4', 'Share 2', '€12.50'], /Share 1|€20/)
+  await dismissConfirmation('[data-dine-refund="82"] button', 'Check refund status', ['Bay Bistro', 'Bill #712', 'Table B4', 'Share 2', '€12.50'], /Share 1|€20/)
   await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
   console.log('Marketplace confirms the selected delivery and the individual diner share at 320px.')
 

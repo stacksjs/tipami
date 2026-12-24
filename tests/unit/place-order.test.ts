@@ -214,6 +214,31 @@ test('an unpaid card order gives its stamps back after half an hour', async () =
     expect(await expireOverdueCheckouts(deadline.expires + 60_000)).toEqual({ expired: 0, unresolved: 0 })
     expect(await expireOverdueCheckouts(deadline.expires + 6 * 60_000)).toEqual({ expired: 1, unresolved: 0 })
     assertDatabaseHas('orders', { id: plain, status: 'CANCELLED' })
+
+    // One Stripe cannot vouch for stays open, and does not keep the others from closing.
+    const [unknown, abandoned] = [await place(false), await place(false)]
+    database.seed('payments', [{ order_id: unknown, customer_id: customerId, method: 'creditCard', amount: 1000, currency: 'usd', status: 'pending', payment_provider: 'stripe', transaction_id: 'pi_unknown' }])
+    const late = Date.now() + 40 * 60_000
+    expect(await expireOverdueCheckouts(late, async () => false)).toEqual({ expired: 1, unresolved: 1 })
+    assertDatabaseHas('orders', { id: abandoned, status: 'CANCELLED' })
+    assertDatabaseHas('orders', { id: unknown, status: 'PENDING' })
+    // Nor is one closed whose payment was replaced while Stripe was being asked about the first.
+    const replaced = async () => {
+      database.connection().run("UPDATE payments SET transaction_id = 'pi_replaced' WHERE order_id = ?", [unknown])
+      return true
+    }
+    await expect(expireWalletCheckout(unknown, late, replaced)).rejects.toThrow('changed while expiring')
+    assertDatabaseHas('orders', { id: unknown, status: 'PENDING' })
+    // A bank debit the buyer sent in time is still clearing, so its order waits for the bank.
+    const clearing = (status: string) => async () => {
+      database.connection().run('UPDATE payments SET status = ? WHERE order_id = ?', [status, unknown])
+      return true
+    }
+    expect(await expireWalletCheckout(unknown, late, clearing('processing'))).toBe(false)
+    assertDatabaseHas('orders', { id: unknown, status: 'PENDING' })
+    expect(await expireOverdueCheckouts(late, clearing('pending'))).toEqual({ expired: 0, unresolved: 0 })
+    await clearing('pending')()
+    expect(await expireOverdueCheckouts(late, async () => true)).toEqual({ expired: 1, unresolved: 0 })
   }
   finally {
     config.payment.stripe = originalStripe

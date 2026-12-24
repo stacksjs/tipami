@@ -22,9 +22,9 @@ try {
       const reference = '12345678-1234-4234-8234-123456789abc';
       const tablePath = '/t/' + code + '?bill=' + reference;
       const bill = paid => ({ tabId: 57, reference, currency: 'eur', totalCents: 2001,
-        paidCents: paid ? 2001 : 1001, mode: 'even',
-        shares: [{ number: 1, amountCents: 1001, paid: true, itemIds: [] },
-          { number: 2, amountCents: 1000, paid, itemIds: [] }] });
+        paidCents: paid ? 2001 : 1001, dueCents: paid ? 0 : 1000, mode: 'even',
+        shares: [{ number: 1, amountCents: 1001, paid: true, closedOutside: null, itemIds: [] },
+          { number: 2, amountCents: 1000, paid, closedOutside: null, itemIds: [] }] });
       window.fetch = async (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
         if (url.pathname === '/api/dine-checkout/cs_test_splitreceipt') {
@@ -76,7 +76,7 @@ try {
       await click(cdp, '[data-refresh-split]')
     await waitFor(async () => (await content()).includes(settled), 9000, { label: `${lang} receipt reflects the final payment` })
     assert.deepEqual(await amounts(), [euros.format(10.01), euros.format(0)])
-    assert.equal(await cdp.evaluate(`document.querySelector('${review}')?.getAttribute('href')`), '/places/river-cafe#reviews')
+    assert.equal(await cdp.evaluate(`document.querySelector('${review}')?.getAttribute('href')`), `${lang === 'en' ? '' : `/${lang}`}/places/river-cafe#reviews`)
     assert.ok(await cdp.evaluate(`!document.querySelector('${returnLink}, [data-refresh-split]') && document.documentElement.scrollWidth <= innerWidth`))
     if (lang === 'en') {
       const final = await reads()

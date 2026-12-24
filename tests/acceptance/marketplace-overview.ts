@@ -22,10 +22,10 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
         return response;
       }
       if (window.emptyQueue)
-        return Response.json({ data: { deliveryIssues: 0, orderSupport: 0, paymentReview: window.cancellations ?? 0, destination: 0, wallet: 0, groups: window.groups ?? 0, dineIn: 0, claims: 0, farmBoxHolds: 0, reviewFlags: 0, processing: 0 } });
+        return Response.json({ data: { deliveryIssues: 0, orderSupport: 0, paymentReview: window.cancellations ?? 0, reversals: 0, destination: 0, wallet: 0, groups: window.groups ?? 0, dineIn: 0, claims: 0, farmBoxHolds: 0, reviewFlags: 0, processing: 0 } });
       if (!window.failRefresh)
         return new Promise(resolve => { window.failRefresh = () => resolve(new Response(null, { status: 503 })); });
-      return Response.json({ data: { deliveryIssues: 2, orderSupport: 3, paymentReview: 8, destination: 9, wallet: 10, groups: 11, dineIn: 12, claims: 4, farmBoxHolds: 5, reviewFlags: 6, processing: 7 } });
+      return Response.json({ data: { deliveryIssues: 2, orderSupport: 3, paymentReview: 8, reversals: 13, destination: 9, wallet: 10, groups: 11, dineIn: 12, claims: 4, farmBoxHolds: 5, reviewFlags: 6, processing: 7 } });
     };
   })()`)
   const refresh = () => click(cdp, { selector: panel + ' button', text: 'Refresh' })
@@ -33,7 +33,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   await waitFor(() => cdp.evaluate('Boolean(window.liveCounts)'), 20_000, { label: 'Authenticated overview response' })
   await ready('Open work')
   const counts = await cdp.evaluate<Record<string, number>>('window.liveCounts')
-  const queues = ['deliveryIssues', 'orderSupport', 'paymentReview', 'destination', 'wallet', 'groups', 'dineIn', 'farmBoxHolds', 'claims', 'reviewFlags']
+  const queues = ['deliveryIssues', 'orderSupport', 'paymentReview', 'reversals', 'destination', 'wallet', 'groups', 'dineIn', 'farmBoxHolds', 'claims', 'reviewFlags']
   assert.deepEqual(Object.keys(counts).sort(), [...queues, 'processing'].sort())
   assert.ok(Object.values(counts).every(count => Number.isSafeInteger(count) && count >= 0))
   assert.deepEqual(await cdp.evaluate(`[...document.querySelectorAll('[data-work]')].map(link =>
@@ -48,7 +48,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   await waitFor(() => cdp.evaluate(`document.querySelector('${retry}')?.innerText.trim() === 'Try again'`), 10_000)
   await click(cdp, retry)
   await ready('Open work')
-  assert.deepEqual(await cdp.evaluate(`[...document.querySelectorAll('[data-work] strong')].map(el => el.innerText)`), ['2', '3', '8', '9', '10', '11', '12', '5', '4', '6'])
+  assert.deepEqual(await cdp.evaluate(`[...document.querySelectorAll('[data-work] strong')].map(el => el.innerText)`), ['2', '3', '8', '13', '9', '10', '11', '12', '5', '4', '6'])
   assert.equal(await cdp.evaluate(`document.querySelector('${panel} > a')?.innerText.replace(/\\s+/g, ' ').trim()`), 'Refunds in progress 7')
   await cdp.evaluate('window.emptyQueue = true; window.cancellations = 1')
   await refresh()
@@ -71,7 +71,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     && document.querySelector('${hideEmpty}')?.checked`), 10_000, { label: 'Filtered queues show the empty state' })
   assert.deepEqual(await visibleWork(), [])
   await click(cdp, hideEmpty)
-  await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-work] strong').length === 10
+  await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-work] strong').length === ${queues.length}
     && [...document.querySelectorAll('[data-work] strong')].every(el => el.innerText === '0')
     && !document.querySelector('${panel} > a')`), 10_000, { label: 'Refresh clears completed work and processing refunds' })
   await verifyOverviewRefresh(cdp)
@@ -126,7 +126,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     assert.ok(await cdp.evaluate(`[...document.querySelectorAll('[data-work]')].every(link => {
       const rect = link.getBoundingClientRect();
       const name = link.querySelector('span');
-      const target = ['groups', 'dineIn', 'destination', 'wallet'].includes(link.dataset.work)
+      const target = ['groups', 'dineIn', 'destination', 'wallet', 'reversals'].includes(link.dataset.work)
         ? 'paymentReview&panel=' + link.dataset.work : link.dataset.work
       return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44
         && name.scrollWidth <= name.clientWidth && link.search === '?section=' + target + '&locale=${locale}';
@@ -135,6 +135,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   for (const [key, heading] of [
     ['groups', 'marketplace-group-payments'], ['destination', 'marketplace-destination-settlements'],
     ['wallet', 'marketplace-wallet-transfers'], ['dineIn', 'marketplace-dine-refunds'],
+    ['reversals', 'marketplace-reversals'],
   ]) {
     await click(cdp, '[data-work=' + key + ']')
     await waitFor(() => cdp.evaluate(`(() => {

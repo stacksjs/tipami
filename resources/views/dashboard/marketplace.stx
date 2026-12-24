@@ -716,7 +716,7 @@ defineClientPayload({ operationLabels, serverSetupCopy, showListingConnect })
     </div>
     <p :if="paymentPanels().dineIn === 'ready' && !dineRefunds().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('dine_refunds.operations_empty') }}</p>
     <div :if="paymentPanels().dineIn === 'ready' && dineRefunds().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <article :for="check in dineRefunds()" :key="check.id" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
+      <article :for="check in dineRefunds()" :key="check.id" :data-dine-refund="check.id" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
         <div>
           <h4 class="font-medium text-gray-900 dark:text-white">{{ check.businessName }} · {{ t('dine_refunds.bill') }} #{{ check.tabId }}</h4>
           <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('kitchen.table') }} {{ check.tableName }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }} · {{ amount(check.amountCents, check.currency) }}</p>

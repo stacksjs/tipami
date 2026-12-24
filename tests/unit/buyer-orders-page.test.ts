@@ -100,7 +100,8 @@ test('tonight stays upcoming until the restaurant\'s own midnight', () => {
 
 test('a reservation reads in the page\'s language, on the restaurant\'s clock', () => {
   const plain = (text: string) => text.replace(/\s/g, ' ')
-  expect(plain(reservationTimeLabel('2026-12-24', '19:30', 'en'))).toBe('Thu, Dec 24 at 7:30 PM')
+  // Whether "at" or a comma joins the two is up to the language data the engine ships.
+  expect(plain(reservationTimeLabel('2026-12-24', '19:30', 'en'))).toMatch(/^Thu, Dec 24(?:,| at) 7:30 PM$/)
   expect(plain(reservationTimeLabel('2026-12-24', '19:30', 'de'))).toMatch(/Do.*24\. Dez.*19:30/)
   expect(plain(reservationTimeLabel('2026-12-24', '19:30', 'nl'))).toMatch(/do.*24 dec.*19:30/)
   expect(reservationTimeLabel('someday', '19:30', 'en')).toBe('someday 19:30')
