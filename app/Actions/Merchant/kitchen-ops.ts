@@ -1,6 +1,7 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { itemOptionLabels } from '../Order/item-options'
+import { kitchenPrepMinutesSql } from '../Order/order-times'
 import { storeJob } from '@stacksjs/queue/utils'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
@@ -285,6 +286,10 @@ export async function kitchenTicketForOrder(
   }
 }
 
+/**
+ * Page kitchens about orders nobody has picked up. An order for a set time is
+ * due once cooking has to start, so the page comes while there is still time.
+ */
 export async function escalateUnacknowledgedOrders(
   now = new Date(),
   thresholdSeconds = 240,
@@ -295,18 +300,20 @@ export async function escalateUnacknowledgedOrders(
   const stale = await db.unsafe(`
     SELECT orders.id
     FROM orders
+    LEFT JOIN businesses ON businesses.id = orders.business_id
     LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
     WHERE orders.status = 'PENDING'
       AND orders.kitchen_acknowledged_at IS NULL
       AND orders.kitchen_escalated_at IS NULL
       AND orders.order_type IN ('DELIVERY', 'PICKUP')
       AND julianday(orders.created_at) <= julianday(?)
-      AND (orders.scheduled_for IS NULL OR orders.scheduled_for = '' OR julianday(orders.scheduled_for) <= julianday(?))
+      AND (orders.scheduled_for IS NULL OR orders.scheduled_for = ''
+        OR julianday(orders.scheduled_for) - ${kitchenPrepMinutesSql} / 1440.0 <= julianday(?))
       AND NOT (destination.id IS NOT NULL AND destination.stripe_transfer_id IS NULL)
       AND COALESCE((${unconfirmedOrderPayment}), 0) = 0
     ORDER BY orders.id ASC
     LIMIT 25
-  `, [cutoffIso, nowIso]).execute() as Array<{ id: number }>
+  `, [cutoffIso, cutoffIso]).execute() as Array<{ id: number }>
 
   const escalatedOrderIds: number[] = []
 
@@ -412,6 +419,7 @@ export async function merchantAnalytics(slug: string, windowDays = 30, now = new
     FROM orders
     WHERE business_id = ?
       AND status NOT IN ('CANCELLED', 'REFUNDED')
+      AND COALESCE((${unconfirmedOrderPayment}), 0) = 0
       AND julianday(created_at) >= julianday(?)
   `, [biz.id, since]).execute() as Array<{
     id: number

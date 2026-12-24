@@ -2,10 +2,11 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { runMarketplaceHousekeeping } from '../Actions/Maintenance/housekeeping'
 import { reconcileAbandonedGroupCards } from '../Actions/Order/group-abandonment'
+import { expireOverdueCheckouts } from '../Actions/Order/wallet-checkout'
 
 export default new Job({
   name: 'RunMarketplaceHousekeeping',
-  description: 'Expire stale waitlist notifications, abandoned group orders, uncollected surplus holds, and lapsed passes; prune old courier positions',
+  description: 'Expire stale waitlist notifications, abandoned group orders, unpaid checkouts, uncollected surplus holds, and lapsed passes; prune old courier positions',
   tries: 2,
   backoff: 60,
   timeout: 60,
@@ -15,8 +16,9 @@ export default new Job({
     const cards = await reconcileAbandonedGroupCards()
     if (cards.unresolved)
       log.warn('[job] Abandoned group cards still require reconciliation', cards)
-    const total = cards.cancelled + cards.refunded + summary.waitlistNoShows + summary.expiredGroupOrders + summary.expiredSurplusReservations + summary.expiredMembershipPasses + summary.prunedCourierPings
+    const checkouts = await expireOverdueCheckouts()
+    const total = checkouts.expired + cards.cancelled + cards.refunded + summary.waitlistNoShows + summary.expiredGroupOrders + summary.expiredSurplusReservations + summary.expiredMembershipPasses + summary.prunedCourierPings
     if (total > 0)
-      log.info('[job] RunMarketplaceHousekeeping completed', { ...summary, cards })
+      log.info('[job] RunMarketplaceHousekeeping completed', { ...summary, cards, checkouts })
   },
 })

@@ -23,7 +23,7 @@ import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visitor/identity'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, isSepaAdvanceEligible, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
+import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
 import { lineQuantity, MAX_LINE_OPTIONS, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import { beginCheckoutAttempt, failCheckoutAttempt, settleCheckoutAttempt } from './checkout-attempt'
@@ -39,7 +39,7 @@ import type { PromoRejection } from './promo'
 import { recordPromoRedemption, redeemPromo, resolvePromo } from './promo'
 import { lineTotalCents, platformFeePercent, priceOrder, promoDiscount } from './pricing'
 import { newTrackingCode } from './tracking-stream'
-import { enqueueWalletCheckoutExpiry, walletCheckoutSeconds } from './wallet-checkout'
+import { checkoutDeadline, enqueueCheckoutExpiry } from './payment-deadline'
 import { reportProviderFailure } from '../Payment/provider-error'
 
 /**
@@ -353,11 +353,7 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
         return { ok: false, reason: t('checkout.wallet_card_minimum'), code: 'wallet_card_minimum' }
     }
 
-    // A bank debit takes days to confirm, so an order that can be paid by one
-    // has no deadline.
-    const reserves = credit > 0 || ((promo !== null || redemption !== null) && requiresPayment && !settlement
-      && !(sepaAdvanceBookingEnabled(currency) && isSepaAdvanceEligible(scheduledFor)))
-    const walletExpiresAt = reserves && cashDueCents > 0 ? Date.now() + walletCheckoutSeconds * 1000 : null
+    const payBy = requiresPayment && !settlement && cashDueCents > 0 ? checkoutDeadline(scheduledFor) : null
     const customerId = await customerForBuyer(input.visitorToken, input.userId, input.customerName)
     const pinRequired = input.fulfilment === 'delivery'
       && await requiresDropoffPin(pricing.totalCents, await customerIdsForBuyer(input.visitorToken, input.userId))
@@ -412,7 +408,7 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
       payment_preference: input.paymentPreference === 'wallet' ? 'wallet' : 'card',
       requires_checkout_payment: Number(requiresPayment),
       checkout_wallet_cents: credit,
-      checkout_wallet_expires_at: walletExpiresAt,
+      checkout_wallet_expires_at: payBy,
       tracking_token: trackingToken,
       scheduled_for: scheduledFor,
       customer_id: customerId,
@@ -458,8 +454,8 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
       if (settlement || (credit > 0 && cashDueCents === 0))
         await queueWalletTransfer(plan)
     }
-    if (walletExpiresAt !== null)
-      await enqueueWalletCheckoutExpiry(orderId)
+    if (payBy !== null)
+      await enqueueCheckoutExpiry(orderId, payBy)
 
     const placed: PlacedOrder = {
       ok: true, orderId, trackingToken, fulfilment: input.fulfilment, currency, scheduledFor, timeZone,
@@ -468,7 +464,7 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
         ...(credit > 0 ? { walletCreditAppliedCents: credit, cashDueCents } : {}),
         ...(redemption ? { loyaltyRewardAppliedCents: redemption.discountCents } : {}),
       },
-      ...(walletExpiresAt !== null ? { walletPaymentExpiresAt: new Date(walletExpiresAt).toISOString() } : {}),
+      ...(payBy !== null ? { walletPaymentExpiresAt: new Date(payBy).toISOString() } : {}),
     }
     if (key && fingerprint) {
       await savePlacementAttempt(key, fingerprint, placed)

@@ -134,6 +134,11 @@ export function kitchenPrepMinutes(business: { prep_time_minutes?: unknown, busy
   return preparationMinutes(preparationMinutes(business.prep_time_minutes) + bump)
 }
 
+/** `kitchenPrepMinutes` over a joined `businesses` row. */
+export const kitchenPrepMinutesSql = `
+  MIN(600, MAX(0, MIN(600, COALESCE(businesses.prep_time_minutes, 20))) + MAX(0, COALESCE(businesses.busy_prep_bump_minutes, 0)))
+`
+
 /** Times sent by checkout are concrete UTC instants, including on a DST fold. */
 function requestedTime(value: string): Date | null {
   const timestamp = new Date(value)

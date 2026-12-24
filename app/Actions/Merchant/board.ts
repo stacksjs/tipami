@@ -3,7 +3,7 @@ import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/run
 import { itemOptionLabels } from '../Order/item-options'
 import { dispatchAsync } from '@stacksjs/events'
 import { marketTimezone } from '../Business/business-hours'
-import { MINUTE_MS, preparationMinutes, scheduledHandoff } from '../Order/order-times'
+import { kitchenPrepMinutes, MINUTE_MS, scheduledHandoff } from '../Order/order-times'
 import type { DispatchProgress } from '../Delivery/dispatch'
 import { dispatchProgressFor, offerReadyDeliveries } from '../Delivery/dispatch'
 import { verifyDropoffPin } from '../Delivery/phone-mask'
@@ -287,7 +287,7 @@ async function shapeOrder(
 
   const placedAt = order.created_at
   const scheduledFor = order.csa_packing_date ? null : scheduledHandoff(order.scheduled_for, order.order_type)
-  const actionAt = kitchenActionAt(scheduledFor, order.status, order.order_type, business.prep_time_minutes)
+  const actionAt = kitchenActionAt(scheduledFor, order.status, order.order_type, business)
   const nextActionAt = actionAt !== null && actionAt > now.valueOf() ? new Date(actionAt).toISOString() : null
   const placedMs = parseSqlDateTime(placedAt)?.valueOf()
   const minutesAgo = placedMs !== undefined ? Math.max(0, Math.round((Date.now() - placedMs) / 60000)) : 0
@@ -336,10 +336,10 @@ async function shapeOrder(
   }
 }
 
-function kitchenActionAt(scheduledFor: string | null, status: unknown, orderType: unknown, prep: unknown): number | null {
+function kitchenActionAt(scheduledFor: string | null, status: unknown, orderType: unknown, business: { prep_time_minutes?: unknown, busy_prep_bump_minutes?: unknown }): number | null {
   const scheduled = parseSqlDateTime(scheduledFor)?.valueOf()
   if (scheduled !== undefined && status === 'PENDING')
-    return scheduled - preparationMinutes(prep) * MINUTE_MS
+    return scheduled - kitchenPrepMinutes(business) * MINUTE_MS
   if (scheduled !== undefined && status === 'PROCESSING' && orderType === 'DELIVERY')
     return scheduled
   return null
@@ -365,7 +365,7 @@ export async function advanceOrder(
       SELECT orders.status, orders.order_type, orders.tab_id, orders.scheduled_for,
         orders.business_id, orders.customer_id, orders.subtotal_cents,
         COALESCE(orders.merchant_delivery, businesses.self_delivery) AS merchant_delivery,
-        tabs.status AS tab_status, tabs.paid_cents AS tab_paid, businesses.prep_time_minutes,
+        tabs.status AS tab_status, tabs.paid_cents AS tab_paid, businesses.prep_time_minutes, businesses.busy_prep_bump_minutes,
         csa_boxes.id AS csa_box_id, ${AWAITING_PAYMENT} AS awaiting_payment
       FROM orders
       LEFT JOIN tabs ON tabs.id = orders.tab_id
@@ -373,7 +373,7 @@ export async function advanceOrder(
       LEFT JOIN csa_boxes ON csa_boxes.order_id = orders.id
       LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
       WHERE orders.id = ?
-    `, [orderId]).execute() as Array<{ status: string, order_type: string, business_id: number, customer_id: number | null, subtotal_cents: number | null, merchant_delivery: number, tab_id: number | null, tab_status: string | null, tab_paid: number | null, scheduled_for: unknown, prep_time_minutes: number | null, csa_box_id: number | null, awaiting_payment: number | null }>
+    `, [orderId]).execute() as Array<{ status: string, order_type: string, business_id: number, customer_id: number | null, subtotal_cents: number | null, merchant_delivery: number, tab_id: number | null, tab_status: string | null, tab_paid: number | null, scheduled_for: unknown, prep_time_minutes: number | null, busy_prep_bump_minutes: number | null, csa_box_id: number | null, awaiting_payment: number | null }>
 
     if (!order)
       return { ok: false, reason: 'No such order.' }
@@ -405,7 +405,7 @@ export async function advanceOrder(
       return { ok: false, reason: 'This order cannot move to that status from the kitchen.' }
 
     const scheduledFor = order.csa_box_id == null ? scheduledHandoff(order.scheduled_for, order.order_type) : null
-    const actionAt = kitchenActionAt(scheduledFor, order.status, order.order_type, order.prep_time_minutes)
+    const actionAt = kitchenActionAt(scheduledFor, order.status, order.order_type, order)
     if (actionAt !== null && actionAt > (now ?? new Date()).valueOf())
       return { ok: false, reason: t('kitchen.scheduled_hold') }
 

@@ -1131,14 +1131,15 @@ describe('Stripe destination checkout', () => {
       retrieve: async () => received,
     }
     expect(await preparePayment(orderId, buyer, async () => provider)).toMatchObject({ configured: true, amountCents: cash })
-    assertDatabaseCount('jobs', 0)
+    // The only job waiting is the one that closes this checkout if nobody pays.
+    const queues = () => database.connection().query('SELECT queue FROM jobs ORDER BY id').all()
+    expect(queues()).toEqual([{ queue: 'delivery-refunds' }])
     received = { ...intent, status: 'succeeded', amount_received: cash }
     expect(await nativeOrderPayment(orderId, buyer, async () => provider)).toEqual({ state: 'complete' })
     expect(await nativeOrderPayment(orderId, buyer, async () => provider)).toEqual({ state: 'complete' })
     assertDatabaseHas('payments', { order_id: orderId, amount: cash, status: 'succeeded' })
     assertDatabaseHas('order_connect_payments', { order_id: orderId, transfer_state: 'awaiting_confirmation', stripe_transfer_id: null })
-    assertDatabaseHas('jobs', { queue: 'merchant-transfers' })
-    assertDatabaseCount('jobs', 1)
+    expect(queues()).toEqual([{ queue: 'delivery-refunds' }, { queue: 'merchant-transfers' }])
   })
 
   test('cancellation retires an unsent transfer even while a worker is checking funding', async () => {
@@ -2668,6 +2669,16 @@ describe('Stripe destination checkout', () => {
       const orderRow = await db.selectFrom('orders').where('id', '=', orderId!).selectAll().executeTakeFirstOrThrow()
       expect((await resumableOrderPayments([orderRow as Record<string, unknown>])).has(orderId!)).toBe(true)
 
+      // The half hour to pay is long over, but the buyer did pay: a clearing debit is watched, never cancelled.
+      const passed = Date.now() - 60_000
+      const settle = (id: string, meta: Parameters<typeof settleOrderPaymentEvent>[1]) => settleOrderPaymentEvent(id, meta, load)
+      await db.updateTable('orders').set({ requires_checkout_payment: 1, checkout_wallet_expires_at: passed }).where('id', '=', orderId!).execute()
+      expect(await expireWalletCheckout(orderId!, Date.now(), settle)).toBe(false)
+      assertDatabaseHas('orders', { id: orderId, status: 'PENDING' })
+      const late = { ...orderRow, checkout_wallet_expires_at: passed } as Record<string, unknown>
+      expect((await resumableOrderPayments([late])).has(orderId!)).toBe(true)
+      expect(await preparePayment(orderId!, buyer, load)).toMatchObject({ processing: true, sepaDebit: true })
+
       // Fulfilment hold: even once the prep window arrives, kitchen CANNOT start preparing while SEPA is processing
       const prepMoment = new Date(advanceSlot.valueOf() - 10 * 60_000)
       const boardWhileProcessing = await boardFor(`sepa-kitchen-${mode}`, prepMoment)
@@ -2691,6 +2702,9 @@ describe('Stripe destination checkout', () => {
       assertDatabaseHas('payments', { order_id: orderId, status: 'pending', transaction_id: intentId, provider_captured_at: null })
       expect(await advanceOrder(orderId!, 'PROCESSING', null, prepMoment)).toMatchObject({ ok: false })
       expect((await resumableOrderPayments([orderRow as Record<string, unknown>])).has(orderId!)).toBe(true)
+      // The bank refused it days later, so the buyer gets a day to pay another way.
+      const reopened = await db.selectFrom('orders').where('id', '=', orderId!).select('checkout_wallet_expires_at').executeTakeFirstOrThrow()
+      expect(Number(reopened.checkout_wallet_expires_at) - Date.now()).toBeGreaterThan(23 * 3600_000)
 
       // Buyer sees bankFailed alert and can retry; if lead time has now shrunk below 6 business days, sepa_debit is excluded automatically
       const retrySetup = await preparePayment(orderId!, buyer, load)

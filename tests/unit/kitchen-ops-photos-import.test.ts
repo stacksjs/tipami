@@ -116,6 +116,18 @@ describe('kitchen busy mode, thermal printer tickets, escalation, and analytics'
     expect(second.escalatedOrderIds).not.toContain(orderId!)
   })
 
+  test('an order for a set time is escalated when cooking has to start, not when it is due', async () => {
+    const [marketId] = database.seed('markets', [factory.market()])
+    const [bizId] = database.seed('businesses', [factory.business({ is_partner: 1, market_id: marketId, prep_time_minutes: 30, busy_prep_bump_minutes: 15 })])
+    const [orderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(), business_id: bizId, status: 'PENDING', order_type: 'PICKUP', subtotal_cents: 1500, total_amount: 1500, currency: 'usd',
+      tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24), created_at: '2026-05-01 10:00:00', scheduled_for: '2026-05-01T18:00:00.000Z',
+    }])
+    // 30 minutes of cooking and 15 more while busy: it has to be started by 17:15.
+    expect((await escalateUnacknowledgedOrders(new Date('2026-05-01T17:18:00Z'))).escalatedOrderIds).not.toContain(orderId!)
+    expect((await escalateUnacknowledgedOrders(new Date('2026-05-01T17:19:30Z'))).escalatedOrderIds).toContain(orderId!)
+  })
+
   test('computes merchant analytics with top dish approval, repeat buyers, and 0% commission savings', async () => {
     const [marketId] = database.seed('markets', [factory.market()])
     const slug = `taco-${Math.random().toString(36).slice(2, 8)}`
@@ -147,6 +159,13 @@ describe('kitchen busy mode, thermal printer tickets, escalation, and analytics'
         rating: 1,
       }])
     }
+
+    // Never paid for, so never sold.
+    database.seed('orders', [{
+      uuid: crypto.randomUUID(), business_id: bizId, customer_id: customerId, status: 'PENDING', order_type: 'PICKUP', subtotal_cents: 9900, total_amount: 9900,
+      requires_checkout_payment: 1, currency: 'usd', tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24),
+      created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    }])
 
     const report = await merchantAnalytics(slug, 30)
     expect(report).not.toBeNull()

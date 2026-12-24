@@ -5,7 +5,8 @@ import { createOrder, ordersForBuyer, quoteOrder, readOrderInput, trackOrder, up
 import { MAX_GROUP_SELECTIONS, MAX_LINE_QUANTITY, MAX_OPTION_GROUPS, MAX_ORDER_LINES } from '../../app/Actions/Order/order-limits'
 import { recordOrderCancellation } from '../../app/Actions/Order/cancel'
 import { readCheckoutAttempt } from '../../app/Actions/Order/checkout-attempt'
-import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
+import { checkoutDeadline } from '../../app/Actions/Order/payment-deadline'
+import { expireOverdueCheckouts, expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
 import { PRIORITY_FEE_CENTS } from '../../app/Actions/Order/pricing'
 import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
 import { businessBySlug } from '../../app/Actions/Business/search'
@@ -207,8 +208,12 @@ test('an unpaid card order gives its stamps back after half an hour', async () =
     assertDatabaseHas('loyalty_cards', { id: cardId, stamps: 3 })
     assertDatabaseHas('orders', { id: orderId, status: 'CANCELLED' })
 
-    // An order holding nothing of the buyer's is left to wait.
-    assertDatabaseHas('orders', { id: await place(false), checkout_wallet_expires_at: null })
+    // An order holding nothing of the buyer's still keeps a time and a place in the kitchen, so it expires too.
+    const plain = await place(false)
+    const deadline = database.connection().query('SELECT checkout_wallet_expires_at AS expires FROM orders WHERE id = ?').get(plain) as { expires: number }
+    expect(await expireOverdueCheckouts(deadline.expires + 60_000)).toEqual({ expired: 0, unresolved: 0 })
+    expect(await expireOverdueCheckouts(deadline.expires + 6 * 60_000)).toEqual({ expired: 1, unresolved: 0 })
+    assertDatabaseHas('orders', { id: plain, status: 'CANCELLED' })
   }
   finally {
     config.payment.stripe = originalStripe
@@ -1490,4 +1495,11 @@ describe('a Co-op Pass waives fees only while it is current at the order instant
     database.connection().query('UPDATE membership_passes SET current_period_end = NULL WHERE id = ?').run(passId!)
     expect(await savings('2027-01-10T19:00:00Z')).toBe(0)
   })
+})
+
+test('an order for a set time cannot be paid once that time has come', () => {
+  const now = Date.parse('2026-12-01T12:00:00.000Z')
+  expect(checkoutDeadline(null, now)).toBe(now + 30 * 60_000)
+  expect(checkoutDeadline('2026-12-01T18:00:00.000Z', now)).toBe(now + 30 * 60_000)
+  expect(checkoutDeadline('2026-12-01 12:20:00', now)).toBe(now + 20 * 60_000)
 })

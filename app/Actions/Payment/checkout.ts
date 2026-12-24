@@ -6,6 +6,7 @@ import { captureOrderWalletCredit, orderWalletCents } from '../Loyalty/wallet-cr
 import { separatelyChargedCents, unpaidRevision } from '../Order/adjustment-charges'
 import { reconcileLateCancellationPayment } from '../Order/cancel'
 import { isSepaAdvanceEligible } from '../Order/order-times'
+import { reopenAfterRefusedDebit } from '../Order/payment-deadline'
 import { publishTrackingChange } from '../Order/tracking-stream'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { destinationEligibility, destinationIsReady } from './merchant-connect'
@@ -377,7 +378,8 @@ export async function orderPaymentProgress(
     return { state: 'settled' }
   // A failed row is an intent Stripe cancelled: it can never be confirmed,
   // and checkout refuses to start another for the same order.
-  if (walletExpired(order.checkout_wallet_expires_at) || (payment && (refunded(String(payment.status)) || payment.status === 'failed')))
+  if ((walletExpired(order.checkout_wallet_expires_at) && payment?.status !== 'processing')
+    || (payment && (refunded(String(payment.status)) || payment.status === 'failed')))
     return { state: 'closed' }
   let intent: 'none' | 'requires_payment_method' | 'requires_action' | 'processing' = payment?.transaction_id ? 'requires_payment_method' : 'none'
   if (payment?.transaction_id && (payment.status === 'pending' || payment.status === 'processing')) {
@@ -424,7 +426,7 @@ export async function resumableOrderPayments(orders: Array<Record<string, unknow
   if ('reason' in sandboxKeys())
     return available
 
-  const eligible = orders.filter(order => order.requires_checkout_payment !== 0 && !walletExpired(order.checkout_wallet_expires_at)
+  const eligible = orders.filter(order => order.requires_checkout_payment !== 0
     && (order.order_type === 'PICKUP' || order.order_type === 'DELIVERY') && !paymentBlock({
     tab_id: order.tab_id,
     status: order.status,
@@ -442,8 +444,12 @@ export async function resumableOrderPayments(orders: Array<Record<string, unknow
     .select(['order_id', 'status', 'transaction_id', 'provider_captured_at'])
     .execute()
   const seen = new Set<number>()
-  for (const id of ids)
-    available.add(id)
+  const expired = new Set(eligible.filter(order => walletExpired(order.checkout_wallet_expires_at)).map(order => Number(order.id)))
+  // Past its deadline an order can only be watched, while its bank debit clears.
+  for (const id of ids) {
+    if (!expired.has(id) || rows.some(row => Number(row.order_id) === id && row.status === 'processing'))
+      available.add(id)
+  }
   for (const row of rows) {
     const id = Number(row.order_id)
     if (seen.has(id) || !row.transaction_id || (row.status !== 'pending' && row.status !== 'processing')
@@ -578,7 +584,7 @@ export async function preparePayment(
     return unavailable(t('payment_errors.wallet_pending'), current)
   if (intent.status === 'succeeded')
     return { configured: false, publishableKey: '', paid: true, amountCents: order.total_amount, currency: order.currency }
-  if (walletExpired(current.checkout_wallet_expires_at))
+  if (walletExpired(current.checkout_wallet_expires_at) && intent.status !== 'processing')
     return unavailable(t('checkout.wallet_payment_expired'), current)
 
   if (paymentStatus === 'succeeded' || paymentStatus === 'completed')
@@ -717,6 +723,8 @@ async function savePayment(
 
     await db.updateTable('payments').set({ status, provider_captured_at: capturedAt, ...(fingerprint ? { payment_fingerprint: fingerprint } : {}) })
       .where('id', '=', existing.id).execute()
+    if (failedProcessing && intent.last_payment_error?.payment_method?.type === 'sepa_debit')
+      await reopenAfterRefusedDebit(order.id, order.scheduled_for)
   }
   else {
     await db.insertInto('payments').values({

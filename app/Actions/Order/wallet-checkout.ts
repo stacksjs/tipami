@@ -1,27 +1,10 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { storeJob } from '@stacksjs/queue/utils'
+import { log } from '@stacksjs/logging'
 import { settleOrderPaymentEvent } from '../Payment/checkout'
 import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { recordOrderCancellation } from './cancel'
+import { recheckProcessingCheckout } from './payment-deadline'
 import { publishTrackingChange } from './tracking-stream'
-
-/**
- * How long an unpaid order may hold something other orders need: Tipami
- * credit, a use of a promo code, or the stamps on a card. The deadline is kept
- * in `orders.checkout_wallet_expires_at`, named for the first of the three.
- */
-export const walletCheckoutSeconds = 30 * 60
-
-export async function enqueueWalletCheckoutExpiry(orderId: number): Promise<void> {
-  await storeJob('ExpireWalletCheckout', {
-    queue: 'delivery-refunds',
-    payload: { orderId },
-    // The queue stores whole Unix seconds, so let the millisecond deadline arrive first.
-    delay: walletCheckoutSeconds + 1,
-    maxTries: 8,
-    backoff: [5, 15, 60, 300, 900, 1800],
-  })
-}
 
 async function expiredCheckout(orderId: number, now: number) {
   const [order] = await db.unsafe(`
@@ -36,7 +19,7 @@ async function expiredCheckout(orderId: number, now: number) {
 
 async function checkoutIntent(orderId: number) {
   return await db.selectFrom('payments').where('order_id', '=', orderId)
-    .where('payment_provider', '=', 'stripe').select('transaction_id').executeTakeFirst()
+    .where('payment_provider', '=', 'stripe').select(['transaction_id', 'status']).executeTakeFirst()
 }
 
 /** Check Stripe before closing an abandoned basket that already opened payment. */
@@ -53,12 +36,47 @@ export async function expireWalletCheckout(orderId: number, now = Date.now(), se
   const cancelled = await db.transaction(async () => {
     if (!await expiredCheckout(order.id, now))
       return false
-    if ((await checkoutIntent(order.id))?.transaction_id !== payment?.transaction_id)
+    const current = await checkoutIntent(order.id)
+    if (current?.transaction_id !== payment?.transaction_id)
       throw new Error('The Stripe intent changed while expiring the wallet checkout.')
+    // The buyer did pay in time: a bank debit takes days to clear, and is not theirs to hurry.
+    if (current?.status === 'processing') {
+      await recheckProcessingCheckout(order.id)
+      return false
+    }
     await recordOrderCancellation(order.id, null, null, 'checkout')
     return true
   }, sqliteWriteOptions())
   if (cancelled)
     await publishTrackingChange(orderId)
   return cancelled
+}
+
+/**
+ * Close the overdue checkouts whose own job never ran or gave up. The five
+ * minutes leave that job, and its first retries, to do it.
+ */
+export async function expireOverdueCheckouts(now = Date.now(), settle = settleOrderPaymentEvent): Promise<{ expired: number, unresolved: number }> {
+  const overdue = await db.unsafe(`
+    SELECT orders.id FROM orders
+    WHERE orders.status = 'PENDING' AND orders.checkout_wallet_expires_at <= ?
+      AND NOT EXISTS (
+        SELECT 1 FROM payments WHERE payments.order_id = orders.id AND payments.payment_provider = 'stripe' AND payments.status = 'processing'
+      )
+      AND (${unconfirmedOrderPayment})
+    ORDER BY orders.checkout_wallet_expires_at LIMIT 20
+  `, [now - 5 * 60_000]).execute() as Array<{ id: number }>
+  let expired = 0
+  let unresolved = 0
+  for (const { id } of overdue) {
+    try {
+      if (await expireWalletCheckout(id, now, settle))
+        expired++
+    }
+    catch (error) {
+      unresolved++
+      log.warn('An overdue checkout could not be closed', { orderId: id, error })
+    }
+  }
+  return { expired, unresolved }
 }
