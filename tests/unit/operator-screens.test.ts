@@ -230,6 +230,24 @@ describe('the owner tools', () => {
     expect(button(/^Publish$/).disabled).toBe(false)
   })
 
+  test('referrals that could not be read say so, and a lost invitation keeps the name', async () => {
+    let up = false
+    answers((_url, init) => init?.method === 'POST'
+      ? Promise.reject(new TypeError('offline'))
+      : up ? Response.json({ data: { shareCode: 'NONNA-1', totalEarnedCents: 0, qualifiedCount: 0, currency: 'usd', referrals: [] } }) : down())
+    await render('<main><OwnerReferrals slug="nonna" currency="usd" :ui="{ inviteFailed: \'Not recorded\', refInviteBtn: \'Invite\', refCodeLabel: \'Code\', refCopy: \'Copy\', refEarned: \'Earned\', qualifiedCount: \'\', refTitle: \'Name\' }" /></main>')
+    await until(() => shown(/Your referrals could not be loaded/), 'the failure')
+    up = true
+    press(/^Try again$/)
+    await until(() => words().includes('NONNA-1'), 'the code')
+    const field = all('main form input')[0] as HTMLInputElement
+    type(field, 'Trattoria Uno')
+    await settle()
+    press(/^Invite$/)
+    await until(() => toasts.includes('Not recorded'), 'the toast')
+    expect(field.value).toBe('Trattoria Uno')
+  })
+
   test('a printer and a waitlist that could not be read cannot be overwritten', async () => {
     let up = false
     const calls = answers((url, init) => {

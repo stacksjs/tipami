@@ -3920,6 +3920,7 @@ owner_dash:
   features_load_failed: "Die Funktionseinstellungen konnten nicht geladen werden."
   bags_load_failed: "Die Retter-Tüten konnten nicht geladen werden."
   bags_empty: "Noch keine Retter-Tüten eingestellt."
+  referrals_load_failed: "Deine Empfehlungen konnten nicht geladen werden."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

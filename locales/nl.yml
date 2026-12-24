@@ -3920,6 +3920,7 @@ owner_dash:
   features_load_failed: "De functie-instellingen konden niet worden geladen."
   bags_load_failed: "De reddingspakketten konden niet worden geladen."
   bags_empty: "Nog geen reddingspakketten geplaatst."
+  referrals_load_failed: "Je aanbevelingen konden niet worden geladen."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

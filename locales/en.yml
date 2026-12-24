@@ -3923,6 +3923,7 @@ owner_dash:
   features_load_failed: "The feature settings could not be loaded."
   bags_load_failed: "The rescue bags could not be loaded."
   bags_empty: "No rescue bags listed yet."
+  referrals_load_failed: "Your referrals could not be loaded."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
