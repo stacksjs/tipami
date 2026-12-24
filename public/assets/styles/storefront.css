@@ -2393,7 +2393,7 @@ html::view-transition-group(stx-content) {
   color: var(--ink-soft);
 }
 
-.group-line-remove:hover { color: var(--accent); }
+.group-line-remove:hover { color: var(--accent-text); }
 
 @media (max-width: 520px) {
   .group-banner { flex-wrap: wrap; }
@@ -2454,7 +2454,7 @@ html::view-transition-group(stx-content) {
   align-items: center;
   gap: .3rem;
   margin-top: .25rem;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: .8125rem;
   font-weight: 600;
 }
@@ -4889,8 +4889,8 @@ html::view-transition-group(stx-content) {
 }
 
 .dish-allergen-warn {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 /* The photo lightbox is a native <dialog> opened with showModal(): the page
@@ -6642,8 +6642,11 @@ select.checkout-input,
   /* Tangerine. It marks the small things that lead the eye - the save heart,
      a switch that is on, the icon in a tile - and is never the ground under
      a line of text: white on it does not reach a readable contrast, which is
-     why buttons are ink. */
+     why buttons are ink. Words written in the colour take --accent-text, the
+     tone of it that reads at 4.5:1 on the paper, a sunken area and the soft
+     tile; an icon or a fill keeps --accent. */
   --accent: #fa5f2c;
+  --accent-text: #b93a09;
   --accent-soft: #fff0ea;
 
   /* Teal is for information and for the links that lead to more of it: a
@@ -6707,6 +6710,7 @@ select.checkout-input,
   --line-strong: rgba(255, 255, 255, 0.16);
   --control-highlight: rgba(255, 255, 255, 0.14);
   --accent: #ff7447;
+  --accent-text: #ff8a63;
   --accent-soft: rgba(255, 116, 71, 0.16);
   --info: #5fd6ca;
   --info-fill: #2ec4b6;
@@ -6745,6 +6749,7 @@ select.checkout-input,
     --line-strong: rgba(255, 255, 255, 0.16);
 
     --accent: #ff7447;
+    --accent-text: #ff8a63;
     --accent-soft: rgba(255, 116, 71, 0.16);
 
     --info: #5fd6ca;

@@ -266,7 +266,7 @@ void load()
 
     {{-- Dismissible Tipami Pass Promo Ticket Banner (Screenshot 3) --}}
     <div :if="!passDismissed()" x-cloak class="mb-6 pass-ticket-banner" data-testid="membership-pass-ticket">
-      <span class="inline-flex items-center justify-center shrink-0 h-10 w-10 rounded-xl web-bg-accent-soft web-text-accent">
+      <span class="inline-flex items-center justify-center shrink-0 h-10 w-10 rounded-xl web-bg-accent-soft web-icon-accent">
         <i class="h-5 w-5 i-hugeicons-ticket-02" aria-hidden="true"></i>
       </span>
       <a :href="dineOutPrefix + '/account'" class="flex-1 min-w-0 font-semibold text-[15px] hover:underline">

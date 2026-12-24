@@ -28,7 +28,7 @@ const surfaces = useReactiveProp<SurfaceLink[]>('surfaces', [])
       :href="surface.href"
       class="flex gap-3 items-center p-4 rounded-[1.25rem] duration-500 transition-transform web-bg-paper-raised web-bordered-panel web-shadow-rest hover:-translate-y-0.5"
     >
-      <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-[0.7rem] web-bg-accent-soft web-text-accent">
+      <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-[0.7rem] web-bg-accent-soft web-icon-accent">
         <i class="h-4 w-4" :class="surface.icon" aria-hidden="true"></i>
       </span>
       <span class="min-w-0">
