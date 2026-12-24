@@ -66,7 +66,7 @@ Between releases, `.github/workflows/uptime.yml` checks every 20 minutes that `/
 | `QUEUE_DRIVER` | Production | `database` |
 | `SQLITE_BACKUP_DIR` | Production | Directory for the nightly `VACUUM INTO` snapshot (`/var/lib/smakelo/backups`). Unset, no backup is taken. |
 | `DB_BACKUP_DESTINATION` | Recommended | Bucket for encrypted copies of the database and uploads (`s3://bucket/prefix`). Unset, every backup is on the server's own disk. See [Backups and restore](/reference/backups). |
-| `TIPAMI_PERSONAL_DATA_RETENTION_DAYS` | Optional | Clears names, phone numbers, emails and messages of finished bookings, claims, inquiries and orders after this many days, for good. At least 30. Unset, they are kept |
+| `TIPAMI_PERSONAL_DATA_RETENTION_DAYS` | Optional | Clears names, phone numbers, emails, delivery addresses, map pins, notes and messages of finished bookings, claims, inquiries and orders after this many days, for good. At least 30. Once set, the privacy page names the period. Unset, they are kept |
 | `DB_BACKUP_KEY` | With a destination | Encrypts the copies that leave the server, and is needed to open them. Make one with `./buddy db:backup-key`. |
 | `SUPPORT_EMAIL` | Optional | Customer support mailbox linked from tracking and the policies (defaults to `support@tipami.org`) |
 | `DASHBOARD_DOMAIN` | Optional | Host of the operations dashboard (defaults to `smakelo-ops.stacksjs.com`) |
@@ -161,6 +161,10 @@ With neither a key nor an SMTP login no mail is sent: no receipts, password rese
 GitHub environment secrets and variables on the `production` environment are the only store of production configuration. There is no encrypted `.env.production`: the Deploy workflow writes the secrets and variables it is given into the `.env` it passes to `buddy deploy --env-file .env`, and that file is what the server runs with.
 
 Automated deploys refuse to start without `DEPLOY_SSH_KEY`, `APP_KEY`, `HCLOUD_TOKEN`, `PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`, `DOCS_AUTH_USER`, and `DOCS_AUTH_PASSWORD` (plus `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` for legacy domain DNS). `bash scripts/setup-deploy-secrets.sh` installs the SSH key, proves the server accepts it, and copies `APP_KEY`, `HCLOUD_TOKEN` and the Cloudflare pair from your local `.env`. The application settings the workflow passes through (Stripe, social sign-in, push, mail, the HQ suite, routing engines) are listed in the `Write the production env` step of `.github/workflows/deploy.yml`; set each one with `gh secret set <NAME> --env production` or, when it is not secret, `gh variable set <NAME> --env production`.
+
+### Edge Caching
+
+Cloudflare does not store `/api/` answers on its own. Add a Cache Rule for `/api/tiles/*` and `/api/og/*` that marks them eligible for cache and respects the origin's cache headers. Tipami already sends `public, max-age=604800, immutable` for map tiles and `public, max-age=600, stale-while-revalidate=3600` for share cards, and neither sets a cookie. Leave every other `/api/` path uncached: those answers can belong to one person. After the rule is live, a second request for the same tile returns `cf-cache-status: HIT`.
 
 ### Browser Offline Assets
 

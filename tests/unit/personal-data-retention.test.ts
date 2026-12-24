@@ -32,7 +32,9 @@ describe('clearing old personal data', () => {
   })
 
   test('clears what is finished and old, and nothing recent or still open', async () => {
-    const finished = order('old', 'DELIVERED', OLD)
+    const where = { delivery_address: 'Hidden Lane 7', delivery_latitude: 34.05, delivery_longitude: -118.24, dropoff_pin_latitude: 34.05, dropoff_pin_longitude: -118.24, gift_recipient: 'Ana' }
+    const finished = order('old', 'DELIVERED', OLD, where)
+    order('pickup', 'COMPLETED', OLD, { contact_phone: null, delivery_instructions: null, ...where })
     order('recent', 'DELIVERED', RECENT)
     order('late', 'DELIVERED', OLD, { delivered_at: RECENT })
     order('open', 'PROCESSING', OLD)
@@ -42,9 +44,10 @@ describe('clearing old personal data', () => {
     database.seed('waitlist_entries', [waiting('seated', 'seated', OLD), waiting('waiting', 'waiting', OLD), waiting('new', 'seated', RECENT)])
     database.seed('claims', [claim('decided', 'rejected', OLD), claim('undecided', 'pending', OLD)])
 
-    expect(await clearOldPersonalData(90, NOW)).toEqual({ waitlist_entries: 1, claims: 1, orders: 1, order_messages: 1 })
+    expect(await clearOldPersonalData(90, NOW)).toEqual({ waitlist_entries: 1, claims: 1, orders: 2, order_messages: 1 })
 
-    assertDatabaseHas('orders', { uuid: 'old', status: 'DELIVERED', total_amount: 2000, contact_phone: null, delivery_instructions: null })
+    assertDatabaseHas('orders', { uuid: 'old', status: 'DELIVERED', total_amount: 2000, contact_phone: null, delivery_instructions: null, ...Object.fromEntries(Object.keys(where).map(column => [column, null])) })
+    assertDatabaseHas('orders', { uuid: 'pickup', delivery_address: null })
     for (const uuid of ['recent', 'late', 'open', 'disputed'])
       assertDatabaseHas('orders', { uuid, contact_phone: '+13105550123' })
     assertDatabaseHas('waitlist_entries', { uuid: 'seated', guest_name: '', party_size: 2 })

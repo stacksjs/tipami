@@ -2122,6 +2122,7 @@ legal:
     retention:
       title: Hoe lang we gegevens bewaren
       body: We bewaren demogegevens zolang ze nodig zijn voor het account of de functie, voor het oplossen van problemen en verzoeken, voor beveiliging of om te voldoen aan wettelijke verplichtingen. De termijn hangt af van het type gegevens en het doel. Uitloggen of sitegegevens wissen verwijdert toegang of gegevens op dat apparaat. De gegevens op onze servers worden daardoor niet automatisch verwijderd.
+      cleared: "Namen, telefoonnummers, bezorgadressen, notities en berichten uit afgeronde bestellingen, reserveringen, claims en aanvragen wissen we na {days} dagen."
     choices:
       title: Je keuzes en rechten
       body: Je kunt opgeslagen gegevens in je account beheren en apparaatmachtigingen wijzigen in de instellingen. Op je accountpagina kun je een kopie van je gegevens downloaden en je account verwijderen. Afhankelijk van de wet kun je inzage, correctie, verwijdering of een kopie van je gegevens vragen, bepaalde verwerkingen beperken of er bezwaar tegen maken, toestemming voor toekomstige verwerking intrekken of een klacht indienen bij je privacytoezichthouder. Gebruik de contactgegevens hieronder. We kunnen je identiteit controleren voordat we een verzoek behandelen.
@@ -3010,7 +3011,6 @@ social:
   notifications_failed: "Je meldingen konden niet worden geladen."
   checkin_failed: "Inchecken is niet gelukt. Probeer het opnieuw."
   checkin_undo_failed: "Je check-in kon niet worden teruggenomen. Probeer het opnieuw."
-  lists_failed: "Je lijsten konden niet worden geladen."
   list_add_failed: "Deze plek kon niet aan je lijst worden toegevoegd. Probeer het opnieuw."
 
 theme:
@@ -3493,7 +3493,6 @@ dine_out:
   time: "Tijd"
   day_earlier: "Eerdere dag"
   day_later: "Latere dag"
-  bookings_failed: "Je tafelreserveringen konden niet worden geladen."
 
 pickup_map:
   spots_near_you: Afhaalplekken in de buurt

@@ -44,11 +44,11 @@ function seatsBeyond(tables: readonly number[], parties: readonly number[]): num
  */
 export function seatsFreeFor(tables: readonly number[] | null, sittings: readonly Sitting[], startMinute: number): number {
   const room = tables ?? ASSUMED_TABLES
-  const overlapping = sittings.filter(({ startMinute: other }) => Math.abs(other - startMinute) < SITTING_MINUTES)
+  const overlapping = sittings.filter(sitting => Math.abs(sitting.startMinute - startMinute) < SITTING_MINUTES)
   // The room only gets fuller when a party sits down, so those are the moments to look at.
   const moments = [startMinute, ...overlapping.map(sitting => sitting.startMinute).filter(minute => minute > startMinute)]
   return Math.min(...moments.map(moment => seatsBeyond(room, overlapping
-    .filter(({ startMinute: other }) => other <= moment && moment < other + SITTING_MINUTES)
+    .filter(sitting => sitting.startMinute <= moment && moment < sitting.startMinute + SITTING_MINUTES)
     .map(sitting => sitting.partySize))))
 }
 

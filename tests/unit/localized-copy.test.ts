@@ -48,6 +48,23 @@ describe.each(LOCALES)('in %s', (locale) => {
       expect(text).not.toMatch(/^farm_holds\.|^$/)
   })
 
+  test('the privacy page names a retention period only while one is set', async () => {
+    const retention = () => inLocale(locale, () => localizedPolicySections('privacy').map(section => section.body).join(' '))
+    const before = process.env.TIPAMI_PERSONAL_DATA_RETENTION_DAYS
+    try {
+      delete process.env.TIPAMI_PERSONAL_DATA_RETENTION_DAYS
+      expect(await retention()).not.toContain('400')
+      process.env.TIPAMI_PERSONAL_DATA_RETENTION_DAYS = '400'
+      expect(await retention()).toMatch(/\b400 (days|Tagen|dagen)\./)
+    }
+    finally {
+      if (before === undefined)
+        delete process.env.TIPAMI_PERSONAL_DATA_RETENTION_DAYS
+      else
+        process.env.TIPAMI_PERSONAL_DATA_RETENTION_DAYS = before
+    }
+  })
+
   test('the terms and privacy pages have a title and body for every section', async () => {
     for (const policy of ['terms', 'privacy'] as const) {
       const sections = await inLocale(locale, () => localizedPolicySections(policy))

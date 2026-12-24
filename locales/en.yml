@@ -2125,6 +2125,7 @@ legal:
     retention:
       title: How long we keep it
       body: We keep demo records while needed for the account or feature, to resolve problems and requests, to protect the service, or to meet legal requirements. The period depends on the type of record and its purpose. Signing out or clearing site data removes access or data on that device and does not by itself delete records on our servers.
+      cleared: "We clear names, phone numbers, delivery addresses, notes and messages from finished orders, bookings, claims and inquiries after {days} days."
     choices:
       title: Your choices and rights
       body: You can manage saved details through your account and control device permissions in your settings. On your account page you can download a copy of your data and delete your account. Depending on applicable law, you may request access, correction, deletion or a copy of your data, restrict or object to certain uses, withdraw consent for future processing, or complain to your data protection authority. Use the contact below. We may verify your identity before acting on a request.
@@ -3013,7 +3014,6 @@ social:
   notifications_failed: "Your notifications could not be loaded."
   checkin_failed: "Could not check you in. Please try again."
   checkin_undo_failed: "Could not take your check-in back. Please try again."
-  lists_failed: "Your lists could not be loaded."
   list_add_failed: "Could not add this place to your list. Please try again."
 
 theme:
@@ -3496,7 +3496,6 @@ dine_out:
   time: "Time"
   day_earlier: "Earlier day"
   day_later: "Later day"
-  bookings_failed: "Your table bookings could not be loaded."
 
 pickup_map:
   spots_near_you: Pickup spots near you

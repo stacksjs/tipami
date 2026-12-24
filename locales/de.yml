@@ -2122,6 +2122,7 @@ legal:
     retention:
       title: Wie lange wir Daten speichern
       body: Wir speichern Demo-Daten, solange sie für das Konto oder eine Funktion, die Bearbeitung von Anliegen, den Schutz des Dienstes oder zur Erfüllung rechtlicher Pflichten nötig sind. Die Dauer richtet sich nach Datenart und Zweck. Abmelden und Löschen von Websitedaten entfernen Zugriff oder Daten auf dem jeweiligen Gerät. Die auf unseren Servern gespeicherten Daten werden dadurch nicht automatisch gelöscht.
+      cleared: "Namen, Telefonnummern, Lieferadressen, Notizen und Nachrichten aus abgeschlossenen Bestellungen, Reservierungen, Beanspruchungen und Anfragen löschen wir nach {days} Tagen."
     choices:
       title: Deine Möglichkeiten und Rechte
       body: Du kannst gespeicherte Angaben in deinem Konto verwalten und Geräteberechtigungen in den Einstellungen ändern. Auf deiner Kontoseite kannst du eine Kopie deiner Daten herunterladen und dein Konto löschen. Je nach geltendem Recht kannst du Auskunft, Berichtigung, Löschung oder eine Kopie deiner Daten verlangen, eine Verarbeitung einschränken oder ihr widersprechen, eine Einwilligung für die Zukunft widerrufen oder dich bei einer Datenschutzaufsichtsbehörde beschweren. Nutze den Kontakt unten. Wir dürfen deine Identität prüfen, bevor wir eine Anfrage bearbeiten.
@@ -3010,7 +3011,6 @@ social:
   notifications_failed: "Deine Mitteilungen konnten nicht geladen werden."
   checkin_failed: "Der Check-in hat nicht geklappt. Bitte versuche es noch einmal."
   checkin_undo_failed: "Dein Check-in konnte nicht zurückgenommen werden. Bitte versuche es noch einmal."
-  lists_failed: "Deine Listen konnten nicht geladen werden."
   list_add_failed: "Der Ort konnte nicht zu deiner Liste hinzugefügt werden. Bitte versuche es noch einmal."
 
 theme:
@@ -3493,7 +3493,6 @@ dine_out:
   time: "Uhrzeit"
   day_earlier: "Früherer Tag"
   day_later: "Späterer Tag"
-  bookings_failed: "Deine Tischreservierungen konnten nicht geladen werden."
 
 pickup_map:
   spots_near_you: Abholorte in deiner Nähe

@@ -16,6 +16,11 @@ const FINISHED_ORDERS = `
     AND NOT EXISTS (SELECT 1 FROM order_issues i WHERE i.order_id = o.id AND i.resolved_at IS NULL)
 `
 
+const ORDER_DETAILS = [
+  'contact_phone', 'delivery_address', 'delivery_latitude', 'delivery_longitude', 'dropoff_pin_latitude', 'dropoff_pin_longitude',
+  'delivery_instructions', 'special_instructions', 'gift_recipient', 'gift_message',
+]
+
 /**
  * Personal details that nobody needs once the thing they were for is over.
  * Only finished rows: a booking that has passed, a claim that was decided, an
@@ -40,12 +45,14 @@ const RULES: Record<string, { set: string, where: string }> = {
     where: `status IN ('approved', 'declined') AND julianday(created_at) < julianday(?1) AND (contact_name != '' OR contact_email != '' OR notes != '')`,
   },
   delivery_stops: {
-    set: 'recipient_name = NULL, recipient_phone = NULL, notes = NULL',
-    where: `order_id IN (${FINISHED_ORDERS}) AND COALESCE(recipient_name, recipient_phone, notes) IS NOT NULL`,
+    set: `address = '', latitude = NULL, longitude = NULL, recipient_name = NULL, recipient_phone = NULL, notes = NULL`,
+    where: `order_id IN (${FINISHED_ORDERS}) AND (address != '' OR COALESCE(latitude, recipient_name, recipient_phone, notes) IS NOT NULL)`,
   },
+  // Where it went is the most personal thing an order holds. A promo code's
+  // once-per-address check forgets with it; the buyer's account and card do not.
   orders: {
-    set: 'contact_phone = NULL, delivery_instructions = NULL',
-    where: `id IN (${FINISHED_ORDERS}) AND COALESCE(contact_phone, delivery_instructions) IS NOT NULL`,
+    set: ORDER_DETAILS.map(column => `${column} = NULL`).join(', '),
+    where: `id IN (${FINISHED_ORDERS}) AND COALESCE(${ORDER_DETAILS.join(', ')}) IS NOT NULL`,
   },
   order_messages: { set: `body = ''`, where: `order_id IN (${FINISHED_ORDERS}) AND body != ''` },
 }
