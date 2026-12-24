@@ -6,6 +6,7 @@ import { requestDineRefund, restaurantDinePayments } from '../Dine/refunds'
 import { tableCodesFor } from '../Dine/tables'
 import { addManagedTable, bulkAddManagedTables, changeManagedTable, managedTables, saveManagedTableLayout } from '../Dine/manage-tables'
 import { closeEmptyMerchantTab, merchantTabs } from '../Dine/merchant-tabs'
+import { settleShareOutside } from '../Dine/settle-outside'
 import { updateHours } from './hours'
 import { addManagedPromo, managedPromos, updateManagedPromo } from './promos'
 import { createCsaPlan, updateCsaPlan } from '../Csa/manage-plans'
@@ -19,6 +20,7 @@ import { storefrontOrigin } from '../Request/context'
 import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } from '../Payment/merchant-connect'
 import { seasonFor } from '../Csa/membership'
 import { reviewPathFor } from '../Review/link'
+import { readJsonBody } from '../Request/body'
 import { viewerOf } from '../Request/identity'
 import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
@@ -304,6 +306,27 @@ export async function postManageDineTabClose(request: RouteRequest<'/manage/{slu
     : response.json({ message: t('merchant_tabs.close_unavailable') }, 409)
 }
 
+/** Staff close a share nobody will pay through Tipami. */
+export async function postManageDineShareClose(request: RouteRequest<'/manage/{slug}/dine-tabs/{id}/shares/{number}/close'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!viewer || !await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const { how } = await readJsonBody(request)
+  const id = Number(request.getParam('id'))
+  const number = Number(request.getParam('number'))
+  if ((how !== 'paid_directly' && how !== 'written_off') || ![id, number].every(value => Number.isSafeInteger(value) && value > 0))
+    return response.json({ message: t('merchant_tabs.share_unavailable') }, 422)
+
+  const result = await settleShareOutside(slug, id, number, how, viewer.id)
+  if (result === 'closed' || result === 'paid')
+    return response.json({ data: { result } })
+  return result === 'provider_unavailable'
+    ? errorReply(503, 'provider_unavailable', t('merchant_tabs.share_provider_unavailable'))
+    : errorReply(409, result, t(result === 'paying' ? 'merchant_tabs.share_paying' : 'merchant_tabs.share_unavailable'))
+}
+
 export async function getManageDinePayments(request: RouteRequest<'/manage/{slug}/dine-payments'>) {
   const viewer = await viewerOf(request)
   const slug = String(request?.getParam?.('slug') ?? '')
@@ -328,6 +351,8 @@ export async function postManageDinePaymentRefund(request: RouteRequest<'/manage
   const state = Number.isSafeInteger(id) && id > 0 ? await requestDineRefund(slug, id, viewer.id) : null
   if (!state)
     return response.json({ message: t('dine_refunds.unavailable') }, 404)
+  if (state === 'credited')
+    return errorReply(409, 'already_credited', t('dine_refunds.already_credited'))
 
   return response.json({ data: { state } }, state === 'pending' ? 202 : 200)
 }

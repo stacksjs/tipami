@@ -146,6 +146,7 @@ describe('farm share delivery address (resources/views/shares.stx)', () => {
 
 describe('dining tabs on the merchant page (resources/views/manage.stx)', () => {
   test('each open tab shows what is left to pay, in the market\'s money', async () => {
+    let closed = false
     seedMarketAndBusiness(database, 'pico-tabs', { name: 'Pico Tabs', type: 'restaurant', offers_dine_in: 1 })
     const view = await manageView('pico-tabs')
     expect(view?.business.offersDineIn).toBe(true)
@@ -168,8 +169,12 @@ describe('dining tabs on the merchant page (resources/views/manage.stx)', () => 
         return Response.json({ data: view })
       if (url === '/api/manage/pico-tabs/dine-tabs') {
         return Response.json({
-          data: [{ id: 41, tableName: '4', status: 'open', rounds: 2, totalCents: 3450, paidCents: 0, remainingCents: 3450, currency: 'usd', canCloseEmpty: false, hasPayments: false }],
+          data: [{ id: 41, tableName: '4', status: 'awaiting_payment', rounds: 2, totalCents: 3450, paidCents: 0, outsideCents: 0, remainingCents: closed ? 0 : 3450, currency: 'usd', canCloseEmpty: false, hasPayments: false, unpaidShares: closed ? [] : [{ number: 1, amountCents: 3450 }] }],
         })
+      }
+      if (url === '/api/manage/pico-tabs/dine-tabs/41/shares/1/close') {
+        closed = true
+        return Response.json({ data: { closed: true } })
       }
       return undefined
     })
@@ -181,6 +186,16 @@ describe('dining tabs on the merchant page (resources/views/manage.stx)', () => 
     const tab = document.querySelector('[id="dine-tabs"] li')!
     expect(tab.textContent).toContain('$34.50')
     expect(fetched.calls).toContain('GET /api/manage/pico-tabs/dine-tabs')
+
+    // A guest paid the last share in cash: staff confirm it, and the share leaves the list.
+    const button = (label: string) => [...document.querySelectorAll('[id="dine-tabs"] button')].filter(node => node.textContent?.trim() === label)
+    const closeCall = 'POST /api/manage/pico-tabs/dine-tabs/41/shares/1/close'
+    ;(button('Paid here')[0] as HTMLElement).click()
+    await waitUntil(() => button('Paid here').length === 2, 'the confirmation')
+    expect(fetched.calls).not.toContain(closeCall)
+    ;(button('Paid here')[1] as HTMLElement).click()
+    await waitUntil(() => closed && button('Paid here').length === 0, 'the closed share')
+    expect(fetched.calls).toContain(closeCall)
     expect(wrapper.scriptErrors()).toEqual([])
     fetched.spy.mockRestore()
   })

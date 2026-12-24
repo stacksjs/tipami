@@ -76,6 +76,7 @@ export async function clearDemoRows(): Promise<void> {
     'orders',
     'group_orders',
     'coupons',
+    'payment_reversals',
     'dine_share_refunds',
     'dine_tab_shares',
     'tabs',

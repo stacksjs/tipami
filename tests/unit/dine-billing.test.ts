@@ -8,6 +8,7 @@ import type { DineRefundProvider } from '../../app/Actions/Dine/refunds'
 import { allocateDineRefund } from '../../app/Actions/Dine/refund-allocation'
 import { marketplaceDineRefunds, recheckDineRefund, reconcileDineShareRefund, recordDineRefundEvent, requestDineRefund, restaurantDinePayments } from '../../app/Actions/Dine/refunds'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
+import { settleShareOutside } from '../../app/Actions/Dine/settle-outside'
 import { sessionForToken } from '../../app/Actions/Dine/tables'
 import { outstandingBalances, recordPayout, statementFor } from '../../app/Actions/Money/statements'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
@@ -68,6 +69,7 @@ function stripeFixture() {
       }
     },
     async retrieve() { return session },
+    async expire() { return session = { ...session, status: 'expired', url: null } },
   }
   return {
     load: async () => provider,
@@ -540,5 +542,64 @@ describe('dine-in payout eligibility', () => {
     const cancelled = await statement()
     expect(cancelled).toMatchObject({ outstandingCents: 0, pendingCents: 0 })
     expect(cancelled?.lines.map(line => line.settlement)).toEqual(['unearned', 'unearned'])
+  })
+})
+
+describe('a table that is only partly paid', () => {
+  async function halfPaidTable() {
+    const table = await seedTable()
+    originalLedger(table.orderId, table.businessId)
+    await freezeDineBill(table.code, table.tabId, table.secret, { mode: 'even', diners: 2 })
+    const paying = stripeFixture()
+    await beginDinePayment(table.code, table.tabId, table.secret, 1, buyer, 'en', paying.load)
+    await recordDinePayment(paying.paid())
+    const [staff] = database.seed('users', [{ name: 'Restaurant manager', email: 'manager@example.invalid', password: 'x' }])
+    return { ...table, staff: staff! }
+  }
+  const slug = 'bills-test-kitchen'
+
+  test('staff close the share a guest paid at the restaurant, which then owes Tipami its part', async () => {
+    const { code, secret, tabId, businessId, staff } = await halfPaidTable()
+    expect(await statementFor('business', businessId)).toMatchObject({ balanceCents: 0 })
+
+    // The guest had a card form open. It is ended first, so they cannot pay twice.
+    const open = stripeFixture()
+    await beginDinePayment(code, tabId, secret, 2, otherBuyer, 'en', open.load)
+    expect(await settleShareOutside(slug, tabId, 2, 'paid_directly', staff, async () => null)).toBe('provider_unavailable')
+    expect(await settleShareOutside('another-kitchen', tabId, 2, 'paid_directly', staff, open.load)).toBe('unavailable')
+    expect(await settleShareOutside(slug, tabId, 2, 'paid_directly', staff, open.load)).toBe('closed')
+    expect((await (await open.load()).retrieve('')).status).toBe('expired')
+    expect(await settleShareOutside(slug, tabId, 2, 'written_off', staff, open.load)).toBe('unavailable')
+    expect(await beginDinePayment(code, tabId, secret, 2, otherBuyer, 'en', open.load)).toMatchObject({ status: 409 })
+
+    // 2001 was served: 1751 for the restaurant, 250 for Tipami and tax. It already holds 1000 in cash.
+    assertDatabaseHas('tabs', { id: tabId, status: 'closed', paid_cents: 1001 })
+    expect(await tableBill(code, tabId, secret)).toMatchObject({ paidCents: 1001, dueCents: 0, shares: [{ paid: true }, { paid: false, closedOutside: 'paid_directly' }] })
+    expect(await statementFor('business', businessId)).toMatchObject({ balanceCents: 751, pendingCents: 0 })
+    expect(await statementFor('platform', 0)).toMatchObject({ balanceCents: 50 })
+  })
+
+  test('a share written off costs everybody their part, and the paid one can still be refunded', async () => {
+    const { tabId, businessId, staff } = await halfPaidTable()
+    expect(await settleShareOutside(slug, tabId, 2, 'written_off', staff, async () => null)).toBe('closed')
+    const balances = await outstandingBalances()
+    // What is left to hand out is exactly what Stripe collected.
+    expect(balances.reduce((sum, row) => sum + Number(row.balanceCents), 0)).toBe(1001)
+
+    const [share] = await restaurantDinePayments(slug, tabId)
+    expect(await requestDineRefund(slug, share!.id, staff)).toBe('pending')
+    expect(await allocateDineRefund(tabId, businessId, 2)).toBeNull()
+  })
+
+  test('a diner given credit for the meal is not refunded their share as well', async () => {
+    const { tabId, orderId, staff } = await halfPaidTable()
+    await settleShareOutside(slug, tabId, 2, 'paid_directly', staff, async () => null)
+    const [share] = await restaurantDinePayments(slug, tabId)
+    const payer = database.connection().query<{ customer_id: number }, [number]>('SELECT customer_id FROM dine_tab_shares WHERE id = ?').get(share!.id)!
+    database.seed('store_credits', [{
+      uuid: crypto.randomUUID(), customer_id: payer.customer_id, amount_cents: 500, currency: 'usd', order_id: orderId, reason: `Order #${orderId} approved issue credit`,
+    }])
+    expect(await requestDineRefund(slug, share!.id, staff)).toBe('credited')
+    assertDatabaseCount('dine_share_refunds', 0)
   })
 })

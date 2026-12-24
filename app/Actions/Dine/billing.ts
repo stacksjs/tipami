@@ -3,11 +3,12 @@ import process from 'node:process'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
-import { ledgerDescription } from '../Money/entry-description'
 import { sandboxKeys } from '../Payment/checkout'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { dineBill } from './bill'
+import { closeSettledTab } from './settle-outside'
 import { tableTabForCode } from './tables'
+import { recordReversalEvent } from '../Payment/reversals'
 import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId, stripeCheckoutSessionPrefix } from '../Payment/stripe-mode'
 import { localePrefixFor } from '../../Shared/locale-path'
 
@@ -18,6 +19,8 @@ type Checkout = Pick<Stripe.Checkout.Session, 'id' | 'client_reference_id' | 'me
 export interface DinePaymentProvider {
   create: (share: Share) => Promise<Checkout>
   retrieve: (checkoutId: string) => Promise<Checkout>
+  /** End an open checkout, so nobody can pay with it any more. */
+  expire: (checkoutId: string) => Promise<Checkout>
 }
 
 const checkoutLifetime = 45 * 60
@@ -27,7 +30,7 @@ export function dineBillingConfigured(): boolean {
     && /^whsec_[a-z0-9]+$/i.test(process.env.STRIPE_DINE_WEBHOOK_SECRET ?? '')
 }
 
-async function loadDineProvider(): Promise<DinePaymentProvider | null> {
+export async function loadDineProvider(): Promise<DinePaymentProvider | null> {
   if (!dineBillingConfigured())
     return null
 
@@ -60,6 +63,7 @@ async function loadDineProvider(): Promise<DinePaymentProvider | null> {
       }, { idempotencyKey: stacksIdempotencyKey('tipami.dine.share', share.uuid!, share.checkout_attempt!) })
     },
     retrieve: checkoutId => stripe.checkout.sessions.retrieve(checkoutId, { expand: ['payment_intent'] }),
+    expire: checkoutId => stripe.checkout.sessions.expire(checkoutId, { expand: ['payment_intent'] }),
   }
 }
 
@@ -78,6 +82,8 @@ async function reserveShare(tableCode: string, tabId: number, secret: string, nu
       return { reason: 'share_unavailable' } as const
     if (current.paid_at)
       return { reason: 'share_paid' } as const
+    if (current.closed_outside)
+      return { reason: 'share_closed' } as const
 
     const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
     if (current.stripe_checkout_id || (current.checkout_attempt && Number(current.checkout_expires_at) > now)) {
@@ -214,23 +220,9 @@ export async function recordDinePayment(session: Checkout) {
     const paidCents = bill.paidCents + share.amount_cents
     if (paidCents > bill.totalCents)
       throw new RangeError('Verified table payments exceed the frozen tab total.')
-    const closed = paidCents === bill.totalCents
-    await db.updateTable('tabs').set({
-      paid_cents: paidCents,
-      ...(closed ? { status: 'closed', closed_at: new Date().toISOString() } as const : {}),
-    }).where('id', '=', share.tab_id).where('status', '=', 'awaiting_payment').execute()
-
-    if (closed) {
-      const orders = await db.selectFrom('orders').where('tab_id', '=', share.tab_id)
-        .where('status', '=', 'DELIVERED').select(['id', 'business_id']).execute()
-      // A dine-in round's tip belongs to restaurant staff once their tab settles.
-      await db.updateTable('ledger_entries').set({
-        party_type: 'business',
-        party_id: Number(orders[0]!.business_id),
-        ...ledgerDescription('dine_staff_tip'),
-      }).where('order_id', 'in', orders.map(order => order.id))
-        .where('party_type', '=', 'courier').where('party_id', '=', 0).where('kind', '=', 'tip').execute()
-    }
+    await db.updateTable('tabs').set({ paid_cents: paidCents })
+      .where('id', '=', share.tab_id).where('status', '=', 'awaiting_payment').execute()
+    await closeSettledTab(share.tab_id)
     return await dineBill(share.tab_id)
   }, sqliteWriteOptions())
 }
@@ -258,6 +250,7 @@ export async function receiveDinePaymentWebhook(request: Request): Promise<Respo
     return Response.json({ ok: true })
 
   try {
+    await recordReversalEvent(event)
     if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded')
       && event.data.object.metadata?.tipamiDineAttempt) {
       const session = await provider.retrieve(event.data.object.id)
@@ -305,7 +298,7 @@ export async function dinePaymentStatus(reference: string, buyer: Buyer) {
   const status = share.paid_at ? 'paid' : column === 'checkout_attempt' ? 'returned' : 'pending'
   const refund = share.paid_at ? await db.selectFrom('dine_share_refunds').where('dine_tab_share_id', '=', share.id)
     .select(['state', 'review_reason']).executeTakeFirst() : null
-  const settled = bill.paidCents === bill.totalCents
+  const settled = bill.dueCents === 0
   const qrToken = typeof context.qr_token === 'string' ? context.qr_token : ''
   const slug = typeof context.slug === 'string' ? context.slug : ''
   return {

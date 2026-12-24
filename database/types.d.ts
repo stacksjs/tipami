@@ -1027,6 +1027,9 @@ declare module '@stacksjs/database' {
       stripe_checkout_id: string | null
       stripe_payment_id: string | null
       paid_at: number | null
+      closed_outside: "paid_directly" | "written_off" | null
+      closed_outside_at: number | null
+      user_id: number
     }
     discounts: {
       // columns
@@ -2144,6 +2147,26 @@ declare module '@stacksjs/database' {
       status: string
       image: string
       provider_id: string
+    }
+    payment_reversals: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      order_id: number
+      dine_tab_share_id: number
+      user_id: number
+      kind: "dispute" | "refund"
+      stripe_reference: string
+      stripe_payment_id: string | null
+      amount_cents: number
+      currency: string
+      status: string
+      reason: string | null
+      withdrawn_cents: number
+      evidence_due_at: number | null
+      handled_at: number | null
     }
     payment_transactions: {
       // columns

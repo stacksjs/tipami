@@ -1,7 +1,9 @@
 import { reserveOrderWalletCredit } from '../../app/Actions/Loyalty/wallet-credit'
 import { describe, expect, test } from 'bun:test'
 import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
+import { reconcileRefundedRewards } from '../../app/Actions/Loyalty/refunded-rewards'
 import { recordLoyaltyStamp } from '../../app/Actions/Loyalty/stamps'
+import { statementFor } from '../../app/Actions/Money/statements'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../../app/Actions/Order/group-split'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
@@ -156,12 +158,19 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     const shopper = { visitorToken: visitor, userId: null }
     const [readyCard] = (await buyerLoyaltyOverview(shopper)).cards
     expect(readyCard?.cardUuid).toBeTruthy()
+    // With a minimum order the reward comes off at checkout, where the order can be measured.
+    expect(await redeemLoyaltyCard('brew-house', shopper)).toMatchObject({ ok: false, status: 409 })
+    expect(readyCard).toMatchObject({ readyToRedeem: false, redeemAtCheckout: true })
+    await configureLoyaltyProgram('brew-house', { targetStamps: 3, rewardCents: 600, minOrderCents: 0 })
     const redeemed = await redeemLoyaltyCard('brew-house', shopper)
     expect(redeemed.ok).toBe(true)
     if (!redeemed.ok)
       return
 
     expect(redeemed.creditCents).toBe(600)
+    // The restaurant's promise is the restaurant's cost. The platform holds it until it is spent.
+    expect(await statementFor('business', bizId!, 'usd')).toMatchObject({ balanceCents: -600 })
+    expect(await statementFor('platform', 0, 'usd')).toMatchObject({ balanceCents: 600 })
     expect(redeemed.remainingStamps).toBe(0)
     expect((await buyerLoyaltyOverview(shopper)).cards[0]).toMatchObject({ cardUuid: readyCard!.cardUuid, stamps: 0 })
 
@@ -271,6 +280,26 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     expect(database.connection().query('SELECT order_id FROM store_credits ORDER BY id').all()).toEqual([
       { order_id: qualifyingId }, { order_id: qualifyingId },
     ])
+
+    // Refunded in full, that order was not a first paid order after all.
+    const [refund] = database.seed('order_issues', [{
+      uuid: crypto.randomUUID(), order_id: qualifyingId, customer_id: friend.customerId, category: 'missing_item', affected_items_json: '[]',
+      description: '', requested_cents: 2500, approved_cents: 2500, tax_refund_cents: 0, fee_refund_cents: 0,
+      fault_party: 'merchant', resolution_type: 'refund', risk_score: 0, status: 'refunded',
+    }])
+    const balances = async () => [
+      (await buyerLoyaltyOverview(referrer.buyer, 'usd')).walletBalanceCents,
+      (await buyerLoyaltyOverview(friend.buyer, 'usd')).walletBalanceCents,
+    ]
+    await reconcileRefundedRewards(qualifyingId)
+    await reconcileRefundedRewards(qualifyingId)
+    expect(await balances()).toEqual([0, 0])
+    expect(await redeemReferralCode(secondCode.code, friend.buyer, qualifyingId)).toMatchObject({ ok: false })
+
+    // The bank turned the refund down, so the reward stands.
+    database.connection().query(`UPDATE order_issues SET status = 'refund_failed' WHERE id = ?`).run(refund!)
+    await reconcileRefundedRewards(qualifyingId)
+    expect(await balances()).toEqual([1000, 1000])
   })
 
   test('refuses a referral between two accounts that share a card or a delivery address', async () => {

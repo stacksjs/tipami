@@ -79,10 +79,11 @@ export type DemoRef =
   | { review: number }
   | { flag: number }
   | { dineRefund: number }
+  | { reversal: number }
   | { route: number }
   | { listing: string }
 
-type IdKind = 'claim' | 'business' | 'courier' | 'order' | 'stop' | 'cancellation' | 'issue' | 'group' | 'review' | 'flag' | 'dineRefund' | 'route'
+type IdKind = 'claim' | 'business' | 'courier' | 'order' | 'stop' | 'cancellation' | 'issue' | 'group' | 'review' | 'flag' | 'dineRefund' | 'reversal' | 'route'
 
 /** For each kind owned by a business: `id` and the `business` it reaches. */
 const BUSINESS_OF: Record<Exclude<IdKind, 'claim' | 'courier'>, string> = {
@@ -97,6 +98,10 @@ const BUSINESS_OF: Record<Exclude<IdKind, 'claim' | 'courier'>, string> = {
   dineRefund: `SELECT refund.id, tabs.business_id AS business FROM dine_share_refunds AS refund
     LEFT JOIN dine_tab_shares AS share ON share.id = refund.dine_tab_share_id
     LEFT JOIN tabs ON tabs.id = share.tab_id WHERE refund.id IN`,
+  reversal: `SELECT reversal.id, COALESCE(orders.business_id, tabs.business_id) AS business FROM payment_reversals AS reversal
+    LEFT JOIN orders ON orders.id = reversal.order_id
+    LEFT JOIN dine_tab_shares AS share ON share.id = reversal.dine_tab_share_id
+    LEFT JOIN tabs ON tabs.id = share.tab_id WHERE reversal.id IN`,
   // A route is the demo's only if every order on it is; one with no stops is nobody's.
   route: `SELECT route.id, orders.business_id AS business FROM delivery_routes AS route
     LEFT JOIN delivery_stops AS stop ON stop.delivery_route_id = route.id

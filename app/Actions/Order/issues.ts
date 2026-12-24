@@ -1,5 +1,8 @@
 import { evaluateBuyerIssueRisk, faultPartyForIssue } from '@stacksjs/commerce/issues'
-import { reconcileLoyaltyStampRefund } from '../Loyalty/stamps'
+import { roundRefundedCents } from '../Dine/compensation'
+import { reconcileRefundedRewards } from '../Loyalty/refunded-rewards'
+import { paymentWasReversed } from '../Payment/reversals'
+import { recordSupportCreditLedger } from './support-refund-ledger'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
@@ -159,8 +162,10 @@ type IssueReviewReason
     | 'delivery_proof'
     | 'delivery_overdue'
     | 'dine_in_refund'
+    | 'dine_share_refunded'
+    | 'payment_reversed'
 
-const ISSUE_REVIEW_REASONS: readonly IssueReviewReason[] = ['claim_risk', 'high_value_claim', 'new_buyer', 'delivery_proof', 'delivery_overdue', 'dine_in_refund']
+const ISSUE_REVIEW_REASONS: readonly IssueReviewReason[] = ['claim_risk', 'high_value_claim', 'new_buyer', 'delivery_proof', 'delivery_overdue', 'dine_in_refund', 'dine_share_refunded', 'payment_reversed']
 
 /**
  * Why an open claim is in the operator's queue: a claim reason while it waits
@@ -190,7 +195,11 @@ function issueReviewReason(claim: {
   priorCompletedOrders: number
   deliveryReview: 'delivery_proof' | 'delivery_overdue' | null
   dineIn: boolean
+  /** Money for this order has already gone back another way. */
+  returned: 'dine_share_refunded' | 'payment_reversed' | null
 }): IssueReviewReason | null {
+  if (claim.returned)
+    return claim.returned
   if (claim.deliveryReview)
     return claim.deliveryReview
   if (claim.requestedCents >= ISSUE_HIGH_VALUE_CENTS)
@@ -309,6 +318,9 @@ async function writeOrderIssue(
     return allocation
 
   const { requestedCents, taxRefundCents, feeRefundCents, affectedItems } = allocation
+  const shareRefundCents = order.tab_id == null ? 0 : await roundRefundedCents(orderId)
+  if (shareRefundCents > 0 && requestedCents > await uncompensatedCents(orderId, Number(order.total_amount), shareRefundCents))
+    return { ok: false, status: 409, reason: t('refusals.issue_already_refunded') }
 
   // Claim history across the buyer's identity, not this one customer row: a
   // fresh browser token makes a fresh row, so per-row counts never add up.
@@ -335,6 +347,7 @@ async function writeOrderIssue(
     priorCompletedOrders: completedOrders,
     deliveryReview: delivery?.ok ? delivery.review : null,
     dineIn: String(order.order_type) === 'DINE_IN' && !input.preferCredit,
+    returned: await paymentWasReversed(orderId) ? 'payment_reversed' : shareRefundCents > 0 ? 'dine_share_refunded' : null,
   })
 
   const faultParty = faultPartyFor(input.category)
@@ -382,7 +395,11 @@ async function writeOrderIssue(
       reason: `Order #${orderId} issue credit (${input.category})`,
       order_id: orderId,
     } as never).executeTakeFirst()
-    await reconcileLoyaltyStampRefund(orderId)
+    await recordSupportCreditLedger(
+      { uuid, order_id: orderId, approved_cents: approvedCents, tax_refund_cents: taxRefundCents, fault_party: faultParty },
+      { business_id: Number(order.business_id), currency },
+    )
+    await reconcileRefundedRewards(orderId)
   }
 
   if (resolutionType === 'refund')
@@ -390,6 +407,15 @@ async function writeOrderIssue(
 
   const created = await db.selectFrom('order_issues').where('uuid', '=', uuid).selectAll().executeTakeFirstOrThrow()
   return { ok: true, issue: shapeIssue(created), customerId, businessId: Number(order.business_id) }
+}
+
+/** What is left of a round to compensate, after its table's share refunds and the claims already paid. */
+async function uncompensatedCents(orderId: number, totalCents: number, shareRefundCents: number): Promise<number> {
+  const [row] = await db.unsafe(`
+    SELECT COALESCE(SUM(approved_cents), 0) AS paid FROM order_issues
+    WHERE order_id = ? AND status NOT IN ('rejected', 'needs_review', 'credit_superseded', 'refund_superseded')
+  `, [orderId]).execute() as Array<{ paid: number }>
+  return totalCents - shareRefundCents - Number(row?.paid ?? 0)
 }
 
 export async function listOrderIssues(
@@ -547,7 +573,7 @@ export async function decideAdminOrderIssue(
     if (row.status !== 'needs_review')
       return { ok: false as const, reason: 'This issue has already been decided.' }
 
-    const order = await db.selectFrom('orders').where('id', '=', Number(row.order_id)).select(['currency', 'status']).executeTakeFirst()
+    const order = await db.selectFrom('orders').where('id', '=', Number(row.order_id)).select(['currency', 'status', 'business_id', 'tab_id', 'total_amount']).executeTakeFirst()
     if (!order || (decision !== 'reject' && ['CANCELLED', 'REFUNDED'].includes(String(order.status))))
       return { ok: false as const, reason: 'The order is closed for this decision.' }
     if (decision !== 'reject' && !await orderPaymentSettled(Number(row.order_id)))
@@ -556,6 +582,14 @@ export async function decideAdminOrderIssue(
       return { ok: false, status: 409, reason: 'Resolve the earlier card refund before approving another refund.' }
 
     const amount = decision === 'reject' ? 0 : Number(row.requested_cents ?? 0)
+    if (amount > 0 && order.tab_id != null) {
+      const orderId = Number(row.order_id)
+      // A table pays by share, so there is no order payment for this queue to refund.
+      if (decision === 'approve_refund' && !await db.selectFrom('payments').where('order_id', '=', orderId).select('id').executeTakeFirst())
+        return { ok: false, status: 409, reason: 'This was paid as part of a table bill. The restaurant can refund the share from its dine-in payments, or you can approve credit.' }
+      if (amount > await uncompensatedCents(orderId, Number(order.total_amount), await roundRefundedCents(orderId)))
+        return { ok: false, status: 409, reason: 'The restaurant has already refunded this meal on the table bill.' }
+    }
     const nextStatus = decision === 'reject' ? 'rejected' : decision === 'approve_credit' ? 'credit_issued' : 'refund_pending'
     const nextRes = decision === 'reject' ? 'rejected' : decision === 'approve_credit' ? 'credit' : 'refund'
 
@@ -577,7 +611,11 @@ export async function decideAdminOrderIssue(
         reason: `Order #${row.order_id} approved issue credit`,
         order_id: Number(row.order_id),
       } as never).executeTakeFirst()
-      await reconcileLoyaltyStampRefund(Number(row.order_id))
+      await recordSupportCreditLedger(
+        { uuid: String(row.uuid), order_id: Number(row.order_id), approved_cents: amount, tax_refund_cents: Number(row.tax_refund_cents ?? 0), fault_party: String(row.fault_party) },
+        { business_id: Number(order.business_id), currency: String(order.currency ?? 'usd') },
+      )
+      await reconcileRefundedRewards(Number(row.order_id))
     }
     else if (decision === 'approve_refund')
       await enqueueIssueRefund(issueId)

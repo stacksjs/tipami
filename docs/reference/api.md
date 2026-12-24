@@ -250,6 +250,7 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET /api/admin/cancellation-payments/by-order/{id}`, `GET /api/admin/cancellation-payments/{id}/refund-evidence` | `payments.review` | One cancellation's payment, and proof of its refund |
 | `GET /api/admin/unplaced-group-payments` | `payments.review` | Group payments whose order was never placed |
 | `GET /api/admin/wallet-transfers`, `POST .../{id}/recheck` | `payments.review` | Transfers that pay merchants for wallet credit |
+| `GET /api/admin/payment-reversals`, `POST .../{id}/handled` | `payments.review` | Card disputes and refunds made in the Stripe dashboard |
 | `GET /api/admin/destination-settlements`, `POST .../{id}/recheck` | `payments.review` | Card settlements with linked merchants |
 | `GET /api/admin/connect-transfer-balance` | `payments.review` | Platform balance available for transfers |
 | `GET /api/money/balances` | `earnings.read.all` | Outstanding ledger balances for every party |

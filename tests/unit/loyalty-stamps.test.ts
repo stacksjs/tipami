@@ -108,6 +108,7 @@ describe('punch-card stamps', () => {
 
     const orderId = seedOrder(businessId, customerId)
     expect(await recordLoyaltyStamp(orderId)).toMatchObject({ awarded: true, stamps: 1, readyToRedeem: true })
+    await configureLoyaltyProgram('stamp-shop', { targetStamps: 1, rewardCents: 500 })
     expect(await redeemLoyaltyCard('stamp-shop', { visitorToken: visitor, userId: null })).toMatchObject({ ok: true, remainingStamps: 0 })
 
     // The reward is already spent, so there is no stamp left to take back...

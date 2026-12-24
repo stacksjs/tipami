@@ -123,19 +123,12 @@ export async function reconcileLoyaltyStampRefund(orderId: number): Promise<void
   }
 }
 
-/** Re-check the stamps of every round on a dine-in tab, after one of its shares was refunded. */
-export async function reconcileTabLoyaltyStamps(tabId: number): Promise<void> {
-  const rounds = await db.selectFrom('orders').where('tab_id', '=', tabId).select('id').execute()
-  for (const round of rounds)
-    await reconcileLoyaltyStampRefund(Number(round.id))
-}
-
 /**
  * Whether the buyer has been paid back for the whole order: support reports
  * that refunded or credited every cent of the food, or, for a dine-in round,
  * every paid share of its tab refunded.
  */
-async function fullyRefunded(orderId: number): Promise<boolean> {
+export async function fullyRefunded(orderId: number): Promise<boolean> {
   const order = await db.selectFrom('orders').where('id', '=', orderId)
     .select(['subtotal_cents', 'discount_amount', 'tax_amount', 'delivery_fee', 'service_fee_cents', 'tip_amount', 'store_tip_cents', 'total_amount', 'tab_id'])
     .executeTakeFirst() as Record<string, number | null> | undefined

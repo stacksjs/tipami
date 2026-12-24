@@ -24,12 +24,13 @@ const stampEmptyTemplate = t('tipami_features.stamp_empty', { n: '{n}' })
 const redeemFailedMsg = t('tipami_features.stamps_redeem_failed')
 const loadFailedText = t('tipami_features.stamps_load_failed')
 const retryLabel = t('common.retry')
+const checkoutTemplateText = t('buyer_loyalty.redeem_at_checkout', { minimum: '{minimum}' })
 
-defineClientPayload({ slug, targetStamps, currency, redeemedMsg, stampFilledTemplate, stampEmptyTemplate, redeemFailedMsg })
+defineClientPayload({ slug, targetStamps, currency, redeemedMsg, stampFilledTemplate, stampEmptyTemplate, redeemFailedMsg, checkoutTemplateText })
 </script>
 
 <script client lang="ts">
-import { apiGet, send } from '../functions/session'
+import { apiGet, money, send } from '../functions/session'
 import { showToast } from '../functions/toast'
 
 const stampSlug = {{ slug }}
@@ -39,6 +40,7 @@ const redeemedText = {{ redeemedMsg }}
 const filledTemplate = {{ stampFilledTemplate }}
 const emptyTemplate = {{ stampEmptyTemplate }}
 const redeemFailedText = {{ redeemFailedMsg }}
+const checkoutTemplate = {{ checkoutTemplateText }}
 
 /** Each dot names its number and whether it is collected, which the fill alone only shows. */
 function stampLabel(n: number): string {
@@ -47,6 +49,7 @@ function stampLabel(n: number): string {
 
 const stamps = state(0)
 const readyToRedeem = state(false)
+const redeemAtCheckout = state('')
 const redeeming = state(false)
 const statusMsg = state('')
 const loadFailed = state(false)
@@ -72,6 +75,7 @@ async function loadCard() {
     if (mine) {
       stamps.set(Number(mine.stamps || 0))
       readyToRedeem.set(Boolean(mine.readyToRedeem))
+      redeemAtCheckout.set(mine.redeemAtCheckout ? checkoutTemplate.replace('{minimum}', money(Number(mine.minOrderCents), stampCurrency)) : '')
     }
   }
   catch {
@@ -144,7 +148,8 @@ void loadCard()
     </div>
 
     <div class="stamp-card-foot">
-      <p :if="!readyToRedeem() && !statusMsg() && !loadFailed()" class="stamp-card-hint">{{ signInHint }}</p>
+      <p :if="!readyToRedeem() && !redeemAtCheckout() && !statusMsg() && !loadFailed()" class="stamp-card-hint">{{ signInHint }}</p>
+      <p :if="redeemAtCheckout()" x-cloak class="stamp-card-hint">{{ redeemAtCheckout() }}</p>
       <p :if="statusMsg()" x-cloak class="stamp-card-ok">{{ statusMsg() }}</p>
       <button
         :if="readyToRedeem()"

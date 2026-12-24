@@ -843,6 +843,13 @@ describe('self-serve partial refunds and issue resolution', () => {
       preferCredit: true,
     })
     expect(result).toMatchObject({ ok: true, issue: { status: 'credit_issued', approvedCents: 4400 } })
+
+    // Credit costs whoever caused the problem what a refund would have, and the platform holds it until it is spent.
+    const funding = () => database.connection().query(`
+      SELECT party_type, SUM(amount_cents) AS cents FROM ledger_entries
+      WHERE order_id = ? GROUP BY party_type HAVING cents <> 0 ORDER BY party_type
+    `).all(seeded.orderId)
+    expect(funding()).toEqual([{ party_type: 'business', cents: -4400 }, { party_type: 'platform', cents: 4400 }])
   })
 
   test('rejects malformed, duplicate, and foreign line selections without creating a claim', async () => {
@@ -1179,6 +1186,34 @@ describe('dine-in rounds settle through their table tab', () => {
 
     database.connection().query(`UPDATE tabs SET status = 'closed', paid_cents = total_cents WHERE id = ?`).run(seeded.tabId)
     expect(await report()).toMatchObject({ ok: true, issue: { orderId: seeded.orderId } })
+  })
+
+  test('a round whose table share the restaurant refunded is not paid back again', async () => {
+    const seeded = await seedBuyerOrder({ orderType: 'DINE_IN', deliveryFee: 0, serviceFee: 0, taxCents: 0, tipAmount: 0, paid: false, tab: { status: 'closed', paidCents: 3000 } })
+    const [share] = database.seed('dine_tab_shares', [{
+      uuid: crypto.randomUUID(), tab_id: seeded.tabId, share_number: 1, amount_cents: 1500, currency: 'usd', paid_at: 1_700_000_000, stripe_payment_id: 'pi_share',
+    }])
+    database.seed('dine_share_refunds', [{
+      uuid: crypto.randomUUID(), dine_tab_share_id: share, state: 'refunded', requested_at: 1_700_000_100, amount_cents: 1500, currency: 'usd', allocation: JSON.stringify([{ orderId: seeded.orderId, cents: 1500 }]),
+    }])
+    const report = (items: number[], category: 'missing_item' | 'wrong_item' = 'missing_item') => reportOrderIssue(seeded.trackingToken, seeded.buyer, {
+      category, affectedItems: items.map(orderItemId => ({ orderItemId, quantity: 1 })), preferCredit: true,
+    })
+
+    // 30.00 was served and 15.00 is already back, so both dishes are more than is left.
+    expect(await report([seeded.itemA, seeded.itemOut])).toMatchObject({ ok: false, status: 409 })
+    // One dish still fits, but a person looks at it first.
+    const claim = await report([seeded.itemOut])
+    if (!claim.ok)
+      throw new Error(claim.reason)
+    expect(claim.issue.status).toBe('needs_review')
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+
+    const { id } = database.connection().query('SELECT id FROM order_issues WHERE order_id = ?').get(seeded.orderId) as { id: number }
+    // No card payment belongs to this order, so only credit can be given here.
+    expect(await decideAdminOrderIssue(id, 'approve_refund')).toMatchObject({ ok: false, status: 409 })
+    expect(await decideAdminOrderIssue(id, 'approve_credit')).toMatchObject({ ok: true })
+    assertDatabaseHas('store_credits', { order_id: seeded.orderId, amount_cents: 1400 })
   })
 
   test('reprices an unpaid round on a substitution and credits a paid one', async () => {

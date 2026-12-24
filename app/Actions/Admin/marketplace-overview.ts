@@ -7,6 +7,7 @@ import { openCancellationPaymentRows } from '../Order/cancel'
 import { unplacedGroupPaymentRows } from '../Order/group-abandonment'
 import { supportNeedsAttention, supportProcessing } from '../Order/issues'
 import { pendingDestinationRows } from '../Payment/destination-settlement'
+import { openReversalRows } from '../Payment/reversals'
 import { pendingWalletTransferRows } from '../Payment/wallet-transfer'
 import { heldReviewRows, pendingFlagRows } from '../Review/moderation'
 
@@ -34,10 +35,11 @@ export async function marketplaceOverview(scope: OverviewScope | null = null) {
       (SELECT COUNT(*) ${openCancellationPaymentRows}${only('orders.business_id')}) AS paymentReview,
       (SELECT COUNT(*) FROM (SELECT g.business_id AS business ${unplacedGroupPaymentRows}) WHERE 1 = 1${only('business')}) AS groups,
       (SELECT COUNT(*) ${pendingDestinationRows}${only('o.business_id')}) AS destination,
+      (SELECT COUNT(*) ${openReversalRows}${only('businesses.id')}) AS reversals,
       (SELECT COUNT(*) FROM order_issues WHERE (${supportProcessing})${scopedIssues}) AS processing,
       (SELECT COUNT(*) FROM claims WHERE status = 'pending') AS claims,
       (SELECT COUNT(*) ${pendingFlagRows}${only('b.id')}) + (SELECT COUNT(*) ${heldReviewRows}${only('b.id')}) AS reviewFlags
-  `).execute() as Array<{ deliveryIssues: number, orderSupport: number, paymentReview: number, groups: number, destination: number, processing: number, claims: number, reviewFlags: number }>
+  `).execute() as Array<{ deliveryIssues: number, orderSupport: number, paymentReview: number, groups: number, destination: number, reversals: number, processing: number, claims: number, reviewFlags: number }>
   // A claim belongs to its claimant, not a business, so the scope decides it by address.
   const claims = scope
     ? (await db.selectFrom('claims').where('status', '=', 'pending').select(['claimant_email']).execute() as Array<{ claimant_email: string }>)

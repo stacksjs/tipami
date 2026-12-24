@@ -12,10 +12,13 @@ export interface DineBill {
   tabId: number
   reference: string
   totalCents: number
+  /** Paid through Tipami. */
   paidCents: number
+  /** Still owed: neither paid nor closed by staff. */
+  dueCents: number
   currency: string
   mode: string
-  shares: Array<{ number: number, amountCents: number, paid: boolean, itemIds: number[] }>
+  shares: Array<{ number: number, amountCents: number, paid: boolean, closedOutside: 'paid_directly' | 'written_off' | null, itemIds: number[] }>
 }
 
 export async function dineBill(tabId: number): Promise<DineBill | null> {
@@ -27,7 +30,7 @@ export async function dineBill(tabId: number): Promise<DineBill | null> {
     return null
 
   const shares = await db.selectFrom('dine_tab_shares').where('tab_id', '=', tabId)
-    .orderBy('share_number', 'asc').select(['share_number', 'amount_cents', 'currency', 'paid_at', 'item_ids'])
+    .orderBy('share_number', 'asc').select(['share_number', 'amount_cents', 'currency', 'paid_at', 'closed_outside', 'item_ids'])
     .execute()
 
   if (!shares.length)
@@ -38,12 +41,14 @@ export async function dineBill(tabId: number): Promise<DineBill | null> {
     reference: tab.uuid,
     totalCents: Number(tab.total_cents),
     paidCents: shares.reduce((sum, share) => sum + (share.paid_at ? share.amount_cents : 0), 0),
+    dueCents: shares.reduce((sum, share) => sum + (share.paid_at || share.closed_outside ? 0 : share.amount_cents), 0),
     currency: shares[0]!.currency,
     mode: tab.split_mode,
     shares: shares.map(share => ({
       number: share.share_number,
       amountCents: share.amount_cents,
       paid: share.paid_at !== null,
+      closedOutside: share.closed_outside as DineBill['shares'][number]['closedOutside'],
       itemIds: share.item_ids ? JSON.parse(share.item_ids) as number[] : [],
     })),
   }

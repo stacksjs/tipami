@@ -699,6 +699,8 @@ table:
   error_share_claimed: Ein anderer Gast bezahlt diesen Betrag bereits.
   error_payment_pending: Stripe bestätigt diese Zahlung noch.
   error_provider_unavailable: Der Zahlungsdienst ist nicht erreichbar. Versuche es erneut.
+  share_closed: "Im Restaurant beglichen"
+  error_share_closed: "Dieser Anteil wurde vom Restaurant abgeschlossen."
 
 merchant_tabs:
   title: "Tischrechnungen"
@@ -715,6 +717,16 @@ merchant_tabs:
   close: "Leere Tischrechnung schließen"
   close_confirm: "Diese leere Tischrechnung schließen? Beim nächsten Scan wird eine neue geöffnet."
   close_unavailable: "Diese Tischrechnung enthält Vorgänge oder wurde schon geschlossen. Aktualisiere die Übersicht und versuche es erneut."
+  unpaid_shares: "Offene Anteile"
+  share: "Anteil"
+  paid_directly: "Hier bezahlt"
+  write_off: "Ausbuchen"
+  paid_directly_confirm: "Diesen Anteil als im Restaurant bezahlt abschließen? Du hast das Geld bereits, deshalb wird es von deinem Guthaben bei Tipami abgezogen."
+  write_off_confirm: "Diesen Anteil ausbuchen? Niemand bezahlt ihn, und er wird von deinen Einnahmen abgezogen."
+  share_unavailable: "Dieser Anteil ist bereits bezahlt oder abgeschlossen. Aktualisiere die Tische."
+  share_paying: "Ein Gast bezahlt diesen Anteil gerade. Versuche es in ein paar Minuten erneut."
+  share_provider_unavailable: "Stripe konnte nicht bestätigen, dass für diesen Anteil keine Zahlung offen ist. Er wurde nicht geändert. Versuche es gleich noch einmal."
+  outside: "Außerhalb von Tipami beglichen"
 
 dine_refunds:
   title: Zahlungen im Restaurant
@@ -747,6 +759,7 @@ dine_refunds:
   confirmation: Stripe hat diese Erstattung noch nicht bestätigt.
   failed: Stripe konnte die Erstattung nicht abschließen.
   buyer_failed: Die Erstattung ist fehlgeschlagen. Wende dich an das Restaurant.
+  already_credited: "Dieser Gast hat für dieses Essen bereits Tipami-Guthaben erhalten. Eine Erstattung des Anteils würde es doppelt zurückzahlen."
 
 partner:
   payouts: Auszahlungen
@@ -1551,6 +1564,16 @@ earnings:
   payout_note: "Eine Demo-Auszahlung wird im Hauptbuch gebucht."
   order_ref: "Bestellung #{id}"
   none_of_yours: Zu diesem Konto gibt es keine Abrechnung. Abrechnungen gehören zu einem Betrieb oder einem Kurier.
+  payment_dispute: "Zahlung durch Kartenreklamation einbehalten"
+  payment_dispute_returned: "Reklamierte Zahlung zurückerhalten"
+  outside_refund: "Erstattung in Stripe"
+  outside_refund_returned: "Erstattung in Stripe zurückerhalten"
+  dine_paid_directly: "Tischanteil im Restaurant bezahlt"
+  dine_written_off: "Offener Tischanteil ausgebucht"
+  support_credit: "Guthaben für ein Bestellproblem"
+  support_credit_funding: "Guthaben für ein Bestellproblem zurückgelegt"
+  stamp_card_reward: "Prämie der Stempelkarte"
+  stamp_card_funding: "Prämie der Stempelkarte zurückgelegt"
 
 account:
   sign_out_failed: Abmelden fehlgeschlagen. Versuche es erneut.
@@ -3675,6 +3698,7 @@ track_support:
   send: Senden
 
 buyer_loyalty:
+  redeem_at_checkout: "Deine Prämie wird an der Kasse ab einem Bestellwert von {minimum} abgezogen."
   order_again_title: Mit einem Tipp erneut bestellen
   reorder: Nochmal bestellen
   wallet_title: Tipami-Guthaben & Prämien
@@ -3813,6 +3837,7 @@ loyalty_errors:
   inactive: "Dieses Geschäft hat keine aktive Stempelkarte."
   collect_more: "Sammle {target} Stempel, bevor du einlöst."
   expired: "Deine Stempel sind abgelaufen."
+  redeem_at_checkout: "Die Prämie dieser Karte gilt an der Kasse ab einem Bestellwert von {minimum}."
 
 payment_errors:
   missing: "Diese Zahlung gibt es nicht."
@@ -3854,6 +3879,8 @@ claim_review:
   delivery_proof: "Der Kurier hat einen Zustellnachweis erfasst."
   delivery_overdue: "Die Bestellung ist noch unterwegs."
   dine_in_refund: "Reklamationen im Restaurant prüft immer eine Person."
+  dine_share_refunded: "Das Restaurant hat bereits einen Teil dieser Tischrechnung erstattet."
+  payment_reversed: "Die Bank des Käufers oder eine Erstattung in Stripe hat diese Zahlung bereits zurückgeholt."
 
 demo_scope:
   refused: "Der Demo-Operator darf nur mit den eigenen Orten, Bestellungen, Kurieren und Anträgen der Demo arbeiten, und mit keinem echten Geld. Hierfür braucht es eine Administratorin oder einen Administrator."
@@ -4190,6 +4217,7 @@ refusals:
   save_failed: "Das wurde nicht gespeichert. Versuche es gleich noch einmal."
   pay_not_allowed: "Du kannst diese Bestellung nicht bezahlen."
   story_empty: "Gib mindestens deinen Namen, deine Geschichte oder dein Lieblingsgericht an."
+  issue_already_refunded: "Dieses Essen wurde bereits erstattet."
 
 order_issue_push:
   received_body: "Unser Support hat deine Meldung und meldet sich bald."
@@ -4197,3 +4225,20 @@ order_issue_push:
   received_title: "Wir haben deine Meldung erhalten"
   credit_body: "Das Guthaben ist sofort in deiner Wallet."
   credit_title: "Dein Tipami-Guthaben ist da"
+
+payment_reversals:
+  title: "Reklamationen und Erstattungen in Stripe"
+  intro: "Geld, das Stripe zurückgeholt hat, ohne dass Tipami es veranlasst hat. Tipami trägt den Betrag, bis du ihn klärst."
+  empty: "Keine Reklamationen oder externen Erstattungen offen."
+  load_failed: "Reklamationen und externe Erstattungen konnten nicht geladen werden."
+  dispute: "Kartenreklamation"
+  refund: "Erstattung in Stripe"
+  held: "Vom Tipami-Guthaben abgezogen"
+  not_held: "Derzeit wird nichts einbehalten"
+  due: "In Stripe antworten bis"
+  reference: "Stripe-Referenz"
+  status: "Stripe-Status"
+  other: "Abo oder andere Zahlung"
+  handled: "Als erledigt markieren"
+  handled_confirm: "Der Eintrag verschwindet aus dieser Liste und kommt zurück, wenn Stripe eine Änderung meldet. Die Buchung bleibt bestehen."
+  unavailable: "Dieser Eintrag wurde bereits erledigt. Aktualisiere die Liste."

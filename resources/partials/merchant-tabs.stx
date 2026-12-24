@@ -33,7 +33,37 @@ import { t } from '../../app/Actions/Locale/translate'
             <span class="web-text-ink-soft">{{ t('merchant_tabs.paid') }}</span>
             <strong class="font-semibold tabular-nums">{{ dineAmount(tab.paidCents, tab.currency) }}</strong>
           </p>
+          <p :if="tab.outsideCents">
+            <span class="web-text-ink-soft">{{ t('merchant_tabs.outside') }}</span>
+            <strong class="font-semibold tabular-nums">{{ dineAmount(tab.outsideCents, tab.currency) }}</strong>
+          </p>
         </div>
+      </div>
+      <div :if="tab.unpaidShares.length" class="mt-3">
+        <h4 class="font-medium text-[14px]">{{ t('merchant_tabs.unpaid_shares') }}</h4>
+        <ul class="mt-2 space-y-2">
+          <li :for="share in tab.unpaidShares" :key="share.number" class="text-[14px]">
+            <div class="flex flex-wrap gap-2 items-center justify-between">
+              <span>{{ t('merchant_tabs.share') }} {{ share.number }} · <span class="tabular-nums">{{ dineAmount(share.amountCents, tab.currency) }}</span></span>
+              <span class="flex flex-wrap gap-2">
+                <button type="button" :disabled="closingTabBusy()" @click="askShareClose(tab.id, share.number, 'paid_directly')" class="storefront-cta-small storefront-secondary">{{ t('merchant_tabs.paid_directly') }}</button>
+                <button type="button" :disabled="closingTabBusy()" @click="askShareClose(tab.id, share.number, 'written_off')" class="storefront-cta-small storefront-secondary">{{ t('merchant_tabs.write_off') }}</button>
+              </span>
+            </div>
+            <div :if="closingShare()?.tab === tab.id && closingShare()?.number === share.number" class="mt-2 p-3 border rounded-lg web-bg-paper-raised web-border-line">
+              <p :if="closingShare()?.how === 'paid_directly'">{{ t('merchant_tabs.paid_directly_confirm') }}</p>
+              <p :if="closingShare()?.how === 'written_off'">{{ t('merchant_tabs.write_off_confirm') }}</p>
+              <p :if="closingShareError()" role="alert" class="mt-2 web-text-accent">{{ closingShareError() }}</p>
+              <div class="flex flex-wrap gap-2 mt-3">
+                <button type="button" :disabled="closingTabBusy()" @click="closeShare()" class="storefront-cta storefront-cta-small">
+                  <span :if="closingShare()?.how === 'paid_directly'">{{ t('merchant_tabs.paid_directly') }}</span>
+                  <span :if="closingShare()?.how === 'written_off'">{{ t('merchant_tabs.write_off') }}</span>
+                </button>
+                <button type="button" :disabled="closingTabBusy()" @click="closingShare.set(null)" class="storefront-cta-small storefront-secondary">{{ t('common.cancel') }}</button>
+              </div>
+            </div>
+          </li>
+        </ul>
       </div>
       <div :if="tab.hasPayments || tab.canCloseEmpty" class="flex flex-wrap gap-2 mt-3">
         <a :if="tab.hasPayments && !closingTabBusy()" href="#dine-payments" @click="showDiningPayments(tab.id)" class="storefront-cta-small storefront-secondary">{{ t('merchant_tabs.payments') }}</a>

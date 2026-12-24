@@ -1,11 +1,14 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures, stampsExpired } from '../Config/marketplace'
-import { t } from '../Locale/translate'
+import { formatMoney } from '../../Shared/money'
+import { currentLocale, t } from '../Locale/translate'
+import { ledgerDescription } from '../Money/entry-description'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { buyersShareInstrumentOrAddress, linkedBuyerCustomers } from '../Order/buyer-identity'
 import { orderPaymentSettled, settledOrderPayment } from '../Order/settled-payment'
 import { activePass } from './membership-pass'
+import { fullyRefunded } from './stamps'
 import { walletCreditBalance } from './wallet-credit'
 
 export { walletCreditBalance } from './wallet-credit'
@@ -34,7 +37,10 @@ export interface LoyaltyCardView {
   rewardCents: number
   rewardPercent: number
   minOrderCents: number
+  /** A full card whose reward can become credit now. */
   readyToRedeem: boolean
+  /** A full card with a minimum order: its reward comes off an order at checkout. */
+  redeemAtCheckout: boolean
   lifetimeRedemptions: number
 }
 
@@ -90,7 +96,7 @@ export async function redeemLoyaltyCard(
     .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
     .where('businesses.slug', '=', businessSlug)
     .where('businesses.deleted_at', 'is', null)
-    .select(['businesses.id', 'businesses.name', 'businesses.loyalty_target_stamps', 'businesses.loyalty_reward_cents', 'businesses.loyalty_reward_percent', 'businesses.features_json', 'markets.currency'] as never)
+    .select(['businesses.id', 'businesses.name', 'businesses.loyalty_target_stamps', 'businesses.loyalty_reward_cents', 'businesses.loyalty_reward_percent', 'businesses.loyalty_min_order_cents', 'businesses.features_json', 'markets.currency'] as never)
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!biz)
     return { ok: false, status: 404, reason: t('loyalty_errors.business_missing') }
@@ -103,7 +109,15 @@ export async function redeemLoyaltyCard(
   if (target <= 0 || (rewardCents <= 0 && rewardPercent <= 0))
     return { ok: false, status: 409, reason: t('loyalty_errors.inactive') }
 
-  const basisCents = Math.max(500, config.loyalty.percentageCreditBasisCents)
+  // Credit can be spent on an order of any size, so a card with a minimum is
+  // redeemed at checkout, where the order can be measured against it.
+  const currency = String(biz.currency ?? 'usd').toLowerCase()
+  const minimumCents = Number(biz.loyalty_min_order_cents ?? 0)
+  if (minimumCents > 0)
+    return { ok: false, status: 409, reason: t('loyalty_errors.redeem_at_checkout', { minimum: formatMoney(minimumCents, currency, currentLocale()) }) }
+
+  // A percentage needs an order to be a percentage of. A fixed reward is paid as promised.
+  const basisCents = rewardPercent > 0 ? Math.max(500, config.loyalty.percentageCreditBasisCents) : rewardCents
 
   return await db.transaction(async () => {
     // A buyer who ordered as a guest and signed in later has a card for each.
@@ -139,16 +153,25 @@ export async function redeemLoyaltyCard(
       updated_at: new Date().toISOString(),
     } as never).where('id', '=', Number(card.id)).execute()
 
+    const creditUuid = crypto.randomUUID()
     await db.insertInto('store_credits').values({
-      uuid: crypto.randomUUID(),
+      uuid: creditUuid,
       customer_id: Number(card.customer_id),
       business_id: Number(biz.id),
       amount_cents: creditAmount,
-      currency: String(biz.currency ?? 'usd'),
+      currency,
       reason: rewardPercent > 0
         ? `${biz.name} stamp card reward (${rewardPercent}% off)`
         : `${biz.name} punch card reward`,
     } as never).executeTakeFirst()
+    // The restaurant offers the card, so it pays for the reward. The platform
+    // holds the amount until the buyer spends it.
+    await db.insertInto('ledger_entries').values([
+      { party_type: 'business' as const, party_id: Number(biz.id), amount_cents: -creditAmount, ...ledgerDescription('stamp_card_reward') },
+      { party_type: 'platform' as const, party_id: 0, amount_cents: creditAmount, ...ledgerDescription('stamp_card_funding') },
+    ].map(row => ({
+      ...row, uuid: crypto.randomUUID(), order_id: null, kind: 'adjustment' as const, currency, external_reference: `stamp-card:${creditUuid}`,
+    }))).execute()
 
     return { ok: true as const, creditCents: creditAmount, rewardPercent, remainingStamps: remaining }
   }, sqliteWriteOptions())
@@ -266,7 +289,7 @@ async function firstReferralOrder(customerIds: number[], minimumSubtotalCents: n
 
 function priorReferralReward(customerIds: number[]) {
   return db.selectFrom('order_referrals').where('referee_customer_id', 'in', customerIds)
-    .where('status', '=', 'rewarded').select('id').executeTakeFirst()
+    .where('status', 'in', ['rewarded', 'reversed']).select('id').executeTakeFirst()
 }
 
 /**
@@ -337,7 +360,7 @@ export async function referralOverview(buyer: { visitorToken: unknown, userId: n
     })),
     // The first order is the buyer's own: one placed under a linked identity
     // means they are not new.
-    eligibleOrder: verified && order && ids.includes(Number(order.customer_id)) && currency && referralCurrency(currency) && !rewarded
+    eligibleOrder: verified && order && !await fullyRefunded(Number(order.id)) && ids.includes(Number(order.customer_id)) && currency && referralCurrency(currency) && !rewarded
       ? { id: Number(order.id), currency, businessName: String(order.businessName ?? '') }
       : null,
   }
@@ -420,7 +443,7 @@ export async function redeemReferralCode(
     if (order?.customer_id == null)
       return { ok: false as const, status: 404 as const, reason: t('referrals.order_missing') }
     const subtotal = Number(order.subtotal_cents)
-    if (order.status !== 'DELIVERED' || !Number.isSafeInteger(subtotal) || subtotal < minimum || !await orderPaymentSettled(orderId))
+    if (order.status !== 'DELIVERED' || !Number.isSafeInteger(subtotal) || subtotal < minimum || !await orderPaymentSettled(orderId) || await fullyRefunded(orderId))
       return { ok: false as const, status: 422 as const, reason: t('referrals.order_not_eligible', { minimum: (minimum / 100).toFixed(2) }) }
 
     const ref = await db.selectFrom('order_referrals').where('code', '=', cleanCode).selectAll().executeTakeFirst()
@@ -511,7 +534,8 @@ export async function buyerLoyaltyOverview(
         rewardCents: Number(r.loyalty_reward_cents ?? 0),
         rewardPercent: Number(r.loyalty_reward_percent ?? 0),
         minOrderCents: Number(r.loyalty_min_order_cents ?? 0),
-        readyToRedeem: target > 0 && stamps >= target,
+        readyToRedeem: target > 0 && stamps >= target && Number(r.loyalty_min_order_cents ?? 0) === 0,
+        redeemAtCheckout: target > 0 && stamps >= target && Number(r.loyalty_min_order_cents ?? 0) > 0,
         lifetimeRedemptions: Number(r.lifetime_redemptions ?? 0),
       })
     }

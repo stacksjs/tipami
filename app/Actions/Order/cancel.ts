@@ -141,9 +141,11 @@ export async function recordOrderCancellation(
   }
 
   // Confirmed support debits are already included in the full reversal.
-  const supportDebits = await db.selectFrom('ledger_entries').where('order_id', '=', orderId)
-    .where('kind', '=', 'refund').where('external_reference', 'like', 'support-refund:%')
-    .select(['id', 'party_type', 'party_id', 'amount_cents', 'currency']).execute()
+  const supportDebits = await db.unsafe(`
+    SELECT id, party_type, party_id, amount_cents, currency FROM ledger_entries
+    WHERE order_id = ? AND kind = 'refund'
+      AND (external_reference LIKE 'support-refund:%' OR external_reference LIKE 'support-credit:%')
+  `, [orderId]).execute() as Array<{ id: number, party_type: 'business' | 'courier' | 'platform' | 'tax', party_id: number, amount_cents: number, currency: string }>
   if (supportDebits.length) {
     await db.insertInto('ledger_entries').values(supportDebits.map(row => ({
       uuid: crypto.randomUUID(),

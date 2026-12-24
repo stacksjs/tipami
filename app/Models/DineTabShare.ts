@@ -9,6 +9,7 @@ export default defineModel({
   belongsTo: [
     { model: 'Tab', onDelete: 'restrict' },
     { model: 'Customer', onDelete: 'restrict' },
+    { model: 'User', onDelete: 'set null' },
   ],
   indexes: [
     { name: 'dine_tab_shares_tab_number_unique', columns: ['tab_id', 'share_number'], unique: true },
@@ -28,6 +29,11 @@ export default defineModel({
     stripeCheckoutId: { nullable: true, validation: { rule: schema.string().max(255) } },
     stripePaymentId: { nullable: true, validation: { rule: schema.string().max(255) } },
     paidAt: { nullable: true, validation: { rule: schema.number().min(1) } },
+    /** How staff closed a share nobody paid through Tipami: the restaurant took the money itself, or let it go. */
+    closedOutside: { nullable: true, validation: { rule: schema.enum(['paid_directly', 'written_off']) } },
+    closedOutsideAt: { nullable: true, validation: { rule: schema.number().min(1) } },
+    /** The member of staff who closed it. */
+    userId: { nullable: true, validation: { rule: schema.number().min(1) } },
   },
   dashboard: { enabled: false },
 } as const)

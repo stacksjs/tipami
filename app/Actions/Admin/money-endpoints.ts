@@ -8,6 +8,7 @@ import { t } from '../Locale/translate'
 import { unplacedGroupPayments } from '../Order/group-abandonment'
 import { connectTransferBalance } from '../Payment/connect-transfer-balance'
 import { pendingDestinationSettlements, recheckDestinationSettlement } from '../Payment/destination-settlement'
+import { markReversalHandled, openPaymentReversals } from '../Payment/reversals'
 import { pendingWalletTransfers, recheckWalletTransfer } from '../Payment/wallet-transfer'
 import { marketplacePackingHolds } from '../Csa/boxes'
 import { recheckOrderIssueRefund } from '../Order/issue-refund'
@@ -165,6 +166,28 @@ export async function postAdminDineRefundRecheck(request: RouteRequest<'/admin/d
     return response.json({ message: t('dine_refunds.unavailable') }, 409)
 
   return response.json({ data: { ok: true } }, 202)
+}
+
+export async function getAdminPaymentReversals(request: RouteRequest<'/admin/payment-reversals'>) {
+  const viewer = await viewerOf(request)
+  if (!can(viewer, 'payments.review'))
+    return refuse(viewer)
+
+  const reversals = await demoOnly(viewer, await openPaymentReversals(), reversal => ({ reversal: reversal.id }))
+  return Response.json({ data: reversals }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postAdminPaymentReversalHandled(request: RouteRequest<'/admin/payment-reversals/{id}/handled'>) {
+  const viewer = await viewerOf(request)
+  if (!viewer || !can(viewer, 'payments.review'))
+    return refuse(viewer)
+
+  const id = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { reversal: id, money: true }))
+    return demoRefusal()
+  return Number.isSafeInteger(id) && id > 0 && await markReversalHandled(id, viewer.id)
+    ? response.json({ data: { ok: true } })
+    : response.json({ message: t('payment_reversals.unavailable') }, 409)
 }
 
 export async function getAdminIssues(request: any) {

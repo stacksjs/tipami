@@ -39,6 +39,7 @@ const clientStrings = JSON.stringify({
   'table.error_share_unavailable': t('table.error_share_unavailable'),
   'table.error_share_paid': t('table.error_share_paid'),
   'table.error_share_claimed': t('table.error_share_claimed'),
+  'table.error_share_closed': t('table.error_share_closed'),
   'table.error_payment_pending': t('table.error_payment_pending'),
   'table.error_provider_unavailable': t('table.error_provider_unavailable'),
   'table.error_tab_private': t('table.error_tab_private'),
@@ -255,7 +256,8 @@ const tableLiveMoney = stripeMode() === 'live'
                 <p :if="share.itemIds.length" class="text-[13px] web-text-ink-soft">{{ itemsForShare(share).map(item => item.name).join(', ') }}</p>
               </div>
               <p :if="share.paid" class="text-[14px]">{{ t('table.paid') }}</p>
-              <button type="button" :if="!share.paid" :disabled="busy()" @click="pay(share.number)" class="justify-self-start storefront-cta storefront-cta-small">{{ t('table.pay_amount') }}</button>
+              <p :if="share.closedOutside" class="text-[14px]">{{ t('table.share_closed') }}</p>
+              <button type="button" :if="!share.paid && !share.closedOutside" :disabled="busy()" @click="pay(share.number)" class="justify-self-start storefront-cta storefront-cta-small">{{ t('table.pay_amount') }}</button>
             </li>
           </ul>
           <p :if="due() > 0" class="mt-5 text-[13px] web-text-ink-soft">{{ t(tableLiveMoney ? 'table.stripe_notice_live' : 'table.stripe_notice') }}</p>

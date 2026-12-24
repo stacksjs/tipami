@@ -700,6 +700,8 @@ table:
   error_share_claimed: Another diner is already checking out this amount.
   error_payment_pending: Stripe is still confirming this payment.
   error_provider_unavailable: The payment service is unavailable. Try again.
+  share_closed: "Settled at the restaurant"
+  error_share_closed: "That share was closed by the restaurant."
 
 merchant_tabs:
   title: "Dining tabs"
@@ -716,6 +718,16 @@ merchant_tabs:
   close: "Close empty tab"
   close_confirm: "Close this empty tab? The next scan will open a new one."
   close_unavailable: "This tab has activity or has already closed. Refresh the tabs and try again."
+  unpaid_shares: "Unpaid shares"
+  share: "Share"
+  paid_directly: "Paid here"
+  write_off: "Write off"
+  paid_directly_confirm: "Close this share as paid at the restaurant? You already hold this money, so it comes off what Tipami owes you."
+  write_off_confirm: "Write off this share? Nobody pays it, and it comes off your earnings."
+  share_unavailable: "This share is already paid or closed. Refresh the tabs."
+  share_paying: "A guest is paying this share now. Try again in a few minutes."
+  share_provider_unavailable: "Stripe could not confirm that no payment is open for this share, so it was left as it is. Try again shortly."
+  outside: "Settled outside Tipami"
 
 dine_refunds:
   title: Dine-in payments
@@ -748,6 +760,7 @@ dine_refunds:
   confirmation: Stripe has yet to confirm this refund.
   failed: Stripe could not complete the refund.
   buyer_failed: The refund failed. Contact the restaurant for help.
+  already_credited: "This guest already received Tipami credit for this meal, so refunding the share would pay it back twice."
 
 partner:
   payouts: Payouts
@@ -1553,6 +1566,16 @@ earnings:
   payout_note: "A demo payout is recorded in the ledger."
   order_ref: "Order #{id}"
   none_of_yours: There is no statement on this account. Statements belong to a business or a courier.
+  payment_dispute: "Payment held by a card dispute"
+  payment_dispute_returned: "Disputed payment returned"
+  outside_refund: "Refund made in Stripe"
+  outside_refund_returned: "Refund made in Stripe returned"
+  dine_paid_directly: "Table share paid at the restaurant"
+  dine_written_off: "Unpaid table share written off"
+  support_credit: "Credit for an order problem"
+  support_credit_funding: "Order problem credit set aside for the buyer"
+  stamp_card_reward: "Stamp card reward"
+  stamp_card_funding: "Stamp card reward set aside for the buyer"
 
 account:
   sign_out_failed: Could not sign out. Try again.
@@ -3678,6 +3701,7 @@ track_support:
   send: Send
 
 buyer_loyalty:
+  redeem_at_checkout: "Your reward comes off at checkout on orders of at least {minimum}."
   order_again_title: Order again in one tap
   reorder: Reorder
   wallet_title: Tipami wallet & rewards
@@ -3816,6 +3840,7 @@ loyalty_errors:
   inactive: "This business does not have an active punch card."
   collect_more: "Collect {target} stamps before redeeming."
   expired: "Your punch card stamps have expired."
+  redeem_at_checkout: "This card's reward applies at checkout, on an order of at least {minimum}."
 
 payment_errors:
   missing: "No such payment."
@@ -3857,6 +3882,8 @@ claim_review:
   delivery_proof: "The courier recorded proof of delivery."
   delivery_overdue: "The order is still on its way."
   dine_in_refund: "Dine-in claims are always checked by a person."
+  dine_share_refunded: "The restaurant has already refunded part of this table's bill."
+  payment_reversed: "The buyer's bank or a refund in Stripe has already taken this payment back."
 
 demo_scope:
   refused: "The demo operator can act only on the demo's own places, orders, couriers and claims, and on no real money. This one needs an administrator."
@@ -4193,6 +4220,7 @@ refusals:
   save_failed: "That did not save. Try again in a moment."
   pay_not_allowed: "Not authorized to pay for this order."
   story_empty: "Add at least your owner name, story, or favorite dish."
+  issue_already_refunded: "This meal has already been refunded."
 
 order_issue_push:
   received_body: "Our support team has received your claim and will follow up shortly."
@@ -4200,3 +4228,20 @@ order_issue_push:
   received_title: "We received your order issue"
   credit_body: "Instant Tipami credit has been added to your wallet."
   credit_title: "Your Tipami credit is ready"
+
+payment_reversals:
+  title: "Disputes and refunds made in Stripe"
+  intro: "Money Stripe took back that Tipami did not ask for. Tipami carries the amount until you settle it."
+  empty: "No disputes or outside refunds need attention."
+  load_failed: "Disputes and outside refunds could not be loaded."
+  dispute: "Card dispute"
+  refund: "Refund made in Stripe"
+  held: "Taken from the Tipami balance"
+  not_held: "Nothing is held at the moment"
+  due: "Answer in Stripe by"
+  reference: "Stripe reference"
+  status: "Stripe status"
+  other: "Subscription or other payment"
+  handled: "Mark as handled"
+  handled_confirm: "It leaves this list and returns if Stripe reports a change. The ledger entry stays."
+  unavailable: "This item was already handled. Refresh the list."

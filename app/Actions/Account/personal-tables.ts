@@ -115,6 +115,7 @@ export const HOLDS_NOTHING_PERSONAL = new Set([
   'membership_passes',
   'order_issue_reimbursements',
   'order_referrals',
+  'payment_reversals',
   'print_devices',
   'promo_redemptions',
   // The number is what keeps an opted-out phone from being texted again.

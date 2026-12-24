@@ -2,6 +2,7 @@
 import { t } from '../../app/Actions/Locale/translate'
 
 const loyaltyStripStrings = JSON.stringify({
+  'buyer_loyalty.redeem_at_checkout': t('buyer_loyalty.redeem_at_checkout', { minimum: '{minimum}' }),
   'buyer_loyalty.redeemed_notice': t('buyer_loyalty.redeemed_notice'),
   'buyer_loyalty.redeem_error': t('buyer_loyalty.redeem_error'),
   'buyer_loyalty.reorder_error': t('buyer_loyalty.reorder_error'),
@@ -18,7 +19,7 @@ import { apiGet, money, send, WALLET_CHANGED } from '../functions/session'
 const overview = state<{
   walletBalanceCents: number
   currency: string
-  cards: Array<{ cardUuid: string, businessSlug: string, businessName: string, stamps: number, targetStamps: number, rewardCents: number, readyToRedeem: boolean }>
+  cards: Array<{ cardUuid: string, businessSlug: string, businessName: string, stamps: number, targetStamps: number, rewardCents: number, minOrderCents: number, redeemAtCheckout: boolean, readyToRedeem: boolean }>
   membership: { active: boolean, monthlyCents: number, currency: string } | null
 } | null>(null)
 const shortcuts = state<Array<{ orderId: number, businessSlug: string, businessName: string, totalCents: number, currency: string, itemSummary: string }>>([])
@@ -33,6 +34,11 @@ function cardProgressLabel(card: { stamps: number, targetStamps: number, rewardC
     .replace('{stamps}', String(card.stamps))
     .replace('{target}', String(card.targetStamps))
     .replace('{reward}', money(card.rewardCents, overview()?.currency || 'usd'))
+}
+
+function redeemAtCheckoutLabel(minimumCents: number): string {
+  return say('buyer_loyalty.redeem_at_checkout', 'Your reward comes off at checkout on orders of at least {minimum}.')
+    .replace('{minimum}', money(minimumCents, overview()?.currency || 'usd'))
 }
 
 async function loadLoyaltyAndShortcuts() {
@@ -143,6 +149,7 @@ loadLoyaltyAndShortcuts()
             <p class="tabular-nums text-[12px] web-text-ink-soft">
               {{ cardProgressLabel(card) }}
             </p>
+            <p :if="card.redeemAtCheckout" class="mt-1 text-[12px]">{{ redeemAtCheckoutLabel(card.minOrderCents) }}</p>
           </div>
           <button :if="card.readyToRedeem" type="button" :disabled="busySlug() === card.businessSlug" @click="redeemCard(card.businessSlug)" class="storefront-cta storefront-cta-small">{{ t('buyer_loyalty.redeem') }}</button>
         </div>

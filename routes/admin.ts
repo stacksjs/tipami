@@ -1,6 +1,6 @@
 import { route } from '@stacksjs/router'
 import { getAdminCourierCoverage, getAdminCourierInvitationLink, getAdminCourierInvitations, getAdminDeliveryIssues, getAdminGuards, getAdminListingDetails, getAdminListingMerge, getAdminListings, getAdminMarketplaceOverview, getAdminMarkets, getAdminReviewFlags, getAdminReviewHolds, getAdminServerSetup, getClaims, postAdminCourierCoverage, postAdminCourierInvitationRevoke, postAdminCourierInvitations, postAdminDeliveryAssignmentRelease, postAdminDeliveryIssueCancel, postAdminDeliveryIssueRetry, postAdminDeliveryIssueRetryRefund, postAdminListingAction, postAdminListingDetails, postAdminListingMerge, postAdminMarketOrders, postAdminMarketplaceConfig, postAdminRestaurantHandoverRecover, postAdminReviewFlagDecide, postAdminReviewHoldDecide, postClaimDecision } from '../app/Actions/Admin/endpoints'
-import { getAdminCancellationPaymentRefundEvidence, getAdminCancellationPayments, getAdminCancellationPaymentsByOrder, getAdminConnectTransferBalance, getAdminDestinationSettlements, getAdminDineRefunds, getAdminFarmBoxHolds, getAdminIssueSettlement, getAdminIssues, getAdminUnplacedGroupPayments, getAdminWalletTransfers, postAdminCancellationPaymentRetry, postAdminDestinationSettlementRecheck, postAdminDineRefundRecheck, postAdminIssueDecide, postAdminIssueRecheck, postAdminIssueSettlementResolve, postAdminWalletTransferRecheck } from '../app/Actions/Admin/money-endpoints'
+import { getAdminCancellationPaymentRefundEvidence, getAdminCancellationPayments, getAdminCancellationPaymentsByOrder, getAdminConnectTransferBalance, getAdminDestinationSettlements, getAdminDineRefunds, getAdminFarmBoxHolds, getAdminIssueSettlement, getAdminIssues, getAdminPaymentReversals, getAdminUnplacedGroupPayments, getAdminWalletTransfers, postAdminCancellationPaymentRetry, postAdminDestinationSettlementRecheck, postAdminDineRefundRecheck, postAdminIssueDecide, postAdminIssueRecheck, postAdminIssueSettlementResolve, postAdminPaymentReversalHandled, postAdminWalletTransferRecheck } from '../app/Actions/Admin/money-endpoints'
 
 /**
  * Operations console.
@@ -39,6 +39,8 @@ route.post('/admin/destination-settlements/{id}/recheck', postAdminDestinationSe
 route.post('/admin/wallet-transfers/{id}/recheck', postAdminWalletTransferRecheck).rateLimit(60, 'minute')
 route.get('/admin/dine-refunds', getAdminDineRefunds)
 route.post('/admin/dine-refunds/{id}/recheck', postAdminDineRefundRecheck).rateLimit(60, 'minute')
+route.get('/admin/payment-reversals', getAdminPaymentReversals)
+route.post('/admin/payment-reversals/{id}/handled', postAdminPaymentReversalHandled).rateLimit(60, 'minute')
 route.get('/admin/courier-coverage', getAdminCourierCoverage)
 route.get('/admin/courier-invitations', getAdminCourierInvitations)
 route.post('/admin/courier-invitations', postAdminCourierInvitations).rateLimit(60, 'minute')

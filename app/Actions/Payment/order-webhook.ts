@@ -5,6 +5,7 @@ import { recheckSupportRefundFromWebhook, recordSupportRefundFailure } from '../
 import { recheckCancellationRefundFromWebhook, recordCancellationRefundFailure } from '../Order/refund'
 import { settleOrderPaymentEvent } from './checkout'
 import { orderStripeWebhookSecret } from './order-connect'
+import { recordReversalEvent } from './reversals'
 import { ignoredStripeEvent } from './stripe-mode'
 
 export async function receiveOrderPaymentWebhook(
@@ -47,6 +48,7 @@ export async function receiveOrderPaymentWebhook(
 
   try {
     let reconciled = true
+    await recordReversalEvent(event)
     if (event.type === 'payment_intent.succeeded'
       || event.type === 'payment_intent.canceled'
       || event.type === 'payment_intent.processing'

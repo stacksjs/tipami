@@ -699,6 +699,8 @@ table:
   error_share_claimed: Een andere gast is dit bedrag al aan het betalen.
   error_payment_pending: Stripe bevestigt deze betaling nog.
   error_provider_unavailable: De betaaldienst is niet bereikbaar. Probeer het opnieuw.
+  share_closed: "In het restaurant afgerekend"
+  error_share_closed: "Dit deel is door het restaurant afgesloten."
 
 merchant_tabs:
   title: "Tafelrekeningen"
@@ -715,6 +717,16 @@ merchant_tabs:
   close: "Lege tafelrekening sluiten"
   close_confirm: "Deze lege tafelrekening sluiten? Bij de volgende scan wordt een nieuwe geopend."
   close_unavailable: "Deze tafelrekening bevat activiteit of is al gesloten. Vernieuw de lijst en probeer het opnieuw."
+  unpaid_shares: "Openstaande delen"
+  share: "Deel"
+  paid_directly: "Hier betaald"
+  write_off: "Afschrijven"
+  paid_directly_confirm: "Dit deel afsluiten als betaald in het restaurant? Je hebt dit geld al, dus het gaat af van wat Tipami je schuldig is."
+  write_off_confirm: "Dit deel afschrijven? Niemand betaalt het en het gaat van je inkomsten af."
+  share_unavailable: "Dit deel is al betaald of afgesloten. Vernieuw de tafels."
+  share_paying: "Een gast betaalt dit deel nu. Probeer het over een paar minuten opnieuw."
+  share_provider_unavailable: "Stripe kon niet bevestigen dat er geen betaling openstaat voor dit deel. Er is niets gewijzigd. Probeer het zo opnieuw."
+  outside: "Buiten Tipami afgerekend"
 
 dine_refunds:
   title: Betalingen in het restaurant
@@ -747,6 +759,7 @@ dine_refunds:
   confirmation: Stripe heeft deze terugbetaling nog niet bevestigd.
   failed: Stripe kon de terugbetaling niet voltooien.
   buyer_failed: De terugbetaling is mislukt. Neem contact op met het restaurant.
+  already_credited: "Deze gast kreeg al Tipami-tegoed voor deze maaltijd. Het deel terugbetalen zou dubbel zijn."
 
 partner:
   payouts: Uitbetalingen
@@ -1551,6 +1564,16 @@ earnings:
   payout_note: "Een demo-uitbetaling wordt in het grootboek geboekt."
   order_ref: "Bestelling #{id}"
   none_of_yours: Bij dit account hoort geen afrekening. Afrekeningen horen bij een zaak of een koerier.
+  payment_dispute: "Betaling vastgehouden door een kaartgeschil"
+  payment_dispute_returned: "Betwiste betaling teruggekregen"
+  outside_refund: "Terugbetaling in Stripe"
+  outside_refund_returned: "Terugbetaling in Stripe teruggekregen"
+  dine_paid_directly: "Tafeldeel betaald in het restaurant"
+  dine_written_off: "Openstaand tafeldeel afgeschreven"
+  support_credit: "Tegoed voor een bestelprobleem"
+  support_credit_funding: "Tegoed voor een bestelprobleem gereserveerd"
+  stamp_card_reward: "Beloning van de stempelkaart"
+  stamp_card_funding: "Beloning van de stempelkaart gereserveerd"
 
 account:
   sign_out_failed: Uitloggen mislukt. Probeer het opnieuw.
@@ -3675,6 +3698,7 @@ track_support:
   send: Versturen
 
 buyer_loyalty:
+  redeem_at_checkout: "Je beloning gaat er bij het afrekenen af, vanaf een bestelling van {minimum}."
   order_again_title: Opnieuw bestellen met één tik
   reorder: Opnieuw bestellen
   wallet_title: Tipami-tegoed & beloningen
@@ -3813,6 +3837,7 @@ loyalty_errors:
   inactive: "Deze zaak heeft geen actieve stempelkaart."
   collect_more: "Verzamel {target} stempels voordat je inwisselt."
   expired: "Je stempels zijn verlopen."
+  redeem_at_checkout: "De beloning van deze kaart geldt bij het afrekenen, vanaf een bestelling van {minimum}."
 
 payment_errors:
   missing: "Die betaling bestaat niet."
@@ -3854,6 +3879,8 @@ claim_review:
   delivery_proof: "De koerier heeft een bezorgbewijs vastgelegd."
   delivery_overdue: "De bestelling is nog onderweg."
   dine_in_refund: "Claims in het restaurant worden altijd door een persoon bekeken."
+  dine_share_refunded: "Het restaurant heeft al een deel van deze tafelrekening terugbetaald."
+  payment_reversed: "De bank van de koper of een terugbetaling in Stripe heeft deze betaling al teruggehaald."
 
 demo_scope:
   refused: "De demo-operator kan alleen werken met de eigen plekken, bestellingen, koeriers en claims van de demo, en met geen echt geld. Hiervoor is een beheerder nodig."
@@ -4190,6 +4217,7 @@ refusals:
   save_failed: "Dat is niet opgeslagen. Probeer het zo opnieuw."
   pay_not_allowed: "Je kunt deze bestelling niet betalen."
   story_empty: "Vul minstens je naam, je verhaal of je favoriete gerecht in."
+  issue_already_refunded: "Deze maaltijd is al terugbetaald."
 
 order_issue_push:
   received_body: "Onze support heeft je melding en komt er snel op terug."
@@ -4197,3 +4225,20 @@ order_issue_push:
   received_title: "We hebben je melding ontvangen"
   credit_body: "Het tegoed staat meteen in je wallet."
   credit_title: "Je Tipami-tegoed staat klaar"
+
+payment_reversals:
+  title: "Geschillen en terugbetalingen in Stripe"
+  intro: "Geld dat Stripe terughaalde zonder dat Tipami erom vroeg. Tipami draagt het bedrag tot je het afhandelt."
+  empty: "Er zijn geen openstaande geschillen of externe terugbetalingen."
+  load_failed: "Geschillen en externe terugbetalingen konden niet worden geladen."
+  dispute: "Kaartgeschil"
+  refund: "Terugbetaling in Stripe"
+  held: "Van het Tipami-saldo gehaald"
+  not_held: "Er wordt nu niets vastgehouden"
+  due: "Reageer in Stripe voor"
+  reference: "Stripe-referentie"
+  status: "Stripe-status"
+  other: "Abonnement of andere betaling"
+  handled: "Markeren als afgehandeld"
+  handled_confirm: "Het verdwijnt uit deze lijst en komt terug als Stripe een wijziging meldt. De boeking blijft staan."
+  unavailable: "Dit is al afgehandeld. Vernieuw de lijst."

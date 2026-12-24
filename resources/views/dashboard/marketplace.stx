@@ -108,6 +108,8 @@ export const operationLabels = {
   transferUnconfirmed: t('marketplace.transfer_unconfirmed'),
   retryRefund: t('marketplace.retry_refund'),
   retryRefundConfirm: t('marketplace.retry_refund_confirm'),
+  reversalHandled: t('payment_reversals.handled'),
+  reversalHandledConfirm: t('payment_reversals.handled_confirm'),
   dineBill: t('dine_refunds.bill'),
   dineTable: t('kitchen.table'),
   dineShare: t('dine_refunds.share'),
@@ -124,6 +126,8 @@ export const operationLabels = {
     delivery_proof: t('claim_review.delivery_proof'),
     delivery_overdue: t('claim_review.delivery_overdue'),
     dine_in_refund: t('claim_review.dine_in_refund'),
+    dine_share_refunded: t('claim_review.dine_share_refunded'),
+    payment_reversed: t('claim_review.payment_reversed'),
   },
   dineRefundReasons: {
     ledger: t('dine_refunds.ledger'),
@@ -238,6 +242,7 @@ const overviewRows = [
   { section: 'deliveryIssues', label: t('marketplace.summary.deliveryIssues'), icon: 'i-hugeicons-bicycle-01' },
   { section: 'orderSupport', label: t('marketplace.summary.orderSupport'), icon: 'i-hugeicons-customer-support' },
   { section: 'paymentReview', label: t('marketplace.summary.paymentReview'), icon: 'i-hugeicons-credit-card' },
+  { section: 'reversals', target: 'paymentReview&panel=reversals', label: t('payment_reversals.title'), icon: 'i-hugeicons-credit-card-not-accept' },
   { section: 'destination', target: 'paymentReview&panel=destination', label: t('marketplace.destination_settlement_title'), icon: 'i-hugeicons-coins-01' },
   { section: 'wallet', target: 'paymentReview&panel=wallet', label: t('marketplace.wallet_transfers_title'), icon: 'i-hugeicons-money-03' },
   { section: 'groups', target: 'paymentReview&panel=groups', label: t('marketplace.groups_title'), icon: 'i-hugeicons-user-group' },
@@ -685,6 +690,17 @@ defineClientPayload({ operationLabels, serverSetupCopy, showListingConnect })
         </article>
       </div>
     </section>
+    <h3 id="marketplace-reversals" ref="reversalsHeading" tabindex="-1" class="mt-6 font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('payment_reversals.title') }}</h3>
+    <p class="mt-1 max-w-2xl text-gray-600 text-sm dark:text-gray-400">{{ t('payment_reversals.intro') }}</p>
+    <p :if="paymentPanels().reversals === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
+    <div :if="paymentPanels().reversals === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
+      <p id="marketplace-reversals-error" role="alert" class="text-red-800 text-sm dark:text-red-200">{{ t('payment_reversals.load_failed') }}</p>
+      <button type="button" class="{{ secondaryActionButton }}" aria-describedby="marketplace-reversals-error" @click="retryPaymentPanel('reversals')">{{ t('common.retry') }}</button>
+    </div>
+    <p :if="paymentPanels().reversals === 'ready' && !reversals().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('payment_reversals.empty') }}</p>
+    <div :if="paymentPanels().reversals === 'ready' && reversals().length">
+      <MarketplaceReversals :reversals="reversals()" :labels="labels" :disabled="working()" @handled="askReversalHandled($event)" />
+    </div>
     <h3 id="marketplace-dine-refunds" ref="dineInHeading" tabindex="-1" class="mt-6 font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('dine_refunds.operations_title') }}</h3>
     <p :if="paymentPanels().dineIn === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
     <div :if="paymentPanels().dineIn === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
@@ -1245,6 +1261,7 @@ import type { SupportRefundSettlement } from '../../../app/Actions/Order/support
 import type { connectTransferBalance } from '../../../app/Actions/Payment/connect-transfer-balance'
 import type { pendingDestinationSettlements } from '../../../app/Actions/Payment/destination-settlement'
 import type { merchantConnectStatus } from '../../../app/Actions/Payment/merchant-connect'
+import type { OpenReversal } from '../../../app/Actions/Payment/reversals'
 import type { pendingWalletTransfers } from '../../../app/Actions/Payment/wallet-transfer'
 import type { HeldReviewRecord, ReviewFlagRecord } from '../../../app/Actions/Review/moderation'
 import { dashboardApi, DashboardApiError } from '@stacksjs/defaults/functions/dashboard-api'
@@ -1298,7 +1315,7 @@ function showQueue(key: keyof WorkCounts) {
 const overviewEmpty = derived(() => {
   const counts = overview()
   return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.paymentReview
-    && !counts.destination && !counts.wallet && !counts.groups && !counts.dineIn
+    && !counts.reversals && !counts.destination && !counts.wallet && !counts.groups && !counts.dineIn
     && !counts.farmBoxHolds && !counts.claims && !counts.reviewFlags
 })
 
@@ -1349,7 +1366,7 @@ const cancellationOrderDraft = derived(() => cancellationOrderEdit() ?? cancella
 const cancellationLookup = state<{ state: 'loading' | 'invalid' | 'missing' | 'unavailable' | 'ready', data?: CancellationLookup } | null>(null)
 const foundCancellation = derived(() => cancellationLookup()?.data ?? null)
 let cancellationLookupRequest: AbortController | undefined
-const loadingPaymentPanels = { groups: 'loading', cancellations: 'loading', dineIn: 'loading', wallet: 'loading', destination: 'loading', balance: 'loading' } as const
+const loadingPaymentPanels = { groups: 'loading', cancellations: 'loading', dineIn: 'loading', reversals: 'loading', wallet: 'loading', destination: 'loading', balance: 'loading' } as const
 type PaymentPanel = keyof typeof loadingPaymentPanels
 const paymentPanelNames = Object.keys(loadingPaymentPanels) as PaymentPanel[]
 const paymentPanels = state<Record<PaymentPanel, 'loading' | 'ready' | 'unavailable'>>(loadingPaymentPanels)
@@ -1378,6 +1395,7 @@ const transferBalanceRows = derived(() => {
 })
 const hasNegativeTransferBalance = derived(() => transferBalanceRows().some(row => row.availableCents < 0 || row.pendingCents < 0))
 const dineRefunds = state<DineRefund[]>([])
+const reversals = state<OpenReversal[]>([])
 const farmBoxHolds = state<Awaited<ReturnType<typeof marketplacePackingHolds>>>([])
 const issueDate = new Intl.DateTimeFormat(labels.numberLocale, { dateStyle: 'medium', timeStyle: 'short' })
 const balances = state<Balance[]>([])
@@ -1400,6 +1418,7 @@ const paymentHeadings = {
   wallet: useRef('walletHeading'),
   groups: useRef('groupsHeading'),
   dineIn: useRef('dineInHeading'),
+  reversals: useRef('reversalsHeading'),
 }
 const ledgerStatementHeading = useRef('ledgerStatementHeading')
 const loadingOlder = state(false)
@@ -1851,6 +1870,9 @@ async function loadPaymentPanel(panel: PaymentPanel, controller: AbortController
         break
       case 'dineIn':
         await read<DineRefund[]>('/api/admin/dine-refunds', data => dineRefunds.set(data))
+        break
+      case 'reversals':
+        await read<OpenReversal[]>('/api/admin/payment-reversals', data => reversals.set(data))
         break
       case 'wallet':
         await read<WalletTransfer[]>('/api/admin/wallet-transfers', data => walletTransfers.set(data))
@@ -2512,6 +2534,16 @@ function askDineRefundCheck(check: DineRefund) {
     title: labels.recheckDineRefund + '?',
     label: labels.recheckDineRefund,
     description: `${details}. ${labels.recheckDineRefundConfirm}`,
+  })
+}
+
+function askReversalHandled(row: OpenReversal) {
+  mutationError.set('')
+  task.set({
+    path: `/api/admin/payment-reversals/${row.id}/handled`,
+    title: labels.reversalHandled + '?',
+    label: labels.reversalHandled,
+    description: `${row.reference} · ${amount(row.amountCents, row.currency)}. ${labels.reversalHandledConfirm}`,
   })
 }
 

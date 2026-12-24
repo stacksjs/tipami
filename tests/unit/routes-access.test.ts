@@ -54,6 +54,8 @@ describe('what is closed to a stranger', () => {
     ['GET', '/admin/destination-settlements'],
     ['POST', '/admin/destination-settlements/1/recheck'],
     ['GET', '/admin/wallet-transfers'],
+    ['GET', '/admin/payment-reversals'],
+    ['POST', '/admin/payment-reversals/1/handled'],
     ['POST', '/admin/wallet-transfers/1/recheck'],
     ['GET', '/admin/farm-box-holds'],
     ['POST', '/admin/cancellation-payments/1/retry'],

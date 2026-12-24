@@ -43,7 +43,7 @@ Each share in `dine_tab_shares` is paid independently via Stripe Checkout:
 1. A diner starts checkout for share `number` via `POST /api/tabs/{id}/shares/{number}/checkout`, which creates a Stripe Checkout session and returns `checkoutUrl`.
 2. After Stripe redirects back, `GET /api/dine-checkout/{reference}` and `POST /api/tabs/{id}/bill/status` poll payment state.
 3. The signed webhook at `POST /api/dine/billing/webhook` (verified with `STRIPE_DINE_WEBHOOK_SECRET`) records `paid_at` and the Stripe `pi_...` PaymentIntent ID on each share.
-4. When every share is paid (`paid_cents === total_cents`), the tab transitions to `closed`. Only then does `ledgerSettlement` (`app/Actions/Money/settlement.ts`) release the `DINE_IN` order's ledger rows from `pending` to `available`.
+4. When every share is settled, the tab transitions to `closed`. Only then does `ledgerSettlement` (`app/Actions/Money/settlement.ts`) release the `DINE_IN` order's ledger rows from `pending` to `available`.
 
 ## Merchant Tab Controls and Dine-In Refunds
 
@@ -51,6 +51,9 @@ From Manage (`/manage?business=<slug>`), merchants can:
 
 - Inspect all active and recent dining tabs (`GET /api/manage/{slug}/dine-tabs`).
 - Close an empty open tab (`POST /api/manage/{slug}/dine-tabs/{id}/close`) when guests scanned a code and left without ordering.
+- Close an unpaid share (`POST /api/manage/{slug}/dine-tabs/{id}/shares/{number}/close`). `paid_directly` records that the guest paid at the restaurant, so that money comes off what Tipami owes it. `written_off` takes the share off everybody's earnings. Any open Stripe checkout for the share is ended first, and a share being paid is left alone (`app/Actions/Dine/settle-outside.ts`).
 - View paid dine-in shares (`GET /api/manage/{slug}/dine-payments`) and request a refund (`POST /api/manage/{slug}/dine-payments/{id}/refund`).
 
 Dine-in refunds run asynchronously on the `dine-refunds` queue via `ReconcileDineShareRefund` (`app/Jobs/ReconcileDineShareRefund.ts`), allocating proportional ledger reversals across rounds (`app/Actions/Dine/refund-allocation.ts`). Operations can review pending or failed dine-in refunds in the Marketplace Dashboard (`GET /api/admin/dine-refunds`) and recheck Stripe status (`POST /api/admin/dine-refunds/{id}/recheck`).
+
+A diner is paid back once. A share is not refunded when its payer already received credit for the meal, and an issue report on a round whose share was refunded goes to an operator (`app/Actions/Dine/compensation.ts`).

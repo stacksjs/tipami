@@ -12,8 +12,16 @@ export interface RefundAllocation {
 /** Assign every paid cent to a ledger owner before issuing any refund. */
 export async function allocateDineRefund(tabId: number, businessId: number, shareNumber: number) {
   const bill = await dineBill(tabId)
+  return bill?.shares.every(share => share.paid || share.closedOutside) && bill.shares.some(share => share.number === shareNumber && share.paid)
+    ? await allocateShare(tabId, businessId, shareNumber)
+    : null
+}
+
+/** Which ledger owner each cent of one share belongs to. */
+export async function allocateShare(tabId: number, businessId: number, shareNumber: number): Promise<RefundAllocation[] | null> {
+  const bill = await dineBill(tabId)
   const target = bill?.shares.findIndex(share => share.number === shareNumber) ?? -1
-  if (!bill || target < 0 || bill.paidCents !== bill.totalCents || bill.shares.some(share => !share.paid))
+  if (!bill || target < 0 || bill.shares.reduce((sum, share) => sum + share.amountCents, 0) !== bill.totalCents)
     return null
 
   const rounds = await db.selectFrom('orders').where('tab_id', '=', tabId)

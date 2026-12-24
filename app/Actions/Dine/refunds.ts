@@ -2,9 +2,10 @@ import type { Stripe } from '@stacksjs/payments'
 import type { RefundAllocation } from './refund-allocation'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
-import { reconcileTabLoyaltyStamps } from '../Loyalty/stamps'
+import { reconcileTabRewards } from '../Loyalty/refunded-rewards'
 import { ledgerDescription } from '../Money/entry-description'
 import { dineBillingConfigured, verifiedDineRefundPayment } from './billing'
+import { shareAlreadyCredited } from './compensation'
 import { allocateDineRefund } from './refund-allocation'
 import type { ProviderFailure } from '../Payment/provider-error'
 import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
@@ -119,18 +120,21 @@ export async function marketplaceDineRefunds() {
     .orderBy('dine_share_refunds.state', 'desc').orderBy('dine_share_refunds.id').execute() as MarketplaceDineRefund[]
 }
 
-export async function requestDineRefund(slug: string, shareId: number, userId: number) {
+/** Null when there is no such payment; `credited` when its diner already has credit for the meal. */
+export async function requestDineRefund(slug: string, shareId: number, userId: number): Promise<'pending' | 'review' | 'refunded' | 'credited' | null> {
   return await db.transaction(async () => {
     const share = await settledShares().where('businesses.slug', '=', slug).where('dine_tab_shares.id', '=', shareId)
       .select(['dine_tab_shares.tab_id', 'tabs.business_id', 'dine_tab_shares.share_number',
-        'dine_tab_shares.amount_cents', 'dine_tab_shares.currency']).executeTakeFirst() as
-      { tab_id: number, business_id: number, share_number: number, amount_cents: number, currency: string } | undefined
+        'dine_tab_shares.amount_cents', 'dine_tab_shares.currency', 'dine_tab_shares.customer_id']).executeTakeFirst() as
+      { customer_id: number | null, tab_id: number, business_id: number, share_number: number, amount_cents: number, currency: string } | undefined
     if (!share)
       return null
 
     const prior = await findRefund('dine_tab_share_id', shareId)
     if (prior)
       return prior.state
+    if (await shareAlreadyCredited(share.tab_id, { customerId: share.customer_id, amountCents: share.amount_cents }))
+      return 'credited'
 
     const allocation = await allocateDineRefund(share.tab_id, Number(share.business_id), share.share_number)
     const refund = await db.insertInto('dine_share_refunds').values({
@@ -233,7 +237,7 @@ export async function recordDineRefundEvent(refund: Refund): Promise<void> {
       check_number: request.check_number + 1,
       updated_at: new Date().toISOString(),
     }).where('id', '=', request.id).execute()
-    await reconcileTabLoyaltyStamps(Number(share.tab_id))
+    await reconcileTabRewards(Number(share.tab_id))
   }, sqliteWriteOptions())
 }
 
@@ -316,7 +320,7 @@ export async function reconcileDineShareRefund(
         ...updated, state: 'refunded', refunded_at: Math.floor(Date.now() / 1000), review_reason: null, review_detail: null,
       }).where('id', '=', id).execute()
       if (share)
-        await reconcileTabLoyaltyStamps(Number(share.tab_id))
+        await reconcileTabRewards(Number(share.tab_id))
       return
     }
 

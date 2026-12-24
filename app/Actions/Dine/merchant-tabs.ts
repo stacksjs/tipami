@@ -8,6 +8,7 @@ interface MerchantTab extends Record<string, unknown> {
   rounds: number
   totalCents: number
   paidCents: number
+  outsideCents: number
   currency: string
   canCloseEmpty: number
 }
@@ -33,12 +34,13 @@ export async function merchantTabs(slug: string) {
         SUM(CASE WHEN orders.status NOT IN ('CANCELLED', 'REFUNDED') THEN orders.total_amount ELSE 0 END) AS total
       FROM orders JOIN visible ON visible.id = orders.tab_id GROUP BY orders.tab_id
     ), shares AS (
-      SELECT dine_tab_shares.tab_id, MIN(dine_tab_shares.currency) AS currency
+      SELECT dine_tab_shares.tab_id, MIN(dine_tab_shares.currency) AS currency,
+        SUM(CASE WHEN dine_tab_shares.closed_outside IS NOT NULL THEN dine_tab_shares.amount_cents ELSE 0 END) AS outside
       FROM dine_tab_shares JOIN visible ON visible.id = dine_tab_shares.tab_id GROUP BY dine_tab_shares.tab_id
     )
     SELECT visible.id, tables.label AS tableName, visible.status, COALESCE(rounds.active_rounds, 0) AS rounds,
       CASE WHEN visible.status = 'open' THEN COALESCE(rounds.total, 0) ELSE visible.total_cents END AS totalCents,
-      visible.paid_cents AS paidCents,
+      visible.paid_cents AS paidCents, COALESCE(shares.outside, 0) AS outsideCents,
       LOWER(COALESCE(shares.currency, rounds.currency, visible.market_currency, 'usd')) AS currency,
       visible.status = 'open' AND COALESCE(rounds.active_rounds, 0) = 0 AND shares.tab_id IS NULL AS canCloseEmpty
     FROM visible
@@ -49,12 +51,18 @@ export async function merchantTabs(slug: string) {
       COALESCE(visible.closed_at, visible.opened_at) DESC, visible.id DESC
   `, [slug]).execute() as MerchantTab[]
 
+  const awaiting = rows.filter(row => row.status === 'awaiting_payment').map(row => row.id)
+  const unpaid = awaiting.length
+    ? await db.selectFrom('dine_tab_shares').where('tab_id', 'in', awaiting).where('paid_at', 'is', null).where('closed_outside', 'is', null)
+        .orderBy('share_number', 'asc').select(['tab_id', 'share_number', 'amount_cents']).execute()
+    : []
   const settledTabs = await restaurantSettledTabIds(slug, rows.filter(row => row.status === 'closed').map(row => row.id))
   return rows.map(row => ({
     ...row,
     canCloseEmpty: Boolean(row.canCloseEmpty),
     hasPayments: settledTabs.has(row.id),
-    remainingCents: Math.max(0, row.totalCents - row.paidCents),
+    remainingCents: Math.max(0, row.totalCents - row.paidCents - row.outsideCents),
+    unpaidShares: unpaid.filter(share => share.tab_id === row.id).map(share => ({ number: share.share_number, amountCents: share.amount_cents })),
   }))
 }
 

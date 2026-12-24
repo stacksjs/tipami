@@ -35,7 +35,8 @@ const tableMessages = {
   error: t('common.error'),
   layout_saved: t('table_management.layout_saved'),
 }
-defineClientPayload({ holdCopy, heldBoxesLabel, manageLocale, tableMessages })
+const tabShareFailed = t('merchant_tabs.share_unavailable')
+defineClientPayload({ holdCopy, heldBoxesLabel, manageLocale, tableMessages, tabShareFailed })
 
 /*
  * The strings this page's own script writes, already translated.
@@ -803,6 +804,8 @@ const includeMerchantStyles = true
       const closingTab = state(0)
       const closingTabBusy = state(false)
       const closingTabFailed = state(false)
+      const closingShare = state<{ tab: number, number: number, how: 'paid_directly' | 'written_off' } | null>(null)
+      const closingShareError = state('')
 
       const tableSetup = state<ManagedTableSetup | null>(null)
       const tableDraft = state(null)
@@ -1136,6 +1139,36 @@ const includeMerchantStyles = true
         }
         catch {
           closingTabFailed.set(true)
+        }
+        finally {
+          closingTabBusy.set(false)
+        }
+      }
+
+      function askShareClose(tab: number, number: number, how: 'paid_directly' | 'written_off') {
+        closingShareError.set('')
+        closingShare.set({ tab, number, how })
+      }
+
+      async function closeShare() {
+        const share = closingShare()
+        if (!share || closingTabBusy())
+          return
+
+        closingTabBusy.set(true)
+        closingShareError.set('')
+        try {
+          const response = await send(`${diningTabsPath()}/${share.tab}/shares/${share.number}/close`, { how: share.how })
+          if (!response.ok) {
+            closingShareError.set((await response.json()).message ?? tabShareFailed)
+            return
+          }
+
+          closingShare.set(null)
+          await loadDiningTabs()
+        }
+        catch {
+          closingShareError.set(tabShareFailed)
         }
         finally {
           closingTabBusy.set(false)

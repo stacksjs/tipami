@@ -98,7 +98,9 @@ describe('a paid order', () => {
     // The food's share is the restaurant's, the tax goes back out of the tax held.
     assertDatabaseHas('ledger_entries', { order_id: placed.id, party_type: 'business', kind: 'adjustment', amount_cents: -800 })
     assertDatabaseHas('ledger_entries', { order_id: placed.id, party_type: 'tax', kind: 'adjustment', amount_cents: -80 })
-    expect(ledger(placed.id)).toBe(before.total_amount - 880)
+    // Nothing has left yet: the platform holds the credit until the buyer spends it.
+    assertDatabaseHas('ledger_entries', { order_id: placed.id, party_type: 'platform', kind: 'adjustment', amount_cents: 880 })
+    expect(ledger(placed.id)).toBe(before.total_amount)
   })
 
   test('takes no tax out of the tax account where prices include it', async () => {
@@ -106,7 +108,7 @@ describe('a paid order', () => {
     const placed = await order(menu, { paid: true })
     expect(await agree(placed, placed.items[0]!, menu.soup)).toMatchObject({ creditIssuedCents: 800 })
     expect(database.connection().query(`SELECT party_type, amount_cents FROM ledger_entries WHERE order_id = ? AND external_reference LIKE 'substitution:%'`).all(placed.id))
-      .toEqual([{ party_type: 'business', amount_cents: -800 }])
+      .toEqual([{ party_type: 'business', amount_cents: -800 }, { party_type: 'platform', amount_cents: 800 }])
   })
 
   test('gives back a discounted dish at the discounted price', async () => {

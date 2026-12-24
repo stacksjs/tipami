@@ -1,4 +1,5 @@
 import { db } from '@stacksjs/database/runtime'
+import { ledgerDescription } from '../Money/entry-description'
 
 interface RefundAllocation {
   uuid: string
@@ -13,8 +14,26 @@ interface RefundOrder {
   currency: string
 }
 
-function supportReference(uuid: string, part: string) {
-  return `support-refund:${uuid}:${part}`
+function supportReference(uuid: string, part: string, prefix = 'support-refund') {
+  return `${prefix}:${uuid}:${part}`
+}
+
+/**
+ * Credit given for a problem costs whoever caused it what a refund would have.
+ * The platform holds the amount until the buyer spends it, when an order's
+ * `checkout_wallet_funding` row takes it out again.
+ */
+export async function recordSupportCreditLedger(issue: RefundAllocation, order: RefundOrder): Promise<void> {
+  const entries = supportRefundLedgerEntries(issue, order, issue.approved_cents)
+  await db.insertInto('ledger_entries').values(entries.map((entry) => {
+    const part = entry.external_reference.split(':').at(-1)!
+    return {
+      ...entry,
+      uuid: crypto.randomUUID(),
+      ...ledgerDescription(part === 'wallet' ? 'support_credit_funding' : 'support_credit'),
+      external_reference: supportReference(issue.uuid, part, 'support-credit'),
+    }
+  })).execute()
 }
 
 export function supportRefundLedgerEntries(issue: RefundAllocation, order: RefundOrder, walletCents: number) {

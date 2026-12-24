@@ -247,7 +247,7 @@ describe('operations over HTTP', () => {
     const summary = await route.handleRequest(new Request(`http://localhost${overview}`, { headers: operator }))
     expect(summary?.headers.get('cache-control')).toBe('private, no-store')
     expect((await read(summary)).body.data).toEqual({
-      deliveryIssues: 0, orderSupport: 3, paymentReview: 0, groups: 0, dineIn: 0, wallet: 0, destination: 0, processing: 0, farmBoxHolds: 0, claims: 0, reviewFlags: 0,
+      deliveryIssues: 0, orderSupport: 3, paymentReview: 0, groups: 0, dineIn: 0, wallet: 0, destination: 0, processing: 0, farmBoxHolds: 0, claims: 0, reviewFlags: 0, reversals: 0,
     })
     expect((await get(queue)).status).toBe(401)
     expect((await get(queue, merchant)).status).toBe(403)

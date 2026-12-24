@@ -1,0 +1,47 @@
+<script server>
+/**
+ * Card disputes, and refunds somebody made in the Stripe dashboard, on the
+ * payment review tab of the marketplace console.
+ *
+ * Client props: `reversals` (openPaymentReversals rows), `labels` (the
+ * console's labels), `disabled`. Emits `handled` with the row; the page asks
+ * to confirm.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { OpenReversal } from '../../app/Actions/Payment/reversals'
+import { ledgerAmount } from '../functions/ledger'
+
+const reversals = useReactiveProp<OpenReversal[]>('reversals', [])
+const disabled = useReactiveProp('disabled', false)
+const labels = useReactiveProp('labels', { numberLocale: 'en', orderReference: '' })
+const emit = defineEmits(['handled'])
+
+const dueDate = derived(() => new Intl.DateTimeFormat(labels().numberLocale, { dateStyle: 'medium', timeStyle: 'short' }))
+</script>
+
+<div class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
+  <article :for="row in reversals()" :key="row.id" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
+    <div class="min-w-0 text-gray-700 text-sm dark:text-gray-300">
+      <h4 class="font-medium text-base text-gray-900 dark:text-white">
+        <span :if="row.kind === 'dispute'">{{ t('payment_reversals.dispute') }}</span>
+        <span :if="row.kind === 'refund'">{{ t('payment_reversals.refund') }}</span>
+        · {{ ledgerAmount(row.amountCents, row.currency, labels().numberLocale) }}
+      </h4>
+      <p class="mt-1">
+        <span :if="row.businessName">{{ row.businessName }} · </span>
+        <span :if="row.orderId">{{ labels().orderReference.replace('{id}', String(row.orderId)) }}</span>
+        <span :if="row.tabId">{{ t('dine_refunds.bill') }} #{{ row.tabId }}</span>
+        <span :if="!row.orderId && !row.tabId">{{ t('payment_reversals.other') }}</span>
+      </p>
+      <p :if="row.withdrawnCents > 0" class="mt-1">{{ t('payment_reversals.held') }}: <span class="font-medium tabular-nums">{{ ledgerAmount(row.withdrawnCents, row.currency, labels().numberLocale) }}</span></p>
+      <p :if="row.withdrawnCents === 0" class="mt-1">{{ t('payment_reversals.not_held') }}</p>
+      <p :if="row.evidenceDueAt" class="mt-1 font-medium text-gray-900 dark:text-white">{{ t('payment_reversals.due') }} {{ dueDate().format(new Date((row.evidenceDueAt ?? 0) * 1000)) }}</p>
+      <p class="mt-1 break-words text-gray-600 dark:text-gray-400">{{ t('payment_reversals.status') }}: <code>{{ row.status }}</code><span :if="row.reason"> · <code>{{ row.reason }}</code></span></p>
+      <p class="mt-1 break-all text-gray-600 dark:text-gray-400">{{ t('payment_reversals.reference') }}: <code>{{ row.reference }}</code></p>
+    </div>
+    <Button variant="secondary" :disabled="disabled()" @click="emit('handled', row)">{{ t('payment_reversals.handled') }}</Button>
+  </article>
+</div>

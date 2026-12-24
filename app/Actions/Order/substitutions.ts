@@ -350,8 +350,9 @@ async function recordCredit(subject: Subject, substitutionId: number, credit: { 
   const taxAdded = amounts.totalCents - amounts.tipCents - amounts.storeTipCents
     > amounts.subtotalCents - amounts.discountCents + amounts.deliveryFeeCents + amounts.serviceFeeCents
   const taxCents = taxAdded ? credit.taxCents : 0
-  for (const [party_type, party_id, cents] of [['business', Number(order.business_id), credit.creditCents - taxCents], ['tax', 0, taxCents]] as const) {
-    if (cents <= 0)
+  // The platform holds the credit until the buyer spends it.
+  for (const [party_type, party_id, cents] of [['business', Number(order.business_id), credit.creditCents - taxCents], ['tax', 0, taxCents], ['platform', 0, -credit.creditCents]] as const) {
+    if (cents === 0)
       continue
     await db.insertInto('ledger_entries').values({
       uuid: crypto.randomUUID(),

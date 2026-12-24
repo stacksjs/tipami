@@ -83,7 +83,7 @@ export function createTableSession(state: <T>(initial: T) => Signal<T>, focusBil
   const numberedRounds = () => session()?.rounds.map((round, index) => ({ ...round, number: index + 1 })) ?? []
   const orderedItems = () => numberedRounds().flatMap(round => round.items)
   const seatOptions = () => Array.from({ length: diners() }, (_, index) => index + 1)
-  const due = () => bill() ? bill()!.totalCents - bill()!.paidCents : 0
+  const due = () => bill()?.dueCents ?? 0
   const served = () => Boolean(session()?.rounds.length && session()!.rounds.every(round => round.status === 'DELIVERED'))
   const itemsForShare = (share: DineBill['shares'][number]) => orderedItems().filter(item => share.itemIds.includes(item.id))
 
@@ -260,7 +260,7 @@ export function createTableSession(state: <T>(initial: T) => Signal<T>, focusBil
       const response = await send(`/api/tabs/${current.tabId}/shares/${number}/checkout`, { tableCode: token() })
       const { data, code } = await response.json()
       if (!response.ok) {
-        if (code === 'share_paid' || code === 'payment_pending')
+        if (code === 'share_paid' || code === 'share_closed' || code === 'payment_pending')
           await refreshBill()
         reportError(code)
         return
@@ -286,12 +286,12 @@ export function createTableSession(state: <T>(initial: T) => Signal<T>, focusBil
 
   function receiptBalance() {
     const current = receipt()?.bill
-    return current ? current.totalCents - current.paidCents : null
+    return current ? current.dueCents : null
   }
 
   function awaitingOtherDiners() {
     const current = receipt()
-    return current?.status === 'paid' && current.bill.paidCents < current.bill.totalCents
+    return current?.status === 'paid' && current.bill.dueCents > 0
   }
 
   return { ...signals, prepare, awaitingOtherDiners, receiptBalance, load, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners }

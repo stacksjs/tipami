@@ -22,11 +22,11 @@ const unsettledDineOrder = `
     AND NOT EXISTS (
       SELECT 1 FROM tabs AS tab
       WHERE tab.id = dine_order.tab_id AND tab.business_id = dine_order.business_id
-        AND tab.status = 'closed' AND tab.total_cents > 0 AND tab.paid_cents = tab.total_cents
+        AND tab.status = 'closed' AND tab.total_cents > 0
         AND tab.total_cents = (
           SELECT SUM(share.amount_cents) FROM dine_tab_shares AS share
-          WHERE share.tab_id = tab.id AND share.paid_at IS NOT NULL
-            AND substr(share.stripe_payment_id, 1, 3) = 'pi_' AND share.currency = lower(dine_order.currency)
+          WHERE share.tab_id = tab.id AND share.currency = lower(dine_order.currency)
+            AND (share.closed_outside IS NOT NULL OR (share.paid_at IS NOT NULL AND substr(share.stripe_payment_id, 1, 3) = 'pi_'))
         )
     )
     AND NOT EXISTS (

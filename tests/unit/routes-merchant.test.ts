@@ -752,12 +752,18 @@ describe('merchants over HTTP', () => {
     expect((await post(`${path}/${empty}/close`, {}, other)).status).toBe(403)
     const { data } = (await get(path, owner)).body
     expect(data).toMatchObject([
-      { id: paying, tableName: 'Patio', status: 'awaiting_payment', rounds: 1, totalCents: 1901, paidCents: 951, remainingCents: 950, currency: 'eur', canCloseEmpty: false, hasPayments: false },
+      { id: paying, tableName: 'Patio', status: 'awaiting_payment', rounds: 1, totalCents: 1901, paidCents: 951, remainingCents: 950, currency: 'eur', canCloseEmpty: false, hasPayments: false, outsideCents: 0, unpaidShares: [{ number: 2, amountCents: 950 }] },
       { id: ordering, tableName: 'Garden', status: 'open', rounds: 1, totalCents: 1490, remainingCents: 1490, currency: 'eur', canCloseEmpty: false },
       { id: empty, tableName: 'Window', status: 'open', rounds: 0, remainingCents: 0, currency: 'eur', canCloseEmpty: true },
       { id: closed, tableName: 'Bar', status: 'closed', paidCents: 2000, remainingCents: 0, currency: 'eur', canCloseEmpty: false, hasPayments: true },
     ])
     expect(JSON.stringify(data)).not.toContain(emptyCode)
+    // The unpaid share was paid in cash: only this restaurant's staff can say so, once.
+    const share = `${path}/${paying}/shares/2/close`
+    expect((await post(share, { how: 'paid_directly' })).status).toBe(401)
+    expect((await post(share, { how: 'paid_directly' }, other)).status).toBe(403)
+    expect((await post(share, { how: 'free' }, owner)).status).toBe(422)
+    expect((await post(`${path}/${paying}/shares/1/close`, { how: 'written_off' }, owner)).status).toBe(409)
     for (const id of [ordering, paying, closed])
       expect((await post(`${path}/${id}/close`, {}, owner)).status).toBe(409)
     expect((await post(`${path}/${empty}/close`, {}, owner)).status).toBe(200)
