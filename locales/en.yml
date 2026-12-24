@@ -2215,6 +2215,7 @@ group_order:
   stop_card: "Cancel card setup"
   back_menu: "Back to menu"
   unavailable: "Couldn’t load your bill. Open the invitation in the browser you used to join."
+  not_updating: "This bill could not be updated just now. We’ll keep trying."
   again: "Try again"
   collect: "Pickup"
   deliver: "Delivery"

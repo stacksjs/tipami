@@ -2212,6 +2212,7 @@ group_order:
   stop_card: "Kaartinvoer annuleren"
   back_menu: "Terug naar menu"
   unavailable: "Rekening niet beschikbaar. Open de uitnodiging in de browser waarmee je hebt meegedaan."
+  not_updating: "Deze rekening kon nu niet worden bijgewerkt. We blijven het proberen."
   again: "Opnieuw proberen"
   collect: "Afhalen"
   deliver: "Bezorging"

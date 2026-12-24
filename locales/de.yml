@@ -2212,6 +2212,7 @@ group_order:
   stop_card: "Karteneingabe abbrechen"
   back_menu: "Zurück zur Speisekarte"
   unavailable: "Rechnung nicht verfügbar. Öffne die Einladung im Browser, mit dem du beigetreten bist."
+  not_updating: "Diese Rechnung ließ sich gerade nicht aktualisieren. Wir versuchen es weiter."
   again: "Erneut versuchen"
   collect: "Abholung"
   deliver: "Lieferung"
