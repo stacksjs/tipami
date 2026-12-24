@@ -54,6 +54,7 @@ const clientStrings = JSON.stringify({
   'admin.something_wrong': t('admin.something_wrong'),
   'admin.put_back': t('admin.put_back'),
   'admin.take_down': t('admin.take_down'),
+  'admin.update_failed': t('admin.update_failed'),
   'type.restaurant': t('type.restaurant'),
   'type.cafe': t('type.cafe'),
   'type.farm': t('type.farm'),
@@ -185,9 +186,11 @@ const includeMerchantStyles = true
               <button
                 type="button"
                 @click="setHidden(row.slug, !row.hidden)"
-                class="pill"
+                class="!min-h-11 pill"
+                :disabled="changing().includes(row.slug)"
+                :aria-busy="changing().includes(row.slug) ? 'true' : 'false'"
                 :aria-pressed="row.hidden ? 'true' : 'false'"
-              >{{ row.hidden ? say('admin.put_back', 'Put it back') : say('admin.take_down', 'Take it down') }}</button>
+              >{{ changing().includes(row.slug) ? say('common.loading', 'Loading…') : row.hidden ? say('admin.put_back', 'Put it back') : say('admin.take_down', 'Take it down') }}</button>
             </div>
           </div>
         </section>
@@ -204,6 +207,7 @@ const includeMerchantStyles = true
       import { useDebounce } from '@stacksjs/stx/composables/use-timer'
       import { placePath } from '../functions/activity'
       import { checkedGuardReport } from '../functions/demo-checks'
+      import { failureReason } from '../functions/failure'
       import { localPath } from '../functions/local-path'
       import { say } from '../functions/i18n'
       import { apiGet, may, me, send } from '../functions/session'
@@ -277,7 +281,8 @@ const includeMerchantStyles = true
       let active = true
       const scheduleListings = useDebounce(loadListings, 250)
       let listingsController: AbortController | null = null
-      const togglingSlugs = new Set<string>()
+      /** The listings whose change is on its way, by slug. */
+      const changing = state<string[]>([])
 
       onDestroy(() => {
         active = false
@@ -369,26 +374,26 @@ const includeMerchantStyles = true
       }
 
       async function setHidden(slug: string, hidden: boolean) {
-        if (togglingSlugs.has(slug))
+        if (changing().includes(slug))
           return
-        togglingSlugs.add(slug)
+        changing.update(list => [...list, slug])
+        error.set('')
         try {
           const response = await send(`/api/admin/listings/${encodeURIComponent(slug)}/${hidden ? 'hide' : 'restore'}`)
 
           if (!response.ok) {
-            const body = await response.json().catch(() => ({}))
-            error.set(body.message || 'Could not update listing status.')
+            error.set(await failureReason(response, say('admin.update_failed', 'Could not update the listing. Please try again.')))
             return
           }
 
-          error.set('')
-          void searchListings(false)
+          // Busy until the list shows the change, so the button never offers it twice.
+          await searchListings(false)
         }
         catch {
-          error.set('Could not update listing status.')
+          error.set(say('admin.update_failed', 'Could not update the listing. Please try again.'))
         }
         finally {
-          togglingSlugs.delete(slug)
+          changing.update(list => list.filter(entry => entry !== slug))
         }
       }
 
