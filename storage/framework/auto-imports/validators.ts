@@ -5,15 +5,21 @@
 // validator modules eagerly at runtime.
 export const validators = {
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
+  'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
+  'TrimmedText': '../../../app/Validators/TrimmedText.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
 } as const
 
 export interface ValidatorTypeMap {
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
+  'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
+  'TrimmedText': typeof import('../../../app/Validators/TrimmedText.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
 }
 
 export type DefaultValidatorAliases = typeof import('@stacksjs/defaults/app/Validators.ts')['default']
-export type AppValidatorAliases = Record<never, never>
+export type AppValidatorAliases = typeof import('../../../app/Validators.ts')['default']

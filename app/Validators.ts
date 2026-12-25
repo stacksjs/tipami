@@ -1,0 +1,11 @@
+import { defineValidators } from '@stacksjs/validation'
+
+/**
+ * Application validator aliases (merges over framework defaults in
+ * `storage/framework/defaults/app/Validators.ts`).
+ */
+export default defineValidators({
+  'email': 'NormalizedEmail',
+  'positive-id': 'PositiveIntId',
+  'trimmed-text': 'TrimmedText',
+})
