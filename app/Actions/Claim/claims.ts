@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { db, parseSqlDateTime, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { mail } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { BUSINESS_TYPES } from '../../Validators/BusinessType'
 import type { Viewer } from '../Account/access'
 import { mayActOn, mayApproveClaim } from '../Account/demo-scope'
 import { hidesAddress, publicAddress } from '../Business/privacy'
@@ -66,7 +68,7 @@ export interface NewBusinessClaimInput {
 
 const VALID_INTENTS = new Set<ClaimIntent>(['claim_manage', 'claim_orders', 'update_info', 'remove_listing'])
 const VALID_ROLES = new Set<ClaimRole>(['owner', 'manager', 'chef', 'representative'])
-const ALLOWED_TYPES = new Set(['restaurant', 'cafe', 'bakery', 'bar', 'home_kitchen', 'farm', 'grocery'])
+const ALLOWED_TYPES = new Set<string>(BUSINESS_TYPES)
 const FREE_MAIL_DOMAINS = new Set([
   'gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'live.com',
   'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'web.de', 'gmx.de',
@@ -354,8 +356,6 @@ export async function submitClaim(input: ClaimInput): Promise<SubmitClaimResult>
     if (Number(business.is_partner) === 1)
       return refusal('already_partner', { name: business.name })
 
-    const name = String(input.claimantName ?? '').trim().slice(0, 120)
-    const email = String(input.claimantEmail ?? '').trim().slice(0, 200)
     const message = String(input.message ?? '').trim().slice(0, 1800)
     const role = normalizeRole(input.role)
     const intent = normalizeIntent(input.intent)
@@ -365,11 +365,25 @@ export async function submitClaim(input: ClaimInput): Promise<SubmitClaimResult>
     if (Number(business.is_claimed ?? 0) === 1 && (intent === 'claim_manage' || intent === 'claim_orders'))
       return refusal('already_claimed', { name: business.name })
 
-    if (name.length < 2)
-      return refusal('name_required')
+    const checked = await validateActionPayload(
+      {
+        claimantName: String(input.claimantName ?? '').trim().slice(0, 120),
+        claimantEmail: String(input.claimantEmail ?? '').trim().slice(0, 200),
+      },
+      {
+        claimantName: 'trimmed-text:2,120',
+        claimantEmail: 'email',
+      },
+    )
 
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    if (!checked.valid) {
+      if (checked.errors.claimantName)
+        return refusal('name_required')
       return refusal('email_invalid')
+    }
+
+    const name = String(checked.validated.claimantName)
+    const email = String(checked.validated.claimantEmail)
 
     // Only a claim somebody confirmed from their inbox holds the listing.
     // Otherwise one made-up address would keep the real owner out for good.
@@ -591,30 +605,46 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10, op
  */
 export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): Promise<SubmitClaimResult> {
   const locale = requestLocale()
-  const businessName = String(input.businessName ?? '').trim().slice(0, 100)
+  const checked = await validateActionPayload(
+    {
+      businessName: String(input.businessName ?? '').trim().slice(0, 100),
+      city: String(input.city ?? '').trim().slice(0, 100),
+      claimantName: String(input.claimantName ?? '').trim().slice(0, 120),
+      claimantEmail: String(input.claimantEmail ?? '').trim().slice(0, 200),
+    },
+    {
+      businessName: 'trimmed-text:2,100',
+      city: 'trimmed-text:2,100',
+      claimantName: 'trimmed-text:2,120',
+      claimantEmail: 'email',
+    },
+  )
+
+  if (!checked.valid) {
+    if (checked.errors.businessName)
+      return refusal('business_name_required')
+    if (checked.errors.city)
+      return refusal('city_required')
+    if (checked.errors.claimantName)
+      return refusal('name_required')
+    return refusal('email_invalid')
+  }
+
+  const businessName = String(checked.validated.businessName)
   const rawType = String(input.businessType ?? 'restaurant').trim().toLowerCase()
   const type = ALLOWED_TYPES.has(rawType) ? rawType : 'restaurant'
   const cuisine = String(input.cuisine ?? '').trim().slice(0, 120)
   const address = String(input.address ?? '').trim().slice(0, 240)
-  const city = String(input.city ?? '').trim().slice(0, 100)
+  const city = String(checked.validated.city)
   const postalCode = String(input.postalCode ?? '').trim().slice(0, 30)
-  const claimantName = String(input.claimantName ?? '').trim().slice(0, 120)
-  const claimantEmail = String(input.claimantEmail ?? '').trim().slice(0, 200)
+  const claimantName = String(checked.validated.claimantName)
+  const claimantEmail = String(checked.validated.claimantEmail)
   const phone = String(input.phone ?? '').trim().slice(0, 40)
   const website = sanitizeWebsiteUrl(input.website)
   const role = normalizeRole(input.role)
   // A place that is not listed can only be claimed; there is nothing to correct or remove.
   const intent = normalizeIntent(input.intent) === 'claim_manage' ? 'claim_manage' : 'claim_orders'
   const message = String(input.message ?? '').trim().slice(0, 1600)
-
-  if (businessName.length < 2)
-    return refusal('business_name_required')
-  if (city.length < 2)
-    return refusal('city_required')
-  if (claimantName.length < 2)
-    return refusal('name_required')
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(claimantEmail))
-    return refusal('email_invalid')
 
   const defaults = countryDefaultsFor(input.countryCode)
   const rawLat = Number(input.latitude)

@@ -46502,8 +46502,7 @@
                 "type": "object",
                 "properties": {
                   "email": {
-                    "type": "string",
-                    "format": "email"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -46511,7 +46510,7 @@
                 ]
               },
               "example": {
-                "email": "user@example.com"
+                "email": "example"
               }
             }
           }

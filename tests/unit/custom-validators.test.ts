@@ -104,4 +104,37 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
       validateActionPayload({ code: 'abc' }, { code: failingValidator }),
     ).rejects.toThrow('database connection lost')
   })
+
+  test('BusinessType normalizes case and rejects unknown categories while honoring optional PATCH omission', async () => {
+    const ok = await validateActionPayload({ type: '  Home_Kitchen ' }, { type: 'business-type' })
+    expect(ok.valid).toBe(true)
+    expect(ok.validated.type).toBe('home_kitchen')
+
+    const bad = await validateActionPayload({ type: 'spaceship' }, { type: 'business-type' })
+    expect(bad.valid).toBe(false)
+
+    const omitted = await validateActionPayload(
+      {},
+      { type: { rule: schema.string(), validator: 'business-type' } },
+    )
+    expect(omitted.valid).toBe(true)
+  })
+
+  test('WebsiteUrl prepends https:// when omitted, rejects invalid hosts/schemes, and skips omitted PATCH fields', async () => {
+    const bare = await validateActionPayload({ website: '  nonnapia.example.org/menu  ' }, { website: 'website-url' })
+    expect(bare.valid).toBe(true)
+    expect(bare.validated.website).toBe('https://nonnapia.example.org/menu')
+
+    const badScheme = await validateActionPayload({ website: 'javascript:alert(1)' }, { website: 'website-url' })
+    expect(badScheme.valid).toBe(false)
+
+    const noDot = await validateActionPayload({ website: 'http://localhost' }, { website: 'website-url' })
+    expect(noDot.valid).toBe(false)
+
+    const omitted = await validateActionPayload(
+      {},
+      { website: { rule: schema.string(), validator: 'website-url' } },
+    )
+    expect(omitted.valid).toBe(true)
+  })
 })

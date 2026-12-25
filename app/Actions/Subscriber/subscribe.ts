@@ -1,6 +1,7 @@
 import { log } from '@stacksjs/logging'
-import { emailAddress, lists, signConfirmationToken, subscribe as joinList } from '@stacksjs/newsletter'
+import { lists, signConfirmationToken, subscribe as joinList } from '@stacksjs/newsletter'
 import { rateLimit } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { sendSubscriptionConfirmRequest } from '@stacksjs/defaults/app/Mail/SubscriptionConfirmRequest'
 import { t } from '../Locale/translate'
 
@@ -73,10 +74,15 @@ async function mayMailAddress(email: string): Promise<boolean> {
 }
 
 export async function subscribe(rawEmail: unknown, rawSource: unknown): Promise<SubscribeResult> {
-  const email = emailAddress(rawEmail)
+  const checked = await validateActionPayload(
+    { email: typeof rawEmail === 'string' ? rawEmail : '' },
+    { email: 'email' },
+  )
 
-  if (!email)
+  if (!checked.valid)
     return { ok: false, error: t('refusals.email_invalid') }
+
+  const email = String(checked.validated.email)
 
   // An unrecognised source is recorded as unknown rather than rejected: it is
   // our own field for our own diagnostics, and it should never be the reason
