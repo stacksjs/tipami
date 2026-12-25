@@ -114,7 +114,8 @@ try {
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(retry)}))`), false)
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-refresh-fixture` })
-  const headline = () => cdp.evaluate<string>(`document.querySelector('#main-content h1')?.textContent.trim()`)
+  // The page arrives with every state in its markup, hidden until its script starts, so read only what is on screen.
+  const headline = () => cdp.evaluate<string>(`Array.from(document.querySelectorAll('#main-content h1')).find(node => node.getClientRects().length)?.textContent.trim()`)
   const confirmed = await waitFor(headline, 12_000, { label: 'the initial tracked order is visible' })
   await waitFor(() => cdp.evaluate('window.trackingFixture?.reads >= 2'), 12_000, { label: 'the next tracking poll receives the simulated outage' })
   await cdp.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
@@ -137,7 +138,7 @@ try {
   await holdsFor(async () => await cdp.evaluate('window.trackingFixture.reads') === completedReads, 1_050, 'A completed order does not restart polling on return')
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-refund-fixture` })
-  const refundStatus = (text: string) => cdp.evaluate(`Array.from(document.querySelectorAll('main p[role=status]')).some(node => node.textContent.includes(${JSON.stringify(text)}))`)
+  const refundStatus = (text: string) => cdp.evaluate(`Array.from(document.querySelectorAll('main p[role=status]')).some(node => node.getClientRects().length && node.textContent.includes(${JSON.stringify(text)}))`)
   await waitFor(() => refundStatus('checking your payment'), 12_000, { label: 'the cancellation receipt shows the pending payment' })
   assert.equal(await helpTarget(), undefined, 'a cancelled order hides the active order controls')
   await cdp.evaluate(`window.trackingFixture.refund = 'review'`)
