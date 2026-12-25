@@ -1,5 +1,7 @@
 <script server>
+import { activeSurplusBags } from '../../app/Actions/Business/surplus'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { formatMoney } from '../../app/Shared/money'
 
 export const slug = String($props.slug || '')
 const titleText = t('tipami_features.rescue_title')
@@ -13,7 +15,25 @@ const reservationUnconfirmed = t('tipami_features.rescue_unconfirmed')
 const locale = currentLocale()
 const ordersPath = locale === 'en' ? '/orders' : `/${locale}/orders`
 
-defineClientPayload({ slug, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError })
+const initialBags = slug ? await activeSurplusBags({ businessSlug: slug }).catch(() => []) : []
+const hasInitialBags = initialBags.length > 0
+const initialBagCards = []
+
+for (const bag of initialBags) {
+  initialBagCards.push({
+    title: bag.title,
+    description: bag.description,
+    savingsPercent: bag.savingsPercent,
+    pickupStart: bag.pickupStart,
+    pickupEnd: bag.pickupEnd,
+    stockLabel: bag.quantityRemaining > 0 ? leftLabel.replace('{count}', String(bag.quantityRemaining)) : soldOutLabel,
+    originalPrice: formatMoney(bag.originalPriceCents, bag.currency, locale),
+    rescuePrice: formatMoney(bag.rescuePriceCents, bag.currency, locale),
+    ctaLabel: bag.quantityRemaining < 1 ? soldOutLabel : reserveLabel,
+  })
+}
+
+defineClientPayload({ slug, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError, initialBags })
 </script>
 
 <script client lang="ts">
@@ -32,7 +52,8 @@ const soldOutBtnText = {{ soldOutLabel }}
 const savedLabel = {{ reservationSaved }}
 const errorLabel = {{ reservationError }}
 
-const bags = state<SurplusBagView[]>([])
+const initialBagsData: SurplusBagView[] = {{ initialBags }}
+const bags = state<SurplusBagView[]>(Array.isArray(initialBagsData) ? initialBagsData : [])
 const busyId = state<number | null>(null)
 const reservations = state<Record<number, RescueConfirmation>>({})
 const unconfirmedId = state<number | null>(null)
@@ -89,7 +110,13 @@ void loadBags()
 </script>
 
 <template>
-  <section :if="bags().length > 0" x-cloak class="rescue-widget" aria-label="{{ titleText }}">
+  <section
+    class="rescue-widget"
+    data-empty="{{ hasInitialBags ? 'false' : 'true' }}"
+    :data-empty="bags().length === 0 ? 'true' : 'false'"
+    :hidden="bags().length === 0"
+    aria-label="{{ titleText }}"
+  >
     <div class="rescue-widget-head">
       <div>
         <span class="rescue-pill">
@@ -102,7 +129,37 @@ void loadBags()
     </div>
 
     <div class="rescue-bag-list">
-      <article :for="bag in bags()" :key="bag.id" class="rescue-bag-card">
+      @foreach (initialBagCards as ssrBag)
+        <article :if="false" x-no-cloak class="rescue-bag-card">
+          <div class="rescue-bag-copy">
+            <div class="rescue-bag-top">
+              <strong class="rescue-bag-title">{{ ssrBag.title }}</strong>
+              <span class="rescue-bag-save">-{{ ssrBag.savingsPercent }}%</span>
+            </div>
+            @if (ssrBag.description)
+              <p class="rescue-bag-desc">{{ ssrBag.description }}</p>
+            @endif
+            <div class="rescue-bag-meta">
+              <span>
+                <i class="h-3.5 w-3.5 i-hugeicons-clock-01" aria-hidden="true"></i>
+                <span>{{ ssrBag.pickupStart }} - {{ ssrBag.pickupEnd }}</span>
+              </span>
+              <span class="rescue-bag-stock">{{ ssrBag.stockLabel }}</span>
+            </div>
+          </div>
+
+          <div class="rescue-bag-cta">
+            <div class="rescue-bag-prices">
+              <span class="rescue-price-old">{{ ssrBag.originalPrice }}</span>
+              <strong class="rescue-price-now">{{ ssrBag.rescuePrice }}</strong>
+            </div>
+            <p class="text-sm">{{ t('tipami_features.rescue_pay_short') }}</p>
+            <button type="button" class="storefront-cta-small" disabled>{{ ssrBag.ctaLabel }}</button>
+          </div>
+        </article>
+      @endforeach
+
+      <article :for="bag in bags()" :key="bag.id" x-cloak class="rescue-bag-card">
         <div class="rescue-bag-copy">
           <div class="rescue-bag-top">
             <strong class="rescue-bag-title">{{ bag.title }}</strong>

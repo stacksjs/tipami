@@ -5198,6 +5198,11 @@ html::view-transition-group(stx-content) {
   background: color-mix(in srgb, var(--mint-soft) 45%, var(--paper-raised));
 }
 
+.rescue-widget[data-empty='true'],
+.rescue-widget[hidden] {
+  display: none !important;
+}
+
 .rescue-pill {
   display: inline-flex;
   gap: .35rem;

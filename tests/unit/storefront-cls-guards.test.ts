@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 const chrome = readFileSync('resources/partials/chrome.stx', 'utf8')
 const discover = readFileSync('resources/views/discover.stx', 'utf8')
 const quickFilters = readFileSync('resources/components/DiscoverQuickFilters.stx', 'utf8')
+const placeSurplus = readFileSync('resources/components/PlaceSurplusWidget.stx', 'utf8')
+const homeBentoCss = readFileSync('public/assets/styles/home-bento.css', 'utf8')
 const storefrontCss = readFileSync('public/assets/styles/storefront.css', 'utf8')
 
 describe('storefront CLS prevention guards', () => {
@@ -36,5 +38,18 @@ describe('storefront CLS prevention guards', () => {
     expect(storefrontCss).toContain('ascent-override:')
     expect(storefrontCss).toContain('descent-override:')
     expect(storefrontCss).toContain("--font-sans: 'Geist', 'Geist Fallback'")
+  })
+
+  test('Home bento desktop header is fixed from first paint when scripting is enabled', () => {
+    expect(homeBentoCss).toContain('@media (min-width: 1024px) and (scripting: enabled)')
+    expect(homeBentoCss).not.toContain("html[data-home-nav='ready'] body[data-home-bento='true'] .storefront-header")
+  })
+
+  test('Place surplus widget preloads active bags on SSR to prevent shifting the loyalty card', () => {
+    expect(placeSurplus).toContain('activeSurplusBags({ businessSlug: slug })')
+    expect(placeSurplus).toContain('@foreach (initialBagCards as ssrBag)')
+    expect(placeSurplus).toContain('data-empty="{{ hasInitialBags ? \'false\' : \'true\' }}"')
+    expect(placeSurplus).not.toContain('<section :if="bags().length > 0" x-cloak')
+    expect(storefrontCss).toContain(".rescue-widget[data-empty='true']")
   })
 })

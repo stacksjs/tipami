@@ -49,7 +49,8 @@ describe('Rex-inspired Tipami marketing landing page', () => {
   test('bento CSS defines light + dark parity, scroll-triggered frosted nav, and reduced-motion static frame', () => {
     expect(bentoCss).toContain(":root[data-theme='dark']")
     expect(bentoCss).toContain('@media (prefers-color-scheme: dark)')
-    expect(bentoCss).toContain("html[data-home-nav='ready'] body[data-home-bento='true'] .storefront-header")
+    expect(bentoCss).toContain('@media (min-width: 1024px) and (scripting: enabled)')
+    expect(bentoCss).toContain("body[data-home-bento='true'] .storefront-header")
     expect(bentoCss).toContain('.storefront-header:focus-within')
     expect(bentoCss).toContain('backdrop-filter: blur(20px) saturate(1.4)')
     expect(bentoCss).toContain('.hero-pause-input:checked ~ .home-hero-desktop .hero-anim')
