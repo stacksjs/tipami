@@ -404,6 +404,73 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  test.each([
+    ['en', 'Reorder', 'Order', 'Try again', 'Could not rebuild that basket.', 'View store', 'Receipt', 'Rate your order', 'Track order'],
+    ['de', 'Erneut bestellen', 'Bestellung', 'Erneut versuchen', 'Warenkorb konnte nicht neu geladen werden.', 'Lokal ansehen', 'Beleg', 'Bestellung bewerten', 'Bestellung verfolgen'],
+    ['nl', 'Opnieuw bestellen', 'Bestelling', 'Opnieuw proberen', 'Kon dat winkelmandje niet opnieuw opbouwen.', 'Zaak bekijken', 'Bon', 'Beoordeel je bestelling', 'Bestelling volgen'],
+  ] as const)('a basket storage failure stays on the affected purchase and every repeated action names its order in %s', async (locale, action, reference, retry, message, store, receipt, rateOrder, trackOrder) => {
+    let failWrites = true
+    const announced: string[] = []
+    const screen = mountNativeScreen(await screens(), 'Orders', {
+      appURL: origin,
+      apiBase: origin,
+      snapshots: { 'tipami-language': locale },
+      secureStorage: { 'tipami.visitor': 'nativebuyerfixture' },
+      craft: {
+        accessibility: { async announce(text: string) { announced.push(text) } },
+      },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'set' && failWrites && String(args[0]) !== 'tipami.visitor')
+          return false
+      },
+      api(path) {
+        if (path === '/api/orders/mine') {
+          return {
+            data: [
+              { id: 53, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'PROCESSING', orderType: 'PICKUP', trackingToken: 'trk-53', currency: 'eur', totalCents: 1900 },
+              { id: 54, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'DELIVERED', orderType: 'PICKUP', trackingToken: 'trk-54', ratePath: '/places/fixture?rate=54', canQuickRate: true, currency: 'eur', totalCents: 2300 },
+              { id: 55, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'DELIVERED', orderType: 'PICKUP', trackingToken: 'trk-55', ratePath: '/places/fixture?rate=55', canQuickRate: true, currency: 'eur', totalCents: 2300 },
+            ],
+          }
+        }
+        if (path === '/api/orders/54/reorder')
+          return { data: { businessSlug: 'fixture', fulfilment: 'pickup', lines: [{ productId: 1, name: 'Soup', quantity: 1, unitPriceCents: 2300 }] } }
+        return { data: [] }
+      },
+    })
+    const label = (verb: string, id: number) => verb + ' · Fixture Kitchen · ' + reference + ' #' + id
+    try {
+      await screen.waitFor(() => Boolean(screen.byTestID('native-orders-reorder-55')), 'orders are rendered')
+      // Repeated actions across purchases from the same restaurant stay distinct for screen readers.
+      expect(screen.byTestID('native-orders-track-53')?.props.accessibilityLabel).toBe(label(trackOrder, 53))
+      expect(screen.byTestID('native-orders-receipt-54')?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label(receipt, 54) })
+      expect(screen.byTestID('native-orders-receipt-55')?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label(receipt, 55) })
+      expect(screen.byTestID('native-orders-rate-54')?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label(rateOrder, 54) })
+      expect(screen.byTestID('native-orders-rate-55')?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label(rateOrder, 55) })
+      expect(screen.byTestID('native-orders-filter-all')?.props).toMatchObject({ accessibilityRole: 'button', accessibilityState: { selected: true } })
+
+      // Storage write fails after a 200 reorder response: stays on order #54 with polite live region and retry/store controls.
+      screen.press(screen.byTestID('native-orders-reorder-54')!)
+      await screen.waitFor(() => announced.length > 0 || screen.opened.length > 0, 'storage failure handled')
+      expect(screen.opened).toEqual([])
+      expect(announced).toEqual([message])
+      expect(screen.byTestID('native-orders-reorder-error-54')?.props.accessibilityLiveRegion).toBe('polite')
+      expect(screen.byTestID('native-orders-reorder-error-55')).toBeUndefined()
+      expect(screen.byTestID('native-orders-reorder-54')?.props.accessibilityLabel).toBe(label(retry, 54))
+      expect(screen.byTestID('native-orders-reorder-55')?.props.accessibilityLabel).toBe(label(action, 55))
+      expect(screen.byTestID('native-orders-store-54')?.props.accessibilityLabel).toBe(label(store, 54))
+
+      failWrites = false
+      screen.press(screen.byTestID('native-orders-reorder-54')!)
+      await screen.waitFor(() => screen.opened.length > 0, 'retry succeeds after storage recovers')
+      expect(screen.opened).toEqual(['/checkout/fixture?fulfilment=pickup'])
+      expect(screen.byTestID('native-orders-reorder-error-54')).toBeUndefined()
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test.each(['delivery', 'pickup', 'dine_in'])('Orders reopens checkout from %s without inventing a handoff', async (method) => {
     const fulfilment = method === 'dine_in' ? undefined : method
     const screen = mountNativeScreen(await screens(), 'Orders', {

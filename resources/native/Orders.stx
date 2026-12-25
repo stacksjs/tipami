@@ -427,16 +427,16 @@ onMount(() => {
       </View>
 
       <View :show="primaryTab() === 'all'" class="flex-row flex-wrap gap-2">
-        <Pressable :class="filterTab() === 'all' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'all' }" @click="filterTab.set('all')">
+        <Pressable :class="filterTab() === 'all' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityLabel="copy.t('studio.all')" :accessibilityState="{ selected: filterTab() === 'all' }" testID="native-orders-filter-all" @click="filterTab.set('all')">
           <Text :class="filterTab() === 'all' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.all')" />
         </Pressable>
-        <Pressable :class="filterTab() === 'active' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'active' }" @click="filterTab.set('active')">
+        <Pressable :class="filterTab() === 'active' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityLabel="copy.t('studio.active')" :accessibilityState="{ selected: filterTab() === 'active' }" testID="native-orders-filter-active" @click="filterTab.set('active')">
           <Text :class="filterTab() === 'active' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.active')" />
         </Pressable>
-        <Pressable :class="filterTab() === 'past' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'past' }" @click="filterTab.set('past')">
+        <Pressable :class="filterTab() === 'past' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityLabel="copy.t('native.orders.past')" :accessibilityState="{ selected: filterTab() === 'past' }" testID="native-orders-filter-past" @click="filterTab.set('past')">
           <Text :class="filterTab() === 'past' ? ui.chipActiveText : ui.chipText" :text="copy.t('native.orders.past')" />
         </Pressable>
-        <Pressable :show="reservations().length" :class="filterTab() === 'rescue' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'rescue' }" @click="filterTab.set('rescue')">
+        <Pressable :show="reservations().length" :class="filterTab() === 'rescue' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityLabel="copy.t('tipami_features.rescue_tab')" :accessibilityState="{ selected: filterTab() === 'rescue' }" testID="native-orders-filter-rescue" @click="filterTab.set('rescue')">
           <Text :class="filterTab() === 'rescue' ? ui.chipActiveText : ui.chipText" :text="copy.t('tipami_features.rescue_tab')" />
         </Pressable>
       </View>
@@ -496,10 +496,13 @@ onMount(() => {
         </View>
         <Text :if="order.context" :text="order.context" :class="ui.caption" />
         <Text :text="nativeMoney(order.totalCents, order.currency === 'eur' ? '€' : '$', copy.locale)" class="font-semibold text-[15px] text-fg" />
-        <Button :show="order.canPay" :disabled="paying() !== null" :class="ui.action" :title="copy.t('orders.resume_payment')" @click="pay(order.id)" />
+        <Button :show="order.canPay" :disabled="paying() !== null" :class="ui.action" :accessibilityLabel="orderActionLabel(order, copy.t('orders.resume_payment'))" :testID="'native-orders-pay-' + order.id" :title="copy.t('orders.resume_payment')" @click="pay(order.id)" />
         <Pressable
           :if="order.trackingToken && order.canPay"
           :class="ui.secondary"
+          accessibilityRole="button"
+          :accessibilityLabel="orderActionLabel(order, copy.t('tracking.track_order'))"
+          :testID="'native-orders-track-' + order.id"
           @click="track(order.trackingToken)"
         >
           <Text :class="ui.secondaryText" :text="copy.t('tracking.track_order')" />
@@ -507,6 +510,8 @@ onMount(() => {
         <Button
           :if="order.trackingToken && !order.canPay"
           :class="ui.action"
+          :accessibilityLabel="orderActionLabel(order, copy.t('tracking.track_order'))"
+          :testID="'native-orders-track-' + order.id"
           :title="copy.t('tracking.track_order')"
           @click="track(order.trackingToken)"
         />
@@ -528,7 +533,7 @@ onMount(() => {
             <Text :show="order.items && order.items.length" :text="(order.items || []).join(', ')" :class="ui.caption" numberOfLines="2" />
           </View>
         </View>
-        <Text :if="failedReorderId() === order.id" :class="ui.danger" :text="copy.t('buyer_loyalty.reorder_error')" />
+        <Text :if="failedReorderId() === order.id" :class="ui.danger" accessibilityLiveRegion="polite" :testID="'native-orders-reorder-error-' + order.id" :text="copy.t('buyer_loyalty.reorder_error')" />
         <View class="flex-row flex-wrap gap-2">
           <Pressable
             :show="order.businessSlug"
@@ -557,7 +562,8 @@ onMount(() => {
               :for="star in [1, 2, 3, 4, 5]"
               :key="star"
               class="items-center justify-center h-11 w-11"
-              :accessibilityLabel="copy.t('review.stars_of_five', { count: star })"
+              accessibilityRole="button"
+              :accessibilityLabel="orderActionLabel(order, copy.t('review.stars_of_five', { count: star }))"
               :accessibilityState="{ selected: order.ratedStars === star }"
               :testID="'native-orders-rate-' + order.id + '-' + star"
               :disabled="ratingId() === order.id"
@@ -566,13 +572,16 @@ onMount(() => {
               <Text text="★" :class="(order.ratedStars || 0) >= star ? 'text-[22px] text-accent' : 'text-[22px] text-line'" />
             </Pressable>
           </View>
-          <Text :if="failedRatingId() === order.id" :class="ui.danger" :text="copy.t('orders_screen.rating_failed')" />
+          <Text :if="failedRatingId() === order.id" :class="ui.danger" accessibilityLiveRegion="polite" :text="copy.t('orders_screen.rating_failed')" />
         </View>
 
         <View class="flex-row gap-2 mt-1">
           <Pressable
             :show="order.trackingToken"
             :class="ui.pill"
+            accessibilityRole="button"
+            :accessibilityLabel="orderActionLabel(order, copy.t('native.orders.receipt'))"
+            :testID="'native-orders-receipt-' + order.id"
             @click="track(order.trackingToken)"
           >
             <Text :class="ui.pillText" :text="copy.t('native.orders.receipt')" />
@@ -580,6 +589,8 @@ onMount(() => {
           <Pressable
             :show="order.ratePath"
             :class="ui.pill"
+            accessibilityRole="button"
+            :accessibilityLabel="orderActionLabel(order, copy.t('rating.rate_order'))"
             :testID="'native-orders-rate-' + order.id"
             @click="craft.navigation.open(order.ratePath)"
           >
