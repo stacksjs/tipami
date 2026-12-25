@@ -1,6 +1,7 @@
 import { db, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import type { SimplePaginator } from '@stacksjs/pagination'
 import { toSimplePaginator } from '@stacksjs/pagination'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import type { Viewer } from '../Account/access'
 import { canActOnBusiness } from '../Account/access'
 import { t } from '../Locale/translate'
@@ -56,18 +57,26 @@ export async function submitReview(input: ReviewInput): Promise<ReviewResult> {
     }
   }
 
-  const rating = Math.round(Number(input.rating))
+  const checked = await validateActionPayload(
+    {
+      rating: Number(input.rating),
+      body: String(input.body ?? '').trim().slice(0, 4000),
+    },
+    {
+      rating: 'star-rating',
+      body: 'trimmed-text:20,4000',
+    },
+  )
 
-  if (!Number.isFinite(rating) || rating < 1 || rating > 5)
-    return { ok: false, reason: t('refusals.review_stars') }
-
-  const title = String(input.title ?? '').trim().slice(0, 120)
-  const body = String(input.body ?? '').trim().slice(0, 4000)
-
-  // Long enough to say something. A one-word review is a rating with extra
-  // steps, and the rating is already captured.
-  if (body.length < 20)
+  if (!checked.valid) {
+    if (checked.errors.rating)
+      return { ok: false, reason: t('refusals.review_stars') }
     return { ok: false, reason: t('refusals.review_short') }
+  }
+
+  const rating = Number(checked.validated.rating)
+  const title = String(input.title ?? '').trim().slice(0, 120)
+  const body = String(checked.validated.body)
 
   const customerId = await customerForBuyer(input.visitorToken, input.userId, input.authorName)
 

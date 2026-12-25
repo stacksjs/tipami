@@ -137,4 +137,36 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     )
     expect(omitted.valid).toBe(true)
   })
+
+  test('PartySize and StarRating round numeric inputs, enforce ranges, and skip omitted PATCH fields', async () => {
+    const partyOk = await validateActionPayload({ partySize: 4.4 }, { partySize: 'party-size' })
+    expect(partyOk.valid).toBe(true)
+    expect(partyOk.validated.partySize).toBe(4)
+
+    expect((await validateActionPayload({ partySize: 0 }, { partySize: 'party-size' })).valid).toBe(false)
+    expect((await validateActionPayload({ partySize: 21 }, { partySize: 'party-size' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { partySize: { rule: schema.number(), validator: 'party-size' } })).valid).toBe(true)
+
+    const ratingOk = await validateActionPayload({ rating: 4.6 }, { rating: 'star-rating' })
+    expect(ratingOk.valid).toBe(true)
+    expect(ratingOk.validated.rating).toBe(5)
+
+    expect((await validateActionPayload({ rating: 0 }, { rating: 'star-rating' })).valid).toBe(false)
+    expect((await validateActionPayload({ rating: 6 }, { rating: 'star-rating' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { rating: { rule: schema.number(), validator: 'star-rating' } })).valid).toBe(true)
+  })
+
+  test('WaitlistStatus and ReservationStatus trim/lowercase valid transitions and reject invalid values', async () => {
+    const waitOk = await validateActionPayload({ status: '  Notified ' }, { status: 'waitlist-status' })
+    expect(waitOk.valid).toBe(true)
+    expect(waitOk.validated.status).toBe('notified')
+    expect((await validateActionPayload({ status: 'waiting' }, { status: 'waitlist-status' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { status: { rule: schema.string(), validator: 'waitlist-status' } })).valid).toBe(true)
+
+    const resOk = await validateActionPayload({ status: '  Seated ' }, { status: 'reservation-status' })
+    expect(resOk.valid).toBe(true)
+    expect(resOk.validated.status).toBe('seated')
+    expect((await validateActionPayload({ status: 'confirmed' }, { status: 'reservation-status' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { status: { rule: schema.string(), validator: 'reservation-status' } })).valid).toBe(true)
+  })
 })

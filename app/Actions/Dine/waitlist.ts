@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { t, translateFor } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
@@ -74,12 +75,23 @@ export async function joinWaitlist(
   if (Number(biz.accepts_waitlist ?? 0) !== 1)
     return { ok: false, status: 409, reason: t('refusals.waitlist_closed', { name: String(biz.name) }) }
 
-  const guestName = String(input.guestName ?? '').trim().slice(0, 80)
-  const partySize = Math.round(Number(input.partySize ?? 2))
-  if (guestName.length < 2)
-    return { ok: false, status: 422, reason: t('refusals.waitlist_name') }
-  if (!Number.isFinite(partySize) || partySize < 1 || partySize > 20)
+  const checked = await validateActionPayload(
+    {
+      guestName: String(input.guestName ?? '').trim().slice(0, 80),
+      partySize: Number(input.partySize ?? 2),
+    },
+    {
+      guestName: 'trimmed-text:2,80',
+      partySize: 'party-size',
+    },
+  )
+  if (!checked.valid) {
+    if (checked.errors.guestName)
+      return { ok: false, status: 422, reason: t('refusals.waitlist_name') }
     return { ok: false, status: 422, reason: t('refusals.waitlist_size') }
+  }
+  const guestName = String(checked.validated.guestName)
+  const partySize = Number(checked.validated.partySize)
 
   const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId, guestName)
   const contactPhone = String(input.contactPhone ?? '').trim().slice(0, 32)
@@ -187,8 +199,10 @@ export async function advanceWaitlistEntry(
   entryUuid: string,
   nextStatus: 'notified' | 'seated' | 'cancelled' | 'no_show',
 ): Promise<{ ok: true, entry: WaitlistEntryView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
-  if (!['notified', 'seated', 'cancelled', 'no_show'].includes(nextStatus))
+  const checked = await validateActionPayload({ status: nextStatus }, { status: 'waitlist-status' })
+  if (!checked.valid)
     return { ok: false, status: 422, reason: t('refusals.waitlist_status') }
+  const normalizedStatus = String(checked.validated.status) as 'notified' | 'seated' | 'cancelled' | 'no_show'
 
   const biz = await db.selectFrom('businesses')
     .where('slug', '=', businessSlug)
@@ -210,10 +224,10 @@ export async function advanceWaitlistEntry(
     return { ok: false, status: 409, reason: t('refusals.waitlist_done') }
 
   const nowIso = new Date().toISOString()
-  const patch: Record<string, unknown> = { status: nextStatus, updated_at: nowIso }
-  if (nextStatus === 'notified')
+  const patch: Record<string, unknown> = { status: normalizedStatus, updated_at: nowIso }
+  if (normalizedStatus === 'notified')
     patch.notified_at = nowIso
-  if (nextStatus === 'seated')
+  if (normalizedStatus === 'seated')
     patch.seated_at = nowIso
 
   await db.updateTable('waitlist_entries')
@@ -221,7 +235,7 @@ export async function advanceWaitlistEntry(
     .where('id', '=', Number(existing.id))
     .execute()
 
-  if (nextStatus === 'notified' && existing.customer_id) {
+  if (normalizedStatus === 'notified' && existing.customer_id) {
     await notifyBuyerOrderMilestone({
       orderId: 0,
       customerId: Number(existing.customer_id),

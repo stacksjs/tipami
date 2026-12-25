@@ -1,5 +1,6 @@
 import type { TableReservationView } from './reservations'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { marketTimezone } from '../Business/business-hours'
 import { t, translateFor } from '../Locale/translate'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
@@ -52,8 +53,10 @@ export async function advanceReservation(slug: string, uuid: string, next: unkno
   const restaurant = await restaurantFor(slug)
   if (!restaurant)
     return { ok: false, status: 404, reason: t('replies.business_not_found') }
-  if (!Object.values(NEXT).flat().includes(next as ReservationStatus))
+  const checked = await validateActionPayload({ status: next }, { status: 'reservation-status' })
+  if (!checked.valid)
     return { ok: false, status: 422, reason: t('reservations.status_invalid') }
+  const nextStatus = String(checked.validated.status) as ReservationStatus
 
   const moved = await db.transaction(async () => {
     const row = await db.selectFrom('table_reservations')
@@ -63,21 +66,21 @@ export async function advanceReservation(slug: string, uuid: string, next: unkno
       .executeTakeFirst() as Record<string, unknown> | undefined
     if (!row)
       return { ok: false as const, status: 404 as const, reason: t('dine_out.reservation_not_found') }
-    if (!NEXT[String(row.status) as ReservationStatus]?.includes(next as ReservationStatus))
+    if (!NEXT[String(row.status) as ReservationStatus]?.includes(nextStatus))
       return { ok: false as const, status: 409 as const, reason: t('reservations.status_moved_on') }
 
     await db.updateTable('table_reservations')
-      .set({ status: next, updated_at: new Date().toISOString() } as never)
+      .set({ status: nextStatus, updated_at: new Date().toISOString() } as never)
       .where('id', '=', Number(row.id))
       .execute()
-    return { ok: true as const, row: { ...row, status: next } as Record<string, unknown> }
+    return { ok: true as const, row: { ...row, status: nextStatus } as Record<string, unknown> }
   }, sqliteWriteOptions())
   if (!moved.ok)
     return moved
 
   const reservation = shapeReservation(moved.row, restaurant.slug, restaurant.name)
   // Only the restaurant calling it off is news to the guest.
-  if (next === 'cancelled') {
+  if (nextStatus === 'cancelled') {
     await notifyBuyerOrderMilestone({
       orderId: 0,
       customerId: moved.row.customer_id == null ? null : Number(moved.row.customer_id),
