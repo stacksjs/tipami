@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { buildMigrationPlan, generateDiffSql } from 'bun-query-builder'
+import MembershipPass from '../../app/Models/MembershipPass'
+import WaitlistEntry from '../../app/Models/WaitlistEntry'
 import { refreshDatabase } from '../support/database'
 
 /**
@@ -84,21 +87,40 @@ describe('hot foreign keys are indexed', () => {
 describe('time-ordered polls and sweeps search by the instant', () => {
   const active = `'PENDING', 'PROCESSING', 'SHIPPED'`
 
-  test('the SQLite model snapshot preserves the order indexes used by the board and the sweeps', async () => {
-    const { plan } = await Bun.file(new URL('../../storage/framework/database/model-snapshot.sqlite.json', import.meta.url)).json()
-    for (const [table, column, name] of [
-      ['orders', 'business_id', 'orders_business_created_instant_index'],
-      ['orders', 'status', 'orders_status_created_instant_index'],
-      ['group_orders', 'status', 'group_orders_status_created_instant_index'],
+  test('the SQLite model snapshot preserves all five time-ordered expression indexes and diffs cleanly', async () => {
+    const { plan: snapshot } = await Bun.file(new URL('../../storage/framework/database/model-snapshot.sqlite.json', import.meta.url)).json()
+    for (const [table, column, timeColumn, name] of [
+      ['orders', 'business_id', 'created_at', 'orders_business_created_instant_index'],
+      ['orders', 'status', 'created_at', 'orders_status_created_instant_index'],
+      ['group_orders', 'status', 'created_at', 'group_orders_status_created_instant_index'],
+      ['waitlist_entries', 'status', 'notified_at', 'waitlist_entries_status_notified_instant_index'],
+      ['membership_passes', 'status', 'current_period_end', 'membership_passes_status_period_end_instant_index'],
     ] as const) {
-      const model = plan.tables.find((entry: { table: string }) => entry.table === table)
+      const model = snapshot.tables.find((entry: { table: string }) => entry.table === table)
       expect(model.indexes).toContainEqual({
         name,
-        columns: [column, 'created_at'],
-        expressions: { created_at: 'julianday' },
+        columns: [column, timeColumn],
+        expressions: { [timeColumn]: 'julianday' },
         type: 'index',
       })
     }
+
+    const built = buildMigrationPlan({ WaitlistEntry, MembershipPass }, { dialect: 'sqlite' })
+    const adopted = {
+      dialect: 'sqlite' as const,
+      tables: snapshot.tables.filter((entry: { table: string }) => entry.table === 'waitlist_entries' || entry.table === 'membership_passes'),
+    }
+    const sqlOnly = (statements: string[]) => statements.filter(line => !line.trimStart().startsWith('--'))
+    expect(sqlOnly(generateDiffSql(adopted, built))).toEqual([])
+
+    const withoutExpressions = {
+      dialect: 'sqlite' as const,
+      tables: built.tables.map(table => ({ ...table, indexes: table.indexes.filter(index => !index.expressions) })),
+    }
+    expect(sqlOnly(generateDiffSql(withoutExpressions, built))).toEqual([
+      'CREATE INDEX IF NOT EXISTS "waitlist_entries_status_notified_instant_index" ON "waitlist_entries" ("status", julianday("notified_at"));',
+      'CREATE INDEX IF NOT EXISTS "membership_passes_status_period_end_instant_index" ON "membership_passes" ("status", julianday("current_period_end"));',
+    ])
   })
 
   test('the merchant board\'s recent history walks the index instead of sorting the merchant\'s orders', () => {
