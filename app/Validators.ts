@@ -8,4 +8,6 @@ export default defineValidators({
   'email': 'NormalizedEmail',
   'positive-id': 'PositiveIntId',
   'trimmed-text': 'TrimmedText',
+  'business-type': 'BusinessType',
+  'website-url': 'WebsiteUrl',
 })
