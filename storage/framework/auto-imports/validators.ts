@@ -9,10 +9,12 @@ export const validators = {
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
   'PartySize': '../../../app/Validators/PartySize.ts',
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
+  'ReservationStatus': '../../../app/Validators/ReservationStatus.ts',
   'StarRating': '../../../app/Validators/StarRating.ts',
   'TrimmedText': '../../../app/Validators/TrimmedText.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
+  'WaitlistStatus': '../../../app/Validators/WaitlistStatus.ts',
   'WebsiteUrl': '../../../app/Validators/WebsiteUrl.ts',
 } as const
 
@@ -22,10 +24,12 @@ export interface ValidatorTypeMap {
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
   'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
+  'ReservationStatus': typeof import('../../../app/Validators/ReservationStatus.ts')['default']
   'StarRating': typeof import('../../../app/Validators/StarRating.ts')['default']
   'TrimmedText': typeof import('../../../app/Validators/TrimmedText.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
+  'WaitlistStatus': typeof import('../../../app/Validators/WaitlistStatus.ts')['default']
   'WebsiteUrl': typeof import('../../../app/Validators/WebsiteUrl.ts')['default']
 }
 

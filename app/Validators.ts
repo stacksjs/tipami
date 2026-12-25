@@ -12,4 +12,6 @@ export default defineValidators({
   'website-url': 'WebsiteUrl',
   'party-size': 'PartySize',
   'star-rating': 'StarRating',
+  'waitlist-status': 'WaitlistStatus',
+  'reservation-status': 'ReservationStatus',
 })
