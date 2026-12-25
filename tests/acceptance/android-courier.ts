@@ -8,7 +8,7 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { collectAndroidAnr } from './android-anr'
 import { acceptanceCopy, acceptanceLocales } from './support/locales'
 import { packageName, startAndroidDevice } from './android-device'
-import { locationPermissionButton } from './android-permission'
+import { locationPermissionButton, turnOffAndroidAnimations } from './android-permission'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
 import { holdsFor } from './support/wait'
 
@@ -170,6 +170,7 @@ function countFix(fix: Fix) {
 
 try {
   await adb('reverse', 'tcp:17227', `tcp:${upstream.port}`)
+  await turnOffAndroidAnimations(adb)
   await adb('install', apk)
   await open('account')
   await visible(`native-language-${locale}`)

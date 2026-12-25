@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { locationPermissionButton } from '../acceptance/android-permission'
+import { locationPermissionButton, turnOffAndroidAnimations } from '../acceptance/android-permission'
 
 const activity = 'com.android.permissioncontroller.permission.ui.GrantPermissionsActivity'
 const permission = 'com.google.android.permissioncontroller'
@@ -39,4 +39,22 @@ test('only an enabled visible permission choice in the focused controller can be
   const android = 'com.android.permissioncontroller'
   const deny = { ...button, 'package': android, 'resource-id': android + ':id/permission_deny_button' }
   expect(await locationPermissionButton(focused(android), async () => [deny], 'deny')).toBe(deny)
+})
+
+test('the courier journey turns every Android animation off before it opens the app', async () => {
+  const commands: string[] = []
+  await turnOffAndroidAnimations(async (...args) => {
+    commands.push(args.join(' '))
+    return ''
+  })
+  expect(commands).toEqual([
+    'shell settings put global window_animation_scale 0',
+    'shell settings put global transition_animation_scale 0',
+    'shell settings put global animator_duration_scale 0',
+  ])
+
+  const journey = await Bun.file(new URL('../acceptance/android-courier.ts', import.meta.url)).text()
+  const turnedOff = journey.indexOf('await turnOffAndroidAnimations(adb)')
+  expect(turnedOff).toBeGreaterThan(0)
+  expect(turnedOff).toBeLessThan(journey.indexOf('await open('))
 })
