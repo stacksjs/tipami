@@ -97,6 +97,9 @@ function translate(key: string, fallback: string) {
   return value === key ? fallback : value
 }
 
+const initialTotal = firstPage.total
+const initialTotalLabel = firstPage.total === 1 ? translate('discover.result', 'Result') : translate('discover.results', 'Results')
+
 const firstCards = []
 
 for (const business of firstPage.data) {
@@ -232,7 +235,7 @@ const discoverClientStrings = JSON.stringify({
       </section>
 
       <section class="pb-20">
-        <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="discover-toolbar">
+        <div :hidden="fulfilment() === 'dinein' && !query().trim() && !mapView()" class="discover-toolbar">
           <div class="discover-categories" role="group" aria-label="{{ t('discover.category') }}">
             <button
               :for="entry in typeFilters" :key="'type:' + entry.type" x-cloak
@@ -267,7 +270,7 @@ const discoverClientStrings = JSON.stringify({
           </div>
         </div>
 
-        <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="relative discover-popover-anchor">
+        <div :hidden="fulfilment() === 'dinein' && !query().trim() && !mapView()" class="relative discover-popover-anchor">
           <DiscoverQuickFilters
             :offers="offersOnly()"
             :maxEta="maxEta()"
@@ -385,7 +388,7 @@ const discoverClientStrings = JSON.stringify({
             </div>
 
             <div class="flex flex-wrap gap-3 items-center justify-between pb-4">
-              <h2 class="discover-results-heading" role="status" :aria-busy="loading() ? 'true' : 'false'">{{ total() }} <span>{{ total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results') }}</span></h2>
+              <h2 class="discover-results-heading" role="status" :aria-busy="loading() ? 'true' : 'false'"><span :text="String(total())">{{ initialTotal }}</span> <span :text="total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results')">{{ initialTotalLabel }}</span></h2>
 
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>

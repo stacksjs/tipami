@@ -28,6 +28,16 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Metric-matched fallback so swapping in Geist causes near-zero CLS on slow connections. */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Helvetica Neue');
+  size-adjust: 100.2%;
+  ascent-override: 92%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+
 :root {
   /* Tangerine, deep enough to be read as text on white. */
   --action: #c8400b;
@@ -1264,30 +1274,33 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: .55rem 1rem;
+  min-height: 3.75rem;
   padding-bottom: 1rem;
   margin-bottom: 1.25rem;
   border-bottom: 1px solid var(--line);
 }
 
+.discover-popover-anchor {
+  min-height: 3.25rem;
+}
+
 .discover-categories {
   display: flex;
-  flex: 1 1 30rem;
+  flex: 1 1 28rem;
   min-width: 0;
+  min-height: 2.75rem;
   gap: .45rem;
   padding: 4px;
   margin: -4px;
-  overflow: auto;
+  overflow-x: auto;
   scrollbar-width: none;
 }
 
 .discover-categories::-webkit-scrollbar { display: none; }
 
-@media (min-width: 768px) {
-  .discover-categories {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-}
+.discover-toolbar[hidden],
+.discover-popover-anchor[hidden],
+[data-demo-notice][hidden] { display: none !important; }
 
 .discover-toolbar .pill { min-height: 2.75rem; white-space: nowrap; }
 .discover-tools { margin-left: auto; }
@@ -6637,7 +6650,7 @@ select.checkout-input,
   --line: rgba(28, 28, 30, 0.08);
   --line-strong: rgba(28, 28, 30, 0.14);
   --control-highlight: rgba(255, 255, 255, 0.72);
-  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Geist', 'Geist Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Tangerine. It marks the small things that lead the eye - the save heart,
      a switch that is on, the icon in a tile - and is never the ground under
@@ -6785,7 +6798,7 @@ select.checkout-input,
 html { -webkit-text-size-adjust: 100%; }
 
 body {
-  font-family: Geist, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: var(--paper);
   color: var(--ink);
   font-feature-settings: 'cv11', 'ss01';

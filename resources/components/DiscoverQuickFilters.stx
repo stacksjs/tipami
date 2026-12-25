@@ -62,7 +62,7 @@ const dietaryChoices = dietaryOptions()
     data-testid="filter-pill-rating"
   >
     <i class="h-3.5 w-3.5 i-hugeicons-star" aria-hidden="true"></i>
-    <span>{{ minRating() > 0 ? minRating() + '+ ★' : say('filters_ux.rating', 'Rating') }}</span>
+    <span :text="minRating() > 0 ? minRating() + '+ ★' : say('filters_ux.rating', 'Rating')">{{ t('filters_ux.rating') }}</span>
     <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
   </button>
 
@@ -75,7 +75,7 @@ const dietaryChoices = dietaryOptions()
     data-testid="filter-pill-price"
   >
     <i class="h-3.5 w-3.5 i-hugeicons-coins-01" aria-hidden="true"></i>
-    <span>{{ maxPrice() < 4 ? priceTierLabel(maxPrice(), currency()) : say('filters_ux.price', 'Price') }}</span>
+    <span :text="maxPrice() < 4 ? priceTierLabel(maxPrice(), currency()) : say('filters_ux.price', 'Price')">{{ t('filters_ux.price') }}</span>
     <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
   </button>
 
@@ -88,7 +88,7 @@ const dietaryChoices = dietaryOptions()
     data-testid="filter-pill-fee"
   >
     <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
-    <span>{{ maxDeliveryFee() > 0 ? underFee(maxDeliveryFee(), feeFormat()) : say('filters_ux.delivery_fee', 'Delivery fee') }}</span>
+    <span :text="maxDeliveryFee() > 0 ? underFee(maxDeliveryFee(), feeFormat()) : say('filters_ux.delivery_fee', 'Delivery fee')">{{ t('filters_ux.delivery_fee') }}</span>
     <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
   </button>
 
@@ -101,7 +101,7 @@ const dietaryChoices = dietaryOptions()
     data-testid="filter-pill-dietary"
   >
     <i class="h-3.5 w-3.5 i-hugeicons-vegetarian-food" aria-hidden="true"></i>
-    <span>{{ selectedDietary().length > 0 ? say('filters_ux.dietary', 'Dietary') + ' (' + selectedDietary().length + ')' : say('filters_ux.dietary', 'Dietary') }}</span>
+    <span :text="selectedDietary().length > 0 ? say('filters_ux.dietary', 'Dietary') + ' (' + selectedDietary().length + ')' : say('filters_ux.dietary', 'Dietary')">{{ t('filters_ux.dietary') }}</span>
     <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
   </button>
 

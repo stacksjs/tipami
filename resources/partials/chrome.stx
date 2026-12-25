@@ -365,7 +365,7 @@ const chromeStrings = JSON.stringify({
 </header>
 
 @if (showDemoNotice)
-  <aside :show="!demoDismissed()" class="web-bg-paper-sunken" data-demo-notice aria-label="{{ t('nav.demo_title') }}">
+  <aside :hidden="demoDismissed()" class="web-bg-paper-sunken" data-demo-notice aria-label="{{ t('nav.demo_title') }}">
     <div class="flex gap-2 items-center mx-auto pl-4 pr-2 sm:px-8 max-w-7xl text-sm web-text-ink">
       <i class="shrink-0 h-4 w-4 i-hugeicons-information-circle" aria-hidden="true"></i>
       <p class="flex-1 py-2 leading-snug">
