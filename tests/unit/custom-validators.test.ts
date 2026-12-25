@@ -169,4 +169,14 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect((await validateActionPayload({ status: 'confirmed' }, { status: 'reservation-status' })).valid).toBe(false)
     expect((await validateActionPayload({}, { status: { rule: schema.string(), validator: 'reservation-status' } })).valid).toBe(true)
   })
+
+  test('ordered validator list runs sync rules before async built-in Exists check', async () => {
+    // Non-positive ID fails PositiveIntId before touching the database.
+    const invalidId = await validateActionPayload(
+      { userId: -5 },
+      { userId: ['positive-id', 'exists:users,id'] },
+    )
+    expect(invalidId.valid).toBe(false)
+    expect(invalidId.errors.userId?.length).toBeGreaterThan(0)
+  })
 })

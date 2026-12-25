@@ -1,5 +1,6 @@
 import type { DeliveryAddress } from './address-registry'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { readConfirmedAddress } from './address-confirmation'
@@ -51,10 +52,16 @@ export async function saveAddress(input: SaveAddressInput): Promise<{ ok: boolea
   if (input.confirmationToken && !confirmed)
     return { ok: false, reason: t('checkout.address_unconfirmed') }
 
-  const line = confirmed?.line ?? String(input.line ?? '').trim()
-
-  if (!confirmed && line.length < 5)
-    return { ok: false, reason: t('refusals.address_short') }
+  let line = confirmed?.line ?? ''
+  if (!confirmed) {
+    const checked = await validateActionPayload(
+      { line: String(input.line ?? '').trim().slice(0, 255) },
+      { line: 'trimmed-text:5,255' },
+    )
+    if (!checked.valid)
+      return { ok: false, reason: t('refusals.address_short') }
+    line = String(checked.validated.line)
+  }
 
   return await db.transaction(async () => {
     const customerId = await customerForBuyer(input.visitorToken, input.userId)

@@ -1,4 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
 import { publicCoordinates } from '../Business/privacy'
 import { visualFor } from '../Business/identity'
 import { personMark, publicHandles } from './profile'
@@ -66,8 +68,11 @@ export async function followTaster(
   if (followerUserId === followedUserId)
     return { ok: false, reason: t('refusals.follow_self') }
 
-  const target = await db.selectFrom('users').where('id', '=', followedUserId).select(['id']).executeTakeFirst()
-  if (!target)
+  const targetCheck = await validateActionPayload(
+    { followedUserId },
+    { followedUserId: ['positive-id', 'exists:users,id'] },
+  )
+  if (!targetCheck.valid)
     return { ok: false, reason: t('refusals.taster_not_found') }
 
   const profile = await db.unsafe(
@@ -105,9 +110,13 @@ export async function createCuratedList(
   userId: number,
   input: { title: string, description?: string, city?: string, isPublic?: boolean },
 ): Promise<{ ok: true, list: CuratedListView } | { ok: false, status: 422, reason: string }> {
-  const title = String(input.title ?? '').trim().slice(0, 100)
-  if (title.length < 3)
+  const checked = await validateActionPayload(
+    { title: String(input.title ?? '').trim().slice(0, 100) },
+    { title: 'trimmed-text:3,100' },
+  )
+  if (!checked.valid)
     return { ok: false, status: 422, reason: t('refusals.list_title_short') }
+  const title = String(checked.validated.title)
 
   const uuid = crypto.randomUUID()
   const slug = slugifyList(title)
@@ -255,9 +264,14 @@ export async function updateCuratedList(
   if (Number(list.user_id) !== userId)
     return { ok: false, status: 403, reason: t('refusals.list_edit_creator') }
 
-  const title = input.title === undefined ? String(list.title ?? '') : String(input.title).trim().slice(0, 100)
-  if (title.length < 3)
+  const checked = await validateActionPayload(
+    input.title === undefined ? {} : { title: String(input.title).trim().slice(0, 100) },
+    { title: { rule: schema.string(), validator: 'trimmed-text:3,100' } },
+  )
+  if (!checked.valid)
     return { ok: false, status: 422, reason: t('refusals.list_title_short') }
+
+  const title = input.title === undefined ? String(list.title ?? '') : String(checked.validated.title)
 
   const description = input.description === undefined ? String(list.description ?? '') : String(input.description).trim().slice(0, 500)
   const city = input.city === undefined ? String(list.city ?? '') : String(input.city).trim().slice(0, 80)

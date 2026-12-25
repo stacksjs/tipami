@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { operates, viewerFor } from '../Account/access'
 import { personMark, publicHandles } from './profile'
 import { rows } from './rows'
@@ -172,11 +173,21 @@ export async function askQuestion(userId: number | null, businessSlug: string, b
   if (!userId)
     return { ok: false, status: 401, reason: t('refusals.question_sign_in') }
 
-  const text = cleaned(body)
-  if (text.length < QUESTION_MIN)
-    return { ok: false, status: 422, reason: t('refusals.question_short', { count: QUESTION_MIN }) }
-  if (text.length > QUESTION_MAX)
-    return { ok: false, status: 422, reason: t('refusals.question_long', { count: QUESTION_MAX }) }
+  const cleanedBody = cleaned(body)
+  const checked = await validateActionPayload(
+    { body: cleanedBody },
+    { body: `trimmed-text:${QUESTION_MIN},${QUESTION_MAX}` },
+  )
+  if (!checked.valid) {
+    return {
+      ok: false,
+      status: 422,
+      reason: Array.from(cleanedBody).length > QUESTION_MAX
+        ? t('refusals.question_long', { count: QUESTION_MAX })
+        : t('refusals.question_short', { count: QUESTION_MIN }),
+    }
+  }
+  const text = String(checked.validated.body)
 
   return await db.transaction(async () => {
     const business = await db.selectFrom('businesses').select(['id', 'is_partner'])
@@ -196,11 +207,21 @@ export async function answerQuestion(userId: number | null, questionId: number, 
   if (!userId)
     return { ok: false, status: 401, reason: t('refusals.answer_sign_in') }
 
-  const text = cleaned(body)
-  if (text.length < ANSWER_MIN)
-    return { ok: false, status: 422, reason: t('refusals.answer_empty') }
-  if (text.length > ANSWER_MAX)
-    return { ok: false, status: 422, reason: t('refusals.answer_long', { count: ANSWER_MAX }) }
+  const cleanedBody = cleaned(body)
+  const checked = await validateActionPayload(
+    { body: cleanedBody },
+    { body: `trimmed-text:${ANSWER_MIN},${ANSWER_MAX}` },
+  )
+  if (!checked.valid) {
+    return {
+      ok: false,
+      status: 422,
+      reason: Array.from(cleanedBody).length > ANSWER_MAX
+        ? t('refusals.answer_long', { count: ANSWER_MAX })
+        : t('refusals.answer_empty'),
+    }
+  }
+  const text = String(checked.validated.body)
 
   return await db.transaction(async () => {
     const question = await db.selectFrom('place_questions as question').innerJoin('businesses as business', 'business.id', '=', 'question.business_id')

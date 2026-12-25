@@ -1,4 +1,6 @@
 import { db } from '@stacksjs/database/runtime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
 import { visualFor } from '../Business/identity'
 import { t } from '../Locale/translate'
@@ -228,13 +230,25 @@ export async function updateProfile(
   if (!profile)
     return { ok: false, reason: t('common.sign_in_first') }
 
-  const bio = input.bio === undefined ? profile.bio : String(input.bio ?? '').trim()
-  const city = input.city === undefined ? profile.city : String(input.city ?? '').trim()
+  const checked = await validateActionPayload(
+    {
+      ...(input.bio !== undefined && { bio: String(input.bio ?? '') }),
+      ...(input.city !== undefined && { city: String(input.city ?? '') }),
+    },
+    {
+      bio: { rule: schema.string(), validator: `trimmed-text:0,${BIO_LIMIT}` },
+      city: { rule: schema.string(), validator: `trimmed-text:0,${CITY_LIMIT}` },
+    },
+  )
 
-  if (bio.length > BIO_LIMIT)
-    return { ok: false, reason: t('refusals.bio_long', { count: BIO_LIMIT }) }
-  if (city.length > CITY_LIMIT)
+  if (!checked.valid) {
+    if (checked.errors.bio)
+      return { ok: false, reason: t('refusals.bio_long', { count: BIO_LIMIT }) }
     return { ok: false, reason: t('refusals.city_long', { count: CITY_LIMIT }) }
+  }
+
+  const bio = input.bio === undefined ? profile.bio : String(checked.validated.bio ?? '')
+  const city = input.city === undefined ? profile.city : String(checked.validated.city ?? '')
 
   const changes = {
     ...(input.bio !== undefined && { bio }),
