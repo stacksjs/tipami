@@ -10,4 +10,6 @@ export default defineValidators({
   'trimmed-text': 'TrimmedText',
   'business-type': 'BusinessType',
   'website-url': 'WebsiteUrl',
+  'party-size': 'PartySize',
+  'star-rating': 'StarRating',
 })

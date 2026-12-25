@@ -7,7 +7,9 @@ export const validators = {
   'BusinessType': '../../../app/Validators/BusinessType.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
+  'PartySize': '../../../app/Validators/PartySize.ts',
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
+  'StarRating': '../../../app/Validators/StarRating.ts',
   'TrimmedText': '../../../app/Validators/TrimmedText.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
@@ -18,7 +20,9 @@ export interface ValidatorTypeMap {
   'BusinessType': typeof import('../../../app/Validators/BusinessType.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
+  'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
+  'StarRating': typeof import('../../../app/Validators/StarRating.ts')['default']
   'TrimmedText': typeof import('../../../app/Validators/TrimmedText.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
