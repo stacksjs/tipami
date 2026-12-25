@@ -154,7 +154,13 @@ async function renewAttempt(plan: OrderConnectPayment, now: number, renewal: Ren
 }
 
 /** `renew` is an operator rechecking a transfer in review: see `attemptIsDead`. */
-async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvider, now: () => number, renew: Renewal | undefined): Promise<WalletTransferState> {
+async function attemptTransfer(
+  plan: ActivePlan,
+  provider: WalletTransferProvider,
+  now: () => number,
+  renew: Renewal | undefined,
+  onCreateError?: () => void,
+): Promise<WalletTransferState> {
   const group = merchantTransferGroup(plan)
   const previous = await provider.list(group)
   let latest = await orderConnectPayment(plan.order_id)
@@ -209,6 +215,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
     // The balance can change between the last read and Stripe's decision.
     if (insufficientTransferBalance(error))
       return 'awaiting_balance'
+    onCreateError?.()
     throw error
   }
   return await confirmTransfer(transfer, plan, group, funding, provider)
@@ -239,8 +246,9 @@ export async function reconcileWalletTransfer(
   const active = { ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }
   const provider = await loadProvider()
   let failure: ProviderFailure | null = null
+  let createFailed = false
   const state = provider
-    ? await attemptTransfer(active, provider, now, renew).catch((error) => {
+    ? await attemptTransfer(active, provider, now, renew, () => { createFailed = true }).catch((error) => {
       // A transient failure may have reached Stripe; the next attempt lists the
       // transfer group before sending anything. A refused request goes to review.
       failure = reportProviderFailure('Merchant wallet transfer attempt failed', error, { orderId, connectPaymentId: plan.id })
@@ -248,9 +256,9 @@ export async function reconcileWalletTransfer(
     })
     : 'review'
   if (state !== 'settled') {
-    // A refusal says so; a review reached through Tipami's own checks means the
-    // records and Stripe disagree. A transient failure keeps its words for the
-    // review that follows if the retries run out.
+    // Only a refusal from Stripe's transfer create itself proves the attempt was
+    // declined; a permanent failure on a later list/lookup leaves an already-started
+    // attempt unconfirmed so recheck preserves its full replay safety window.
     const note = state === 'review'
       ? paymentReviewNote(failure, provider ? 'records_mismatch' : 'provider_unavailable')
       : failure ? { reason: null, detail: paymentReviewNote(failure, 'retries_exhausted').detail } : { reason: null, detail: null }
@@ -261,7 +269,10 @@ export async function reconcileWalletTransfer(
         return null
       if (current.stripe_transfer_id)
         return 'settled' as const
-      await db.updateTable('order_connect_payments').set({ transfer_state: state, transfer_review_reason: note.reason, transfer_review_detail: note.detail })
+      const reason = state === 'review' && note.reason === 'provider_refused' && current.transfer_started_at !== null && !createFailed
+        ? 'records_mismatch'
+        : note.reason
+      await db.updateTable('order_connect_payments').set({ transfer_state: state, transfer_review_reason: reason, transfer_review_detail: note.detail })
         .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).execute()
       return state
     }, sqliteWriteOptions())

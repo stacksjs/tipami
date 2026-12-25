@@ -1167,6 +1167,76 @@ describe('Stripe destination checkout', () => {
     })
   })
 
+  test('cancellation retires an unsent transfer already in review without touching started attempts', async () => {
+    const { orderId, credit } = await connectedWalletOrder('eur', true)
+    expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)
+    expect(await reconcileWalletTransfer(orderId, async () => null)).toBe('review')
+    expect(await orderConnectPayment(orderId)).toMatchObject({
+      transfer_started_at: null, stripe_transfer_id: null, transfer_state: 'review', transfer_review_reason: 'provider_unavailable',
+    })
+
+    const cancellation = await db.transaction(() => recordOrderCancellation(orderId, null), sqliteWriteOptions())
+    expect(cancellation.payment_state).toBe('none')
+    expect(await orderConnectPayment(orderId)).toMatchObject({
+      transfer_started_at: null, stripe_transfer_id: null, transfer_state: null,
+      transfer_review_reason: null, transfer_review_detail: null,
+    })
+  })
+
+  test('a permanent list error on a started attempt keeps its replay safety window instead of marking create refused', async () => {
+    const { orderId, credit } = await connectedWalletOrder('usd', true)
+    expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)
+    const now = 1_790_000_000
+    const attempts: number[] = []
+    let listFails = false
+    const provider: WalletTransferProvider = {
+      destinationReady: async () => true,
+      funding: async (_account, currency, cents) => ({ currency: currency as 'usd', cents, fxQuote: null, fxExpiresAt: null }),
+      available: async () => 3000,
+      list: async () => {
+        if (listFails)
+          throw Object.assign(new Error('Permission missing on transfer list'), { type: 'StripePermissionError', statusCode: 403, code: 'secret_key_required' })
+        return { data: [], has_more: false }
+      },
+      create: async (_account, _group, _order, _funding, attempt) => {
+        attempts.push(attempt)
+        throw new Error('The connection closed before Stripe answered')
+      },
+      recipientPayment: async () => { throw new Error('No recipient payment') },
+    }
+    const error = spyOn(log, 'error').mockImplementation(async () => {})
+    const warn = spyOn(log, 'warn').mockImplementation(async () => {})
+    try {
+      // Attempt 0 commits transfer_started_at and loses the create response.
+      expect(await reconcileWalletTransfer(orderId, async () => provider, () => now)).toBe('awaiting_confirmation')
+      expect(attempts).toEqual([0])
+
+      // A later list call fails permanently: must NOT record provider_refused because create was never refused.
+      listFails = true
+      expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 60)).toBe('review')
+      expect(await orderConnectPayment(orderId)).toMatchObject({
+        transfer_attempt: 0,
+        transfer_started_at: now,
+        transfer_state: 'review',
+        transfer_review_reason: 'records_mismatch',
+      })
+      expect(String((await orderConnectPayment(orderId))?.transfer_review_detail)).toContain('Permission missing on transfer list')
+
+      // Operator recheck queues a 'lapsed' renewal, not 'refused', so after 20 minutes attempt 0 is NOT discarded.
+      listFails = false
+      expect(await recheckWalletTransfer(orderId)).toBe(true)
+      const [queuedJob] = database.connection().query("SELECT payload FROM jobs WHERE queue = 'merchant-transfers' ORDER BY id DESC LIMIT 1").all() as Array<{ payload: string }>
+      expect(JSON.parse(queuedJob!.payload).payload).toMatchObject({ orderId, attempt: 0, renew: 'lapsed' })
+      expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 20 * 60, 'lapsed')).toBe('awaiting_confirmation')
+      expect(attempts).toEqual([0, 0])
+      expect(await orderConnectPayment(orderId)).toMatchObject({ transfer_attempt: 0, transfer_started_at: now })
+    }
+    finally {
+      error.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
   test('a balance drop before dispatch leaves cancellation clear and allows a fresh FX quote', async () => {
     const { orderId, credit } = await connectedWalletOrder('eur', true)
     expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)
