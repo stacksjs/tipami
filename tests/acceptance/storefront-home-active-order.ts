@@ -93,9 +93,11 @@ try {
   await waitFor(() => cdp.evaluate('window.homeOrderFixture.listReads === 5'), 4_000, { label: 'Home starts an order refresh after visibility changes' })
   await click(cdp, 'a[href="/search"]')
   await waitFor(() => cdp.evaluate('location.pathname === "/search" && document.querySelector("main input[type=search]")'), 15_000, { label: 'the storefront navigates to Search' })
+  // Search is on screen a moment before Home is torn down behind it.
+  await waitFor(() => cdp.evaluate('window.homeOrderFixture.aborted > 0'), 4_000, { label: 'navigation aborts the in-flight Home refresh' })
   const retained = await cdp.evaluate<{ aborted: number, locations: string[] }>('window.homeOrderFixture')
   assert.deepEqual(retained.locations, ['/', '/', '/', '/', '/'], 'Only Home asks for the live order')
-  assert.equal(retained.aborted, 1, 'Navigation aborts the in-flight Home refresh')
+  assert.equal(retained.aborted, 1, 'Navigation aborts the in-flight Home refresh once')
   assert.equal(await cdp.evaluate('window.homeOrderFixture.trackingReads'), 4, 'The closed page does not request the order details')
   console.log('Home recovers active order polling after an outage, stops at completion, and cancels pending work on navigation.')
 }
