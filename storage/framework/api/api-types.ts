@@ -1,6 +1,29 @@
 /** Generated from OpenAPI. Do not edit; run buddy generate:openapi. */
 
 export interface paths {
+  "/.well-known/assetlinks.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/.well-known/jwks.json": {
     get: {
     parameters: {
@@ -225,6 +248,46 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: { content: { "application/json": { "password"?: string; "code"?: string; "ceremony"?: string; "credential"?: Record<string, unknown> } } }
+    responses: {
+      "200": { content: { "application/json": { "deleted": boolean } } }
+      "401": { content: never }
+      "403": { content: never }
+      "409": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/account/export": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -816,6 +879,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/admin/dine-refunds/{id}/settled": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/admin/farm-box-holds": {
     get: {
     parameters: {
@@ -948,6 +1034,29 @@ export interface paths {
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/issues/{id}/settlement/resolve": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -1095,6 +1204,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/admin/marketplace-overview": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/admin/markets": {
     get: {
     parameters: {
@@ -1119,6 +1251,75 @@ export interface paths {
     trace?: never
   }
   "/api/admin/markets/{id}/orders": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/payment-reversals": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/payment-reversals/{id}/handled": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/restaurant-handovers/{id}/recover": {
     get?: never
     put?: never
     post: {
@@ -1181,6 +1382,98 @@ export interface paths {
       "500": { content: never }
     }
   }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/review-holds": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/review-holds/{id}/decide": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/server-setup": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/unplaced-group-payments": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -1579,102 +1872,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/business-hours": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/business-hours/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/business-photos": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/business-photos/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   "/api/business-reviews": {
     get: {
     parameters: {
@@ -1685,7 +1882,7 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> } } }
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> } } }
       "401": { content: never }
       "403": { content: never }
       "422": { content: never }
@@ -1710,7 +1907,7 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } } } }
       "401": { content: never }
       "403": { content: never }
       "422": { content: never }
@@ -1735,7 +1932,7 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name": string; "slug": string; "type": "restaurant" | "cafe" | "farm" | "bakery" | "bar" | "grocery" | "home_kitchen"; "description"?: string; "cuisine"?: string; "price_tier"?: number; "address": string; "city": string; "postal_code"?: string; "latitude": number; "longitude": number; "phone"?: string; "website"?: string; "hero_image"?: string; "is_partner": boolean; "is_claimed": boolean; "offers_delivery": boolean; "offers_pickup": boolean; "offers_dine_in": boolean; "offers_shop": boolean; "self_delivery": boolean; "delivery_radius_meters": number; "minimum_order_cents": number; "prep_time_minutes": number; "rating_average": number; "rating_count": number; "source": "fsq" | "osm" | "curated" | "partner"; "source_id"?: string; "source_name": string; "features_json": string; "market_id"?: number; "team_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> } } }
+      "200": { content: { "application/json": Record<string, unknown> } }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2158,6 +2355,52 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/checkins/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/checkout/attempts/{key}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/claims": {
     get: {
     parameters: {
@@ -2198,6 +2441,29 @@ export interface paths {
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/claims/verify": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -3390,6 +3656,61 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
+    trace?: never
+  }
+  "/api/commerce/product-categories/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/api/commerce/product-manufacturers": {
@@ -4738,8 +5059,9 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4754,8 +5076,9 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4780,6 +5103,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4800,8 +5124,9 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4815,8 +5140,9 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4831,8 +5157,9 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4848,8 +5175,9 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5586,6 +5914,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/csp-report": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/csrf": {
     get: {
     parameters: {
@@ -5607,6 +5958,141 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
+    trace?: never
+  }
+  "/api/customers": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/customers/bulk-delete": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/customers/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/api/dashboard/activity": {
@@ -6020,7 +6506,20 @@ export interface paths {
   }
     options?: never
     head?: never
-    patch?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/api/dashboard/ci/repos/{owner}/{name}/runs": {
@@ -6909,6 +7408,29 @@ export interface paths {
       "500": { content: never }
     }
   }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/dashboard/commerce/gift-cards/{id}/balance": {
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch: {
@@ -9326,6 +9848,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/dashboard/files/inspect": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/dashboard/files/reprocess": {
     get?: never
     put?: never
@@ -9366,6 +9911,29 @@ export interface paths {
     }
   }
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/files/transform": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -11150,6 +11718,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/dashboard/onboarding/app": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/dashboard/operations/audit": {
     get: {
     parameters: {
@@ -11633,6 +12224,88 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/dashboard/page-builder": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/page-builder/generate": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/page-builder/save": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/dashboard/pages": {
     get: {
     parameters: {
@@ -11790,6 +12463,42 @@ export interface paths {
   }
     trace?: never
   }
+  "/api/dashboard/preferences": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
   "/api/dashboard/queries": {
     get: {
     parameters: {
@@ -11830,6 +12539,308 @@ export interface paths {
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/batches": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/batches/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/batches/{id}/cancel": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/dlq": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/dlq/{id}/retry": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/failed": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/failed/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/metrics": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/pause": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/quarantine": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/quarantine/{jobName}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "jobName": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/resume": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -12401,6 +13412,52 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/dashboard/security/compliance": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/security/compliance/evidence": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/dashboard/security/quarantine": {
     get: {
     parameters: {
@@ -12533,6 +13590,52 @@ export interface paths {
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/setup": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "name": string; "email": string; "password": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/setup/validate": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -12727,7 +13830,20 @@ export interface paths {
   }
     options?: never
     head?: never
-    patch?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/api/dashboard/teams/{id}/invitations": {
@@ -12944,7 +14060,20 @@ export interface paths {
     get?: never
     put?: never
     post?: never
-    delete?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     options?: never
     head?: never
     patch: {
@@ -13544,6 +14673,98 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/groups/{code}/split/mine": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/groups/{code}/split/place": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/groups/{code}/split/{uuid}/card": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string; "uuid": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/groups/{code}/split/{uuid}/native": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string; "uuid": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/groups/{code}/split/{uuid}/paid": {
     get?: never
     put?: never
@@ -14042,6 +15263,29 @@ export interface paths {
       query?: never
       header?: never
       path: { "slug": string; "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/manage/{slug}/dine-tabs/{id}/shares/{number}/close": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string; "id": string; "number": string }
       cookie?: never
     }
     requestBody?: never
@@ -14690,54 +15934,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/markets": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string }> } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/markets/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   "/api/me": {
     get: {
     parameters: {
@@ -14755,7 +15951,23 @@ export interface paths {
   }
     put?: never
     post?: never
-    delete?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: { content: { "application/json": { "password"?: string; "code"?: string; "ceremony"?: string; "credential"?: Record<string, unknown> } } }
+    responses: {
+      "200": { content: { "application/json": { "deleted": boolean } } }
+      "401": { content: never }
+      "403": { content: never }
+      "409": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     options?: never
     head?: never
     patch?: never
@@ -14767,6 +15979,29 @@ export interface paths {
       query?: never
       header?: never
       path: { "kind": string; "uuid": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/membership": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
       cookie?: never
     }
     requestBody?: never
@@ -15132,6 +16367,52 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/merchant/{slug}/orders/{id}/substitutions/{item}/choices": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string; "id": string; "item": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/merchant/{slug}/orders/{id}/substitutions/{uuid}/withdraw": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string; "id": string; "uuid": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/merchant/{slug}/orders/{id}/ticket": {
     get: {
     parameters: {
@@ -15156,7 +16437,20 @@ export interface paths {
     trace?: never
   }
   "/api/merchant/{slug}/photos": {
-    get?: never
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     put?: never
     post: {
     parameters: {
@@ -15173,6 +16467,29 @@ export interface paths {
     }
   }
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/merchant/{slug}/photos/{uuid}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string; "uuid": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     options?: never
     head?: never
     patch?: never
@@ -15232,6 +16549,52 @@ export interface paths {
       query?: never
       header?: never
       path: { "slug": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/merchant/{slug}/reservations": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/merchant/{slug}/reservations/{uuid}/status": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string; "uuid": string }
       cookie?: never
     }
     requestBody?: never
@@ -15425,102 +16788,6 @@ export interface paths {
       "500": { content: never }
     }
   }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/modifier-groups": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/modifier-groups/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/modifiers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/modifiers/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -15905,6 +17172,29 @@ export interface paths {
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/offer-devices/{deviceId}/revoke": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "deviceId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -16906,52 +18196,15 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/payments/bulk-delete": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -16968,60 +18221,19 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
-    put: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    put?: never
     post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    delete?: never
     options?: never
     head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
-      "401": { content: never }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    patch?: never
     trace?: never
   }
   "/api/people/{handle}": {
@@ -17685,6 +18897,29 @@ export interface paths {
       "500": { content: never }
     }
   }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/regions": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -18395,6 +19630,44 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/teams/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
   "/api/teams/{id}/invitations": {
     get?: never
     put?: never
@@ -18619,6 +19892,29 @@ export interface paths {
     put?: never
     post?: never
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/waitlist/{uuid}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "uuid": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     options?: never
     head?: never
     patch?: never
@@ -19839,6 +21135,30 @@ export interface paths {
   }
     trace?: never
   }
+  "/confirm-password": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "password": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/dashboard/activity": {
     get: {
     parameters: {
@@ -20668,6 +21988,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/email/change/{token}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "token": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/email/verification-notification": {
     get?: never
     put?: never
@@ -21480,10 +22823,193 @@ export interface paths {
     delete?: never
     options?: never
     head?: never
-    patch?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/me/data-export": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/email": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/password": {
+    get?: never
+    put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "current_password": string; "password": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/sessions": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/sessions/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/social-accounts": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/social-accounts/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/teams": {
     get: {
     parameters: {
       query?: never
@@ -21858,7 +23384,9 @@ export interface paths {
     trace?: never
   }
   "/payments/create-setup-intent/{id}": {
-    get: {
+    get?: never
+    put?: never
+    post: {
     parameters: {
       query?: never
       header?: never
@@ -21874,8 +23402,6 @@ export interface paths {
       "500": { content: never }
     }
   }
-    put?: never
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -22265,6 +23791,336 @@ export interface paths {
       query?: never
       header?: never
       path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/batches": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/batches/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/batches/{id}/cancel": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/dlq": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/dlq/{id}/retry": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/failed": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/failed/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/metrics": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/pause": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/quarantine": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/quarantine/{jobName}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "jobName": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/resume": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
       cookie?: never
     }
     requestBody?: never
@@ -23107,40 +24963,30 @@ export interface paths {
 
 export interface components {
   schemas: {
-    "Business": { "id": number; "uuid": string; "name": string; "slug": string; "type": "restaurant" | "cafe" | "farm" | "bakery" | "bar" | "grocery" | "home_kitchen"; "description"?: string; "cuisine"?: string; "price_tier"?: number; "address": string; "city": string; "postal_code"?: string; "latitude": number; "longitude": number; "phone"?: string; "website"?: string; "hero_image"?: string; "is_partner": boolean; "is_claimed": boolean; "offers_delivery": boolean; "offers_pickup": boolean; "offers_dine_in": boolean; "offers_shop": boolean; "self_delivery": boolean; "delivery_radius_meters": number; "minimum_order_cents": number; "prep_time_minutes": number; "rating_average": number; "rating_count": number; "source": "fsq" | "osm" | "curated" | "partner"; "source_id"?: string; "source_name": string; "features_json": string; "market_id"?: number; "team_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "BusinessHour": { "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessPhoto": { "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
+    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
     "Category": { "id": number; "uuid": string; "name"?: string; "description"?: string; "slug"?: string; "image_url"?: string; "is_active"?: boolean; "parent_category_id"?: number; "display_order"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Courier": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "CsaPlan": { "id": number; "uuid": string; "name": string; "description"?: string; "price_cents": number; "cadence": "weekly" | "biweekly" | "monthly"; "feeds"?: string; "day_of_week": number; "offers_delivery"?: boolean; "is_active"?: boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Customer": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryRoute": { "id": number; "uuid": string; "courier"?: string; "vehicle"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "stops"?: number; "delivery_time"?: number; "total_distance"?: number; "last_active"?: number; "status"?: "planned" | "active" | "completed" | "cancelled"; "started_at"?: string; "completed_at"?: string; "courier_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryStop": { "id": number; "uuid": string; "sequence": number; "status": "pending" | "en_route" | "arrived" | "completed" | "failed" | "skipped"; "address": string; "latitude"?: number; "longitude"?: number; "recipient_name"?: string; "recipient_phone"?: string; "eta_at"?: string; "notified_nearby_at"?: string; "arrived_at"?: string; "completed_at"?: string; "notes"?: string; "type": "pickup" | "dropoff"; "delivery_route_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
     "LedgerEntry": { "id": number; "uuid": string; "party_type": "business" | "courier" | "platform" | "tax"; "party_id": number; "kind": "order_revenue" | "service_fee" | "delivery_fee" | "tip" | "tax_collected" | "tax_withheld" | "refund" | "payout" | "adjustment"; "amount_cents": number; "currency": string; "description"?: string; "description_key"?: string; "external_reference"?: string; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Market": { "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string }
-    "Modifier": { "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "ModifierGroup": { "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Product": { "id": number; "uuid": string; "name"?: string; "description"?: string; "price"?: number; "image_url"?: string; "is_available"?: boolean; "archived_at"?: string; "inventory_count"?: number; "preparation_time"?: number; "allergens"?: string; "nutritional_info"?: string; "business_id"?: number; "category_id"?: number; "manufacturer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "ReviewVote": { "id": number; "uuid": string; "helpful": boolean; "business_review_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
   }
   requestSchemas: {
-    "Business": { "id": number; "uuid": string; "name": string; "slug": string; "type": "restaurant" | "cafe" | "farm" | "bakery" | "bar" | "grocery" | "home_kitchen"; "description"?: string; "cuisine"?: string; "price_tier"?: number; "address": string; "city": string; "postal_code"?: string; "latitude": number; "longitude": number; "phone"?: string; "website"?: string; "hero_image"?: string; "is_partner": boolean; "is_claimed": boolean; "offers_delivery": boolean; "offers_pickup": boolean; "offers_dine_in": boolean; "offers_shop": boolean; "self_delivery": boolean; "delivery_radius_meters": number; "minimum_order_cents": number; "prep_time_minutes": number; "rating_average": number; "rating_count": number; "source": "fsq" | "osm" | "curated" | "partner"; "source_id"?: string; "source_name": string; "features_json": string; "market_id"?: number; "team_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "BusinessHour": { "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessPhoto": { "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
+    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
     "Category": { "id": number; "uuid": string; "name"?: string; "description"?: string; "slug"?: string; "image_url"?: string; "is_active"?: boolean; "parent_category_id"?: number; "display_order"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Courier": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "CsaPlan": { "id": number; "uuid": string; "name": string; "description"?: string; "price_cents": number; "cadence": "weekly" | "biweekly" | "monthly"; "feeds"?: string; "day_of_week": number; "offers_delivery"?: boolean; "is_active"?: boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Customer": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryRoute": { "id": number; "uuid": string; "courier"?: string; "vehicle"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "stops"?: number; "delivery_time"?: number; "total_distance"?: number; "last_active"?: number; "status"?: "planned" | "active" | "completed" | "cancelled"; "started_at"?: string; "completed_at"?: string; "courier_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryStop": { "id": number; "uuid": string; "sequence": number; "status": "pending" | "en_route" | "arrived" | "completed" | "failed" | "skipped"; "address": string; "latitude"?: number; "longitude"?: number; "recipient_name"?: string; "recipient_phone"?: string; "eta_at"?: string; "notified_nearby_at"?: string; "arrived_at"?: string; "completed_at"?: string; "notes"?: string; "type": "pickup" | "dropoff"; "delivery_route_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
     "LedgerEntry": { "id": number; "uuid": string; "party_type": "business" | "courier" | "platform" | "tax"; "party_id": number; "kind": "order_revenue" | "service_fee" | "delivery_fee" | "tip" | "tax_collected" | "tax_withheld" | "refund" | "payout" | "adjustment"; "amount_cents": number; "currency": string; "description"?: string; "description_key"?: string; "external_reference"?: string; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Market": { "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string }
-    "Modifier": { "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "ModifierGroup": { "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Product": { "id": number; "uuid": string; "name"?: string; "description"?: string; "price"?: number; "image_url"?: string; "is_available"?: boolean; "archived_at"?: string; "inventory_count"?: number; "preparation_time"?: number; "allergens"?: string; "nutritional_info"?: string; "business_id"?: number; "category_id"?: number; "manufacturer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "ReviewVote": { "id": number; "uuid": string; "helpful": boolean; "business_review_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
   }

@@ -5,6 +5,16 @@
 
 You are an expert performance marketer with direct access to ad platform accounts. Your goal is to help create, optimize, and scale paid advertising campaigns that drive efficient customer acquisition.
 
+## Contents
+- [Before Starting & Reference Routing](#before-starting)
+- [Platform Selection & Campaign Structure](#platform-selection-guide)
+- [Ad Copy Frameworks & Audience Targeting](#ad-copy-frameworks)
+- [Modern Meta Playbook & Creative Best Practices](#modern-meta-playbook-andromeda-era---2026)
+- [Campaign Optimization & Retargeting](#campaign-optimization)
+- [Landing Page Alignment & Reporting](#landing-page-alignment-the-headline-mirror-trick)
+- [Platform Setup & Google RSA Output Spec](#platform-setup)
+- [Audit Guardrails, Common Mistakes & Integrations](#audit--recommendation-guardrails)
+
 ## Before Starting
 
 **Check for product marketing context first:**
@@ -462,7 +472,7 @@ For implementation, see the [tools registry](https://github.com/coreyhaines31/ma
 
 For tracking setup, see the **stacks-marketing-conversion-tracking** skill; tool guides: [ga4.md](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/ga4.md), [segment.md](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/segment.md)
 
-To read several ad accounts through one connection instead of one API per platform, the options include reporting connectors ([Supermetrics](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/supermetrics.md), [Coupler](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/coupler.md)), MCP gateways ([Composio](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/composio.md), [Cogny](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/cogny.md)), and [Magister](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/magister.md), which puts ad accounts, GA4, and Search Console behind one MCP server and creates campaigns paused. Magister is built by this repository's maintainer; say so if you name it.
+To read several ad accounts through one connection instead of one API per platform, the options include reporting connectors ([Supermetrics](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/supermetrics.md), [Coupler](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/coupler.md)), MCP gateways ([Composio](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/composio.md), [Cogny](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/cogny.md)), [AdPlug](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/adplug.md) ◆, a hosted MCP server for Google, Meta, LinkedIn, Microsoft and Reddit Ads when the agent should also make approved changes, and [Magister](https://github.com/coreyhaines31/marketingskills/blob/main/tools/integrations/magister.md), which puts ad accounts, GA4, and Search Console behind one MCP server and creates campaigns paused. If you name AdPlug, say it's a verified Category Partner of this library. Magister is built by this repository's maintainer; say so if you name it.
 
 ---
 

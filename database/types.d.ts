@@ -1587,6 +1587,8 @@ declare module '@stacksjs/database' {
     membership_passes: {
       // columns
       id: number
+      created_at: string | null
+      updated_at: string | null
       uuid: string
       user_id: number
       customer_id: number | null
@@ -1598,8 +1600,6 @@ declare module '@stacksjs/database' {
       waive_priority_fee: number
       current_period_end: string | null
       stripe_subscription_id: string | null
-      created_at: string | null
-      updated_at: string | null
       stripe_checkout_id: string | null
       stripe_customer_id: string | null
       cancel_at_period_end: number
@@ -3072,6 +3072,7 @@ declare module '@stacksjs/database' {
       password_changed_at: string | null
       last_login_at: string | null
       disabled_at: string | null
+      password_change_required_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null
@@ -3084,6 +3085,8 @@ declare module '@stacksjs/database' {
     waitlist_entries: {
       // columns
       id: number
+      created_at: string | null
+      updated_at: string | null
       uuid: string
       business_id: number
       customer_id: number | null
@@ -3095,8 +3098,6 @@ declare module '@stacksjs/database' {
       table_id: number | null
       notified_at: string | null
       seated_at: string | null
-      created_at: string | null
-      updated_at: string | null
     }
     waitlist_products: {
       // columns

@@ -161,40 +161,30 @@ async function request<T>(config: ClientConfig, method: string, route: string, i
 
 export interface components {
   schemas: {
-    "Business": { "id": number; "uuid": string; "name": string; "slug": string; "type": "restaurant" | "cafe" | "farm" | "bakery" | "bar" | "grocery" | "home_kitchen"; "description"?: string; "cuisine"?: string; "price_tier"?: number; "address": string; "city": string; "postal_code"?: string; "latitude": number; "longitude": number; "phone"?: string; "website"?: string; "hero_image"?: string; "is_partner": boolean; "is_claimed": boolean; "offers_delivery": boolean; "offers_pickup": boolean; "offers_dine_in": boolean; "offers_shop": boolean; "self_delivery": boolean; "delivery_radius_meters": number; "minimum_order_cents": number; "prep_time_minutes": number; "rating_average": number; "rating_count": number; "source": "fsq" | "osm" | "curated" | "partner"; "source_id"?: string; "source_name": string; "features_json": string; "market_id"?: number; "team_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "BusinessHour": { "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessPhoto": { "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
+    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
     "Category": { "id": number; "uuid": string; "name"?: string; "description"?: string; "slug"?: string; "image_url"?: string; "is_active"?: boolean; "parent_category_id"?: number; "display_order"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Courier": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "CsaPlan": { "id": number; "uuid": string; "name": string; "description"?: string; "price_cents": number; "cadence": "weekly" | "biweekly" | "monthly"; "feeds"?: string; "day_of_week": number; "offers_delivery"?: boolean; "is_active"?: boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Customer": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryRoute": { "id": number; "uuid": string; "courier"?: string; "vehicle"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "stops"?: number; "delivery_time"?: number; "total_distance"?: number; "last_active"?: number; "status"?: "planned" | "active" | "completed" | "cancelled"; "started_at"?: string; "completed_at"?: string; "courier_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryStop": { "id": number; "uuid": string; "sequence": number; "status": "pending" | "en_route" | "arrived" | "completed" | "failed" | "skipped"; "address": string; "latitude"?: number; "longitude"?: number; "recipient_name"?: string; "recipient_phone"?: string; "eta_at"?: string; "notified_nearby_at"?: string; "arrived_at"?: string; "completed_at"?: string; "notes"?: string; "type": "pickup" | "dropoff"; "delivery_route_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
     "LedgerEntry": { "id": number; "uuid": string; "party_type": "business" | "courier" | "platform" | "tax"; "party_id": number; "kind": "order_revenue" | "service_fee" | "delivery_fee" | "tip" | "tax_collected" | "tax_withheld" | "refund" | "payout" | "adjustment"; "amount_cents": number; "currency": string; "description"?: string; "description_key"?: string; "external_reference"?: string; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Market": { "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string }
-    "Modifier": { "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "ModifierGroup": { "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Product": { "id": number; "uuid": string; "name"?: string; "description"?: string; "price"?: number; "image_url"?: string; "is_available"?: boolean; "archived_at"?: string; "inventory_count"?: number; "preparation_time"?: number; "allergens"?: string; "nutritional_info"?: string; "business_id"?: number; "category_id"?: number; "manufacturer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "ReviewVote": { "id": number; "uuid": string; "helpful": boolean; "business_review_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
   }
   requestSchemas: {
-    "Business": { "id": number; "uuid": string; "name": string; "slug": string; "type": "restaurant" | "cafe" | "farm" | "bakery" | "bar" | "grocery" | "home_kitchen"; "description"?: string; "cuisine"?: string; "price_tier"?: number; "address": string; "city": string; "postal_code"?: string; "latitude": number; "longitude": number; "phone"?: string; "website"?: string; "hero_image"?: string; "is_partner": boolean; "is_claimed": boolean; "offers_delivery": boolean; "offers_pickup": boolean; "offers_dine_in": boolean; "offers_shop": boolean; "self_delivery": boolean; "delivery_radius_meters": number; "minimum_order_cents": number; "prep_time_minutes": number; "rating_average": number; "rating_count": number; "source": "fsq" | "osm" | "curated" | "partner"; "source_id"?: string; "source_name": string; "features_json": string; "market_id"?: number; "team_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "BusinessHour": { "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessPhoto": { "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
+    "BusinessReview": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
     "Category": { "id": number; "uuid": string; "name"?: string; "description"?: string; "slug"?: string; "image_url"?: string; "is_active"?: boolean; "parent_category_id"?: number; "display_order"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Coupon": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Courier": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "CsaPlan": { "id": number; "uuid": string; "name": string; "description"?: string; "price_cents": number; "cadence": "weekly" | "biweekly" | "monthly"; "feeds"?: string; "day_of_week": number; "offers_delivery"?: boolean; "is_active"?: boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Customer": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryRoute": { "id": number; "uuid": string; "courier"?: string; "vehicle"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "stops"?: number; "delivery_time"?: number; "total_distance"?: number; "last_active"?: number; "status"?: "planned" | "active" | "completed" | "cancelled"; "started_at"?: string; "completed_at"?: string; "courier_id"?: number; "created_at"?: string; "updated_at"?: string }
     "DeliveryStop": { "id": number; "uuid": string; "sequence": number; "status": "pending" | "en_route" | "arrived" | "completed" | "failed" | "skipped"; "address": string; "latitude"?: number; "longitude"?: number; "recipient_name"?: string; "recipient_phone"?: string; "eta_at"?: string; "notified_nearby_at"?: string; "arrived_at"?: string; "completed_at"?: string; "notes"?: string; "type": "pickup" | "dropoff"; "delivery_route_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
     "LedgerEntry": { "id": number; "uuid": string; "party_type": "business" | "courier" | "platform" | "tax"; "party_id": number; "kind": "order_revenue" | "service_fee" | "delivery_fee" | "tip" | "tax_collected" | "tax_withheld" | "refund" | "payout" | "adjustment"; "amount_cents": number; "currency": string; "description"?: string; "description_key"?: string; "external_reference"?: string; "order_id"?: number; "created_at"?: string; "updated_at"?: string }
-    "Market": { "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string }
-    "Modifier": { "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "ModifierGroup": { "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }
-    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
+    "Payment": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "Product": { "id": number; "uuid": string; "name"?: string; "description"?: string; "price"?: number; "image_url"?: string; "is_available"?: boolean; "archived_at"?: string; "inventory_count"?: number; "preparation_time"?: number; "allergens"?: string; "nutritional_info"?: string; "business_id"?: number; "category_id"?: number; "manufacturer_id"?: number; "created_at"?: string; "updated_at"?: string }
     "ReviewVote": { "id": number; "uuid": string; "helpful": boolean; "business_review_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }
   }
@@ -203,6 +193,13 @@ export interface components {
 export function createClient(config: ClientConfig) {
   return {
     config,
+  /**
+   * GET /.well-known/assetlinks.json
+   */
+  getWellKnownAssetlinksJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/.well-known/assetlinks.json", {}, [], null, "application/json", [], options)
+  },
+
   /**
    * GET /.well-known/jwks.json
    */
@@ -271,6 +268,20 @@ export function createClient(config: ClientConfig) {
    */
   getAccount(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/account", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/account
+   */
+  deleteAccount(input?: { body?: { "password"?: string; "code"?: string; "ceremony"?: string; "credential"?: Record<string, unknown> } }, options?: RequestOptions): Promise<ApiResult<{ "deleted": boolean }>> {
+    return request(config, "DELETE", "/api/account", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/account/export
+   */
+  getAccountExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/account/export", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -456,6 +467,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/admin/dine-refunds/{id}/settled
+   */
+  postAdminDineRefundsIdSettled(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/dine-refunds/{id}/settled", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/admin/farm-box-holds
    */
   getAdminFarmBoxHolds(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -495,6 +513,13 @@ export function createClient(config: ClientConfig) {
    */
   getAdminIssuesIdSettlement(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/admin/issues/{id}/settlement", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/issues/{id}/settlement/resolve
+   */
+  postAdminIssuesIdSettlementResolve(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/issues/{id}/settlement/resolve", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -547,6 +572,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/admin/marketplace-overview
+   */
+  getAdminMarketplaceOverview(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/marketplace-overview", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/admin/markets
    */
   getAdminMarkets(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -561,6 +593,27 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/admin/payment-reversals
+   */
+  getAdminPaymentReversals(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/payment-reversals", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/payment-reversals/{id}/handled
+   */
+  postAdminPaymentReversalsIdHandled(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/payment-reversals/{id}/handled", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/restaurant-handovers/{id}/recover
+   */
+  postAdminRestaurantHandoversIdRecover(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/restaurant-handovers/{id}/recover", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/admin/review-flags
    */
   getAdminReviewFlags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -572,6 +625,34 @@ export function createClient(config: ClientConfig) {
    */
   postAdminReviewFlagsIdDecide(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/admin/review-flags/{id}/decide", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/review-holds
+   */
+  getAdminReviewHolds(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/review-holds", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/review-holds/{id}/decide
+   */
+  postAdminReviewHoldsIdDecide(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/review-holds/{id}/decide", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/server-setup
+   */
+  getAdminServerSetup(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/server-setup", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/unplaced-group-payments
+   */
+  getAdminUnplacedGroupPayments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/unplaced-group-payments", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -687,51 +768,23 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/business-hours
-   */
-  getBusinessHours(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
-    return request(config, "GET", "/api/business-hours", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/business-hours/{id}
-   */
-  getBusinessHoursId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "day_of_week": number; "opens_at": number; "closes_at": number; "is_closed": boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "GET", "/api/business-hours/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/business-photos
-   */
-  getBusinessPhotos(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
-    return request(config, "GET", "/api/business-photos", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/business-photos/{id}
-   */
-  getBusinessPhotosId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "url": string; "caption"?: string; "credit"?: string; "position": number; "alt"?: string; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "GET", "/api/business-photos/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/business-reviews
    */
-  getBusinessReviews(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> }>> {
+  getBusinessReviews(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> }>> {
     return request(config, "GET", "/api/business-reviews", {}, [], null, "application/json", [], options)
   },
 
   /**
    * GET /api/business-reviews/{id}
    */
-  getBusinessReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } }>> {
+  getBusinessReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "held_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } }>> {
     return request(config, "GET", "/api/business-reviews/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
    * GET /api/businesses
    */
-  getBusinesses(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name": string; "slug": string; "type": "restaurant" | "cafe" | "farm" | "bakery" | "bar" | "grocery" | "home_kitchen"; "description"?: string; "cuisine"?: string; "price_tier"?: number; "address": string; "city": string; "postal_code"?: string; "latitude": number; "longitude": number; "phone"?: string; "website"?: string; "hero_image"?: string; "is_partner": boolean; "is_claimed": boolean; "offers_delivery": boolean; "offers_pickup": boolean; "offers_dine_in": boolean; "offers_shop": boolean; "self_delivery": boolean; "delivery_radius_meters": number; "minimum_order_cents": number; "prep_time_minutes": number; "rating_average": number; "rating_count": number; "source": "fsq" | "osm" | "curated" | "partner"; "source_id"?: string; "source_name": string; "features_json": string; "market_id"?: number; "team_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> }>> {
+  getBusinesses(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/businesses", {}, [], null, "application/json", [], options)
   },
 
@@ -876,6 +929,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * DELETE /api/checkins/{id}
+   */
+  deleteCheckinsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/checkins/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/checkout/attempts/{key}
+   */
+  getCheckoutAttemptsKey(input: { "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/checkout/attempts/{key}", input ?? {}, [{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/claims
    */
   getClaims(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -887,6 +954,13 @@ export function createClient(config: ClientConfig) {
    */
   getClaimsSearch(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/claims/search", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/claims/verify
+   */
+  postClaimsVerify(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/claims/verify", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -1307,6 +1381,27 @@ export function createClient(config: ClientConfig) {
    */
   postCommerceProductCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/commerce/product-categories", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/commerce/product-categories/{id}
+   */
+  getCommerceProductCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/commerce/product-categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/commerce/product-categories/{id}
+   */
+  deleteCommerceProductCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/commerce/product-categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/commerce/product-categories/{id}
+   */
+  patchCommerceProductCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/commerce/product-categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1788,14 +1883,14 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/coupons
    */
-  getCoupons(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
+  getCoupons(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
     return request(config, "GET", "/api/coupons", {}, [], null, "application/json", [], options)
   },
 
   /**
    * POST /api/coupons
    */
-  postCoupons(options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+  postCoupons(options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
     return request(config, "POST", "/api/coupons", {}, [], null, "application/json", [], options)
   },
 
@@ -1809,28 +1904,28 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/coupons/{id}
    */
-  getCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+  getCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
     return request(config, "GET", "/api/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
    * PUT /api/coupons/{id}
    */
-  putCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+  putCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
     return request(config, "PUT", "/api/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
    * DELETE /api/coupons/{id}
    */
-  deleteCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+  deleteCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
     return request(config, "DELETE", "/api/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
    * PATCH /api/coupons/{id}
    */
-  patchCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+  patchCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "code"?: string; "description"?: string; "status"?: "Active" | "Scheduled" | "Expired"; "is_active"?: boolean; "discount_type"?: "fixed_amount" | "percentage"; "discount_value"?: number; "min_order_amount"?: number; "max_discount_amount"?: number; "free_product_id"?: string; "usage_limit"?: number; "usage_count"?: number; "start_date"?: string; "end_date"?: string; "per_customer_limit"?: number; "show_at_checkout"?: boolean; "product_id"?: number; "business_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
     return request(config, "PATCH", "/api/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
@@ -2073,10 +2168,66 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/csp-report
+   */
+  postCspReport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/csp-report", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/csrf
    */
   getCsrf(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/csrf", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/customers
+   */
+  getCustomers(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
+    return request(config, "GET", "/api/customers", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/customers
+   */
+  postCustomers(options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "POST", "/api/customers", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/customers/bulk-delete
+   */
+  postCustomersBulkDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/customers/bulk-delete", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/customers/{id}
+   */
+  getCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "GET", "/api/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /api/customers/{id}
+   */
+  putCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "PUT", "/api/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/customers/{id}
+   */
+  deleteCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "DELETE", "/api/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/customers/{id}
+   */
+  patchCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "phone"?: string; "total_spent"?: number; "last_order"?: string; "status"?: "Active" | "Inactive"; "avatar"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "PATCH", "/api/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -2224,6 +2375,13 @@ export function createClient(config: ClientConfig) {
    */
   deleteDashboardCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "DELETE", "/api/dashboard/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/categories/{id}
+   */
+  patchDashboardCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -2560,6 +2718,13 @@ export function createClient(config: ClientConfig) {
    */
   patchDashboardCommerceGiftCardsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PATCH", "/api/dashboard/commerce/gift-cards/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/commerce/gift-cards/{id}/balance
+   */
+  patchDashboardCommerceGiftCardsIdBalance(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/commerce/gift-cards/{id}/balance", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -3424,6 +3589,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/files/inspect
+   */
+  getDashboardFilesInspect(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/files/inspect", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/dashboard/files/reprocess
    */
   postDashboardFilesReprocess(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3435,6 +3607,13 @@ export function createClient(config: ClientConfig) {
    */
   putDashboardFilesTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PUT", "/api/dashboard/files/tags", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/files/transform
+   */
+  postDashboardFilesTransform(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/files/transform", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4040,6 +4219,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/onboarding/app
+   */
+  getDashboardOnboardingApp(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/onboarding/app", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/operations/audit
    */
   getDashboardOperationsAudit(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4187,6 +4373,34 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/page-builder
+   */
+  getDashboardPageBuilder(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/page-builder", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/page-builder
+   */
+  deleteDashboardPageBuilder(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/page-builder", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/page-builder/generate
+   */
+  postDashboardPageBuilderGenerate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/page-builder/generate", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/page-builder/save
+   */
+  postDashboardPageBuilderSave(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/page-builder/save", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/pages
    */
   getDashboardPages(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4250,6 +4464,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/preferences
+   */
+  getDashboardPreferences(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/preferences", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/preferences
+   */
+  patchDashboardPreferences(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/preferences", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/queries
    */
   getDashboardQueries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4261,6 +4489,104 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardQueriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/queries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/batches
+   */
+  getDashboardQueueBatches(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/batches", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/batches/{id}
+   */
+  getDashboardQueueBatchesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/batches/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/batches/{id}/cancel
+   */
+  postDashboardQueueBatchesIdCancel(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/batches/{id}/cancel", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/dlq
+   */
+  getDashboardQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/dlq
+   */
+  deleteDashboardQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/dlq/{id}/retry
+   */
+  postDashboardQueueDlqIdRetry(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/dlq/{id}/retry", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/failed
+   */
+  deleteDashboardQueueFailed(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/failed", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/failed/{id}
+   */
+  deleteDashboardQueueFailedId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/failed/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/metrics
+   */
+  getDashboardQueueMetrics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/metrics", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/pause
+   */
+  postDashboardQueuePause(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/pause", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/quarantine
+   */
+  getDashboardQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/quarantine
+   */
+  postDashboardQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/quarantine/{jobName}
+   */
+  deleteDashboardQueueQuarantineJobName(input: { "jobName": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/quarantine/{jobName}", input ?? {}, [{"name":"jobName","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/resume
+   */
+  postDashboardQueueResume(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/resume", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4446,6 +4772,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/security/compliance
+   */
+  getDashboardSecurityCompliance(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/security/compliance", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/security/compliance/evidence
+   */
+  postDashboardSecurityComplianceEvidence(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/security/compliance/evidence", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/security/quarantine
    */
   getDashboardSecurityQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4485,6 +4825,20 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardServersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/servers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/setup
+   */
+  postDashboardSetup(input: { body: { "name": string; "email": string; "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/setup", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/setup/validate
+   */
+  postDashboardSetupValidate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/setup/validate", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4548,6 +4902,13 @@ export function createClient(config: ClientConfig) {
    */
   deleteDashboardTagsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "DELETE", "/api/dashboard/tags/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/tags/{id}
+   */
+  patchDashboardTagsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/tags/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4618,6 +4979,13 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardWebhooksEndpoints(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/webhooks/endpoints", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/webhooks/endpoints/{id}
+   */
+  deleteDashboardWebhooksEndpointsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/webhooks/endpoints/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4803,6 +5171,34 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/groups/{code}/split/mine
+   */
+  getGroupsCodeSplitMine(input: { "code": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/groups/{code}/split/mine", input ?? {}, [{"name":"code","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/groups/{code}/split/place
+   */
+  postGroupsCodeSplitPlace(input: { "code": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/groups/{code}/split/place", input ?? {}, [{"name":"code","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/groups/{code}/split/{uuid}/card
+   */
+  postGroupsCodeSplitUuidCard(input: { "code": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/groups/{code}/split/{uuid}/card", input ?? {}, [{"name":"code","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/groups/{code}/split/{uuid}/native
+   */
+  postGroupsCodeSplitUuidNative(input: { "code": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/groups/{code}/split/{uuid}/native", input ?? {}, [{"name":"code","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/groups/{code}/split/{uuid}/paid
    */
   postGroupsCodeSplitUuidPaid(input: { "code": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4961,6 +5357,13 @@ export function createClient(config: ClientConfig) {
    */
   postManageSlugDineTabsIdClose(input: { "slug": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/manage/{slug}/dine-tabs/{id}/close", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/manage/{slug}/dine-tabs/{id}/shares/{number}/close
+   */
+  postManageSlugDineTabsIdSharesNumberClose(input: { "slug": string; "id": string; "number": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/manage/{slug}/dine-tabs/{id}/shares/{number}/close", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"id","in":"path","required":true},{"name":"number","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5167,20 +5570,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/markets
-   */
-  getMarkets(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string }> }>> {
-    return request(config, "GET", "/api/markets", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/markets/{id}
-   */
-  getMarketsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name": string; "slug": string; "city": string; "country_code": string; "currency": string; "tax_mode": "inclusive" | "exclusive"; "default_tax_rate": number; "timezone": string; "locale": "en" | "de" | "nl"; "center_latitude": number; "center_longitude": number; "is_active": boolean; "orders_paused": boolean; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "GET", "/api/markets/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/me
    */
   getMe(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -5188,10 +5577,24 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * DELETE /api/me
+   */
+  deleteMe(input?: { body?: { "password"?: string; "code"?: string; "ceremony"?: string; "credential"?: Record<string, unknown> } }, options?: RequestOptions): Promise<ApiResult<{ "deleted": boolean }>> {
+    return request(config, "DELETE", "/api/me", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
    * GET /api/media/{kind}/{uuid}
    */
   getMediaKindUuid(input: { "kind": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/media/{kind}/{uuid}", input ?? {}, [{"name":"kind","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/membership
+   */
+  getMembership(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/membership", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -5307,6 +5710,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/merchant/{slug}/orders/{id}/substitutions/{item}/choices
+   */
+  getMerchantSlugOrdersIdSubstitutionsItemChoices(input: { "slug": string; "id": string; "item": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/merchant/{slug}/orders/{id}/substitutions/{item}/choices", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"id","in":"path","required":true},{"name":"item","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/merchant/{slug}/orders/{id}/substitutions/{uuid}/withdraw
+   */
+  postMerchantSlugOrdersIdSubstitutionsUuidWithdraw(input: { "slug": string; "id": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/merchant/{slug}/orders/{id}/substitutions/{uuid}/withdraw", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"id","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/merchant/{slug}/orders/{id}/ticket
    */
   getMerchantSlugOrdersIdTicket(input: { "slug": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -5314,10 +5731,24 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/merchant/{slug}/photos
+   */
+  getMerchantSlugPhotos(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/merchant/{slug}/photos", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/merchant/{slug}/photos
    */
   postMerchantSlugPhotos(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/merchant/{slug}/photos", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/merchant/{slug}/photos/{uuid}
+   */
+  deleteMerchantSlugPhotosUuid(input: { "slug": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/merchant/{slug}/photos/{uuid}", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5339,6 +5770,20 @@ export function createClient(config: ClientConfig) {
    */
   postMerchantSlugReferralsInvite(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/merchant/{slug}/referrals/invite", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/merchant/{slug}/reservations
+   */
+  getMerchantSlugReservations(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/merchant/{slug}/reservations", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/merchant/{slug}/reservations/{uuid}/status
+   */
+  postMerchantSlugReservationsUuidStatus(input: { "slug": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/merchant/{slug}/reservations/{uuid}/status", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5395,34 +5840,6 @@ export function createClient(config: ClientConfig) {
    */
   postMerchantSlugWaitlistUuidStatus(input: { "slug": string; "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/merchant/{slug}/waitlist/{uuid}/status", input ?? {}, [{"name":"slug","in":"path","required":true},{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/modifier-groups
-   */
-  getModifierGroups(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> }>> {
-    return request(config, "GET", "/api/modifier-groups", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/modifier-groups/{id}
-   */
-  getModifierGroupsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name": string; "description"?: string; "min_selections": number; "max_selections": number; "allows_quantity": boolean; "position": number; "product_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } }>> {
-    return request(config, "GET", "/api/modifier-groups/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/modifiers
-   */
-  getModifiers(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> }>> {
-    return request(config, "GET", "/api/modifiers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/modifiers/{id}
-   */
-  getModifiersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name": string; "price_delta_cents": number; "is_default": boolean; "is_available": boolean; "position": number; "modifier_group_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } }>> {
-    return request(config, "GET", "/api/modifiers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5535,6 +5952,13 @@ export function createClient(config: ClientConfig) {
    */
   getNotificationsSms(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/notifications/sms", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/offer-devices/{deviceId}/revoke
+   */
+  postOfferDevicesDeviceIdRevoke(input: { "deviceId": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/offer-devices/{deviceId}/revoke", input ?? {}, [{"name":"deviceId","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5855,50 +6279,15 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/payments
    */
-  getPayments(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
+  getPayments(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }> }>> {
     return request(config, "GET", "/api/payments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/payments
-   */
-  postPayments(options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "POST", "/api/payments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/payments/bulk-delete
-   */
-  postPaymentsBulkDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/payments/bulk-delete", {}, [], null, "application/json", [], options)
   },
 
   /**
    * GET /api/payments/{id}
    */
-  getPaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
+  getPaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "payment_fingerprint"?: string; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
     return request(config, "GET", "/api/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PUT /api/payments/{id}
-   */
-  putPaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "PUT", "/api/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/payments/{id}
-   */
-  deletePaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "DELETE", "/api/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/payments/{id}
-   */
-  patchPaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "amount"?: number; "method"?: "cash" | "creditCard" | "debitCard" | "paypal" | "applePay" | "googlePay" | "bankTransfer" | "giftCard"; "status"?: "pending" | "processing" | "completed" | "failed" | "refunded" | "partiallyRefunded" | "succeeded"; "currency"?: string; "reference_number"?: string; "card_last_four"?: string; "card_brand"?: string; "billing_email"?: string; "transaction_id"?: string; "payment_provider"?: string; "refund_amount"?: number; "notes"?: string; "failure_reason"?: string; "provider_captured_at"?: number; "order_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } }>> {
-    return request(config, "PATCH", "/api/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -6119,6 +6508,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/regions
+   */
+  getRegions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/regions", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/reservations/mine
    */
   getReservationsMine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -6336,6 +6732,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * DELETE /api/teams/{id}
+   */
+  deleteTeamsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/teams/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/teams/{id}
+   */
+  patchTeamsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/teams/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/teams/{id}/invitations
    */
   postTeamsIdInvitations(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -6403,6 +6813,13 @@ export function createClient(config: ClientConfig) {
    */
   getTilesZXY(input: { "z": string; "x": string; "y": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/tiles/{z}/{x}/{y}", input ?? {}, [{"name":"z","in":"path","required":true},{"name":"x","in":"path","required":true},{"name":"y","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/waitlist/{uuid}
+   */
+  deleteWaitlistUuid(input: { "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/waitlist/{uuid}", input ?? {}, [{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -6812,6 +7229,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /confirm-password
+   */
+  postConfirmPassword(input: { body: { "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/confirm-password", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
    * GET /dashboard/activity
    */
   getDashboardActivity2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -7047,6 +7471,13 @@ export function createClient(config: ClientConfig) {
    */
   postDisableTwoFactor(input: { body: { "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/disable-two-factor", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * email.change
+   */
+  emailChange(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/email/change/{token}", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -7288,10 +7719,66 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * PATCH /me
+   */
+  patchMe(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/me", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /me/data-export
    */
   getMeDataExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/me/data-export", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /me/email
+   */
+  postMeEmail(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/me/email", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /me/password
+   */
+  putMePassword(input: { body: { "current_password": string; "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/me/password", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/sessions
+   */
+  getMeSessions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/sessions", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /me/sessions/{id}
+   */
+  deleteMeSessionsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/me/sessions/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/social-accounts
+   */
+  getMeSocialAccounts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/social-accounts", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /me/social-accounts/{id}
+   */
+  deleteMeSocialAccountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/me/social-accounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/teams
+   */
+  getMeTeams(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/teams", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -7400,10 +7887,10 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /payments/create-setup-intent/{id}
+   * POST /payments/create-setup-intent/{id}
    */
-  getPaymentsCreateSetupIntentId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/payments/create-setup-intent/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postPaymentsCreateSetupIntentId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/payments/create-setup-intent/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -7516,6 +8003,104 @@ export function createClient(config: ClientConfig) {
    */
   postPaymentsUserDefaultPaymentMethodId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/payments/user-default-payment-method/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/batches
+   */
+  getQueueBatches(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/batches", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/batches/{id}
+   */
+  getQueueBatchesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/batches/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/batches/{id}/cancel
+   */
+  postQueueBatchesIdCancel(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/batches/{id}/cancel", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/dlq
+   */
+  getQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/dlq
+   */
+  deleteQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/dlq/{id}/retry
+   */
+  postQueueDlqIdRetry(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/dlq/{id}/retry", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/failed
+   */
+  deleteQueueFailed(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/failed", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/failed/{id}
+   */
+  deleteQueueFailedId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/failed/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/metrics
+   */
+  getQueueMetrics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/metrics", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/pause
+   */
+  postQueuePause(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/pause", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/quarantine
+   */
+  getQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/quarantine
+   */
+  postQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/quarantine/{jobName}
+   */
+  deleteQueueQuarantineJobName(input: { "jobName": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/quarantine/{jobName}", input ?? {}, [{"name":"jobName","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/resume
+   */
+  postQueueResume(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/resume", {}, [], null, "application/json", [], options)
   },
 
   /**

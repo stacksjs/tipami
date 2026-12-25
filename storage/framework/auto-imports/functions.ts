@@ -98,7 +98,7 @@ export type { ResolvedAuthI18n } from '@stacksjs/defaults/functions/auth-i18n-se
 export { authMessage, localizeAuthHref, AUTH_DEFAULT_MESSAGES } from '@stacksjs/defaults/functions/auth-i18n.ts'
 export type { AuthSection, AuthMessages, AuthMessageKey, PartialAuthMessages } from '@stacksjs/defaults/functions/auth-i18n.ts'
 export { safeAuthReturn, requestedAuthReturn, withAuthReturn, socialSignInHref } from '@stacksjs/defaults/functions/auth-return.ts'
-export { authGuard, isTwoFactorChallenge, isLoginResponse, safeAuthRedirect, afterSignIn, clearDashboardClientCaches, useAuth, describeAuthError, MFA_ENROLLMENT_PAGE } from '@stacksjs/defaults/functions/auth.ts'
+export { authGuard, isTwoFactorChallenge, isLoginResponse, safeAuthRedirect, afterSignIn, clearDashboardClientCaches, useAuth, describeAuthError, MFA_ENROLLMENT_PAGE, PASSWORD_CHANGE_PAGE } from '@stacksjs/defaults/functions/auth.ts'
 export type { AuthComposable } from '@stacksjs/defaults/functions/auth.ts'
 export { fetchBillingOverview } from '@stacksjs/defaults/functions/billing/dashboard.ts'
 export type { BillingSubscription, BillingPaymentMethod, BillingTransaction, BillingOverview } from '@stacksjs/defaults/functions/billing/dashboard.ts'
