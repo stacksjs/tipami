@@ -543,7 +543,10 @@ try {
       const labels = ${JSON.stringify(marketplaceLinks)}.map(path => anchors.find(link => linksTo(link, path))?.textContent.trim());
       if (labels.includes(undefined))
         return null;
-      return { labels, adminOnly: anchors.filter(link => ${JSON.stringify(adminOnlyLinks)}.includes(new URL(link.href).pathname)).length };
+      return { labels, adminOnly: anchors.filter(link => {
+        const pathname = new URL(link.href).pathname;
+        return pathname === '/models' || pathname.startsWith('/models/') || ${JSON.stringify(adminOnlyLinks)}.includes(pathname);
+      }).length };
     })()`), 20_000, { label: `Marketplace sidebar for ${locale}` })
     assert.deepEqual(actualLabels, { labels, adminOnly: 0 }, `Marketplace labels in ${locale}, and no administrator-only model pages`)
     await verifyQueueSearch(locale === 'de' ? 'Zahlungsprüfung' : locale === 'nl' ? 'Betalingscontrole' : 'Payment review')
@@ -737,7 +740,10 @@ catch (error) {
       searchFocused: document.activeElement?.matches('[data-dashboard-global-search-input]'),
       searchEmpty: document.querySelector('[data-dashboard-global-search-input]')?.value === '',
       supportLanguage: document.querySelector('${orderSupport}')?.closest('[lang]')?.lang,
-      marketplaceLinks: Array.from(document.querySelectorAll('a[href]')).filter(link => [...${JSON.stringify(marketplaceLinks)}, ...${JSON.stringify(adminOnlyLinks)}].some(path => (${linksTo})(link, path))).map(link => [link.textContent.trim(), link.getClientRects().length]),
+      marketplaceLinks: Array.from(document.querySelectorAll('a[href]')).filter(link => {
+        const pathname = new URL(link.href).pathname;
+        return pathname === '/models' || pathname.startsWith('/models/') || [...${JSON.stringify(marketplaceLinks)}, ...${JSON.stringify(adminOnlyLinks)}].some(path => (${linksTo})(link, path));
+      }).map(link => [link.textContent.trim(), link.getClientRects().length]),
       supportVisible: Boolean(document.querySelector('${orderSupport}')?.getClientRects().length),
       reviewVisible: Boolean(document.querySelector('${review}')?.getClientRects().length),
       orderInUrl: new URLSearchParams(location.search).has('orderId'),

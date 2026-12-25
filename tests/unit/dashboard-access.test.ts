@@ -1,6 +1,10 @@
+import type { DiscoveredModel, WebSidebarItem } from '../../storage/framework/defaults/resources/functions/dashboard/sidebar'
+import { readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import { DASHBOARD_ROUTE_GROUPS, resolveDashboardAccess } from '@stacksjs/router'
 import dashboardConfig from '../../config/dashboard'
+import { buildNavSections, DEFAULT_TOGGLES, webSidebarRoleMap } from '../../storage/framework/defaults/resources/functions/dashboard/sidebar'
 import CourierModel from '../../app/Models/Courier'
 import DeliveryRouteModel from '../../app/Models/DeliveryRoute'
 import CsaPlanModel from '../../app/Models/CsaPlan'
@@ -59,5 +63,79 @@ describe('the dashboard grants by role', () => {
       expect(mw).toContain('auth')
       expect(mw).toContain('role:admin')
     }
+  })
+
+  test('discovered sidebar model links inherit the /models admin gate and keep narrower explicit roles', () => {
+    const modelFiles = readdirSync(resolve(process.cwd(), 'app/Models'))
+      .filter(file => file.endsWith('.ts'))
+      .map(file => file.slice(0, -3))
+
+    const discovered: DiscoveredModel[] = [
+      ...modelFiles.map((name): DiscoveredModel => ({
+        id: name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase(),
+        name,
+        category: 'data',
+      })),
+      { id: 'pinned-report', name: 'PinnedReport', category: 'data', dashboard: { highlight: true } },
+      { id: 'payment-method', name: 'PaymentMethod', category: 'commerce' },
+      { id: 'campaign-entry', name: 'CampaignEntry', category: 'marketing' },
+      { id: 'audit-entry', name: 'AuditEntry', category: 'system' },
+      { id: 'content-snippet', name: 'ContentSnippet', category: 'content' },
+      { id: 'delivery-zone', name: 'DeliveryZone', category: 'delivery' },
+      { id: 'restricted-audit', name: 'RestrictedAudit', category: 'data', dashboard: { roles: ['super-admin'] } },
+    ]
+
+    const sections = buildNavSections(
+      discovered,
+      DEFAULT_TOGGLES,
+      dashboardConfig.nav,
+      dashboardConfig.access['/models'],
+    )
+
+    const toWebItem = (item: typeof sections[number][2][number]): WebSidebarItem => ({
+      id: item.id ?? (item.to.replace(/^\//, '').replace(/\//g, '-') || 'home'),
+      label: item.text,
+      icon: item.icon,
+      iconColor: 'blue',
+      ...(item.to ? { href: item.to } : {}),
+      ...(item.roles?.length ? { roles: item.roles } : {}),
+      ...(item.children ? { children: item.children.map(toWebItem) } : {}),
+    })
+
+    const webSections = sections.map(([id, label, items]) => ({
+      id,
+      label,
+      items: items.map(toWebItem),
+    }))
+    const roleMap = webSidebarRoleMap(webSections)
+    const modelItems: WebSidebarItem[] = []
+    const collect = (items: WebSidebarItem[]) => {
+      for (const item of items) {
+        if (item.href === '/models' || item.href?.startsWith('/models/'))
+          modelItems.push(item)
+        if (item.children)
+          collect(item.children)
+      }
+    }
+    for (const section of webSections)
+      collect(section.items)
+
+    expect(modelItems.length).toBeGreaterThan(modelFiles.length)
+    for (const item of modelItems) {
+      const roles = roleMap[item.id]
+      expect({ id: item.id, href: item.href, roles }).toEqual({
+        id: item.id,
+        href: item.href,
+        roles: item.href === '/models/restricted-audit' ? ['super-admin'] : ['admin'],
+      })
+    }
+    expect(roleMap.models).toEqual(['admin'])
+    expect(roleMap['models-pinned-report']).toEqual(['admin'])
+    expect(roleMap['models-payment-method']).toEqual(['admin'])
+    expect(roleMap['models-campaign-entry']).toEqual(['admin'])
+    expect(roleMap['models-audit-entry']).toEqual(['admin'])
+    expect(roleMap['models-content-snippet']).toEqual(['admin'])
+    expect(roleMap['models-delivery-zone']).toEqual(['admin'])
+    expect(roleMap['models-restricted-audit']).toEqual(['super-admin'])
   })
 })
