@@ -11,10 +11,10 @@ The application models in `app/Models/` fall into eight groups. Models the frame
 | Directory and Discovery | `Market`, `Business`, `BusinessHour`, `BusinessPhoto`, `Category`, `Favorite`, `Claim`, `ListingMerge`, `PartnerInquiry`, `MarketplaceSetting`, `DemoSeedBatch` |
 | Reviews and Community | `BusinessReview`, `ReviewPhoto`, `ReviewVote`, `Profile`, `PlaceQuestion`, `PlaceAnswer` |
 | Menus and Ordering | `Product`, `ModifierGroup`, `Modifier`, `MenuAvailability`, `Order`, `OrderItem`, `OrderItemModifier`, `OrderIdempotency`, `CheckoutAttempt`, `OrderAdjustment`, `OrderCancellation`, `OrderMessage`, `OrderPhoto`, `OrderActivityToken`, `GroupOrder`, `GroupOrderLine`, `GroupCheckout`, `Address`, `Customer` |
-| Dine-In | `Table`, `Tab`, `DineTabShare`, `DineShareRefund` |
+| Dine-In | `Table`, `Tab`, `DineTabShare`, `DineShareRefund`, `WaitlistEntry` |
 | Delivery and Couriers | `Courier`, `CourierMarket`, `CourierInvitation`, `CourierPing`, `CourierRating`, `CourierTransfer`, `DeliveryOffer`, `DeliveryRoute`, `DeliveryStop`, `DeliveryRetry`, `DeliveryAssignmentRelease`, `HandoverRecovery` |
 | Farm Shares (CSA) | `CsaPlan`, `CsaSubscription`, `CsaEnrollment`, `CsaInvoice`, `CsaBox` |
-| Rewards and Offers | `Coupon`, `LoyaltyStamp`, `StoreCredit`, `OrderLoyaltyRedemption`, `MerchantReferral`, `SurplusBag`, `SurplusReservationDetails` |
+| Rewards and Offers | `Coupon`, `LoyaltyStamp`, `MembershipPass`, `StoreCredit`, `OrderLoyaltyRedemption`, `MerchantReferral`, `SurplusBag`, `SurplusReservationDetails` |
 | Payments and Ledger | `Payment`, `BusinessConnectAccount`, `OrderConnectPayment`, `OrderWalletAllocation`, `OrderWalletRestoration`, `OrderWalletTransferReversal`, `OrderIssueReimbursement`, `PaymentReversal`, `LedgerEntry` |
 
 ## Double-Entry Settlement Ledger
