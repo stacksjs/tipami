@@ -1,0 +1,107 @@
+import { describe, expect, test } from 'bun:test'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { defineValidator, schema } from '@stacksjs/validation'
+
+describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)', () => {
+  test('NormalizedEmail trims and lowercases valid addresses and rejects invalid ones', async () => {
+    const ok = await validateActionPayload(
+      { email: '  Ada.Lovelace@Example.COM  ' },
+      { email: 'email' },
+    )
+    expect(ok.valid).toBe(true)
+    expect(ok.validated.email).toBe('ada.lovelace@example.com')
+
+    const bad = await validateActionPayload(
+      { email: 'not-an-email' },
+      { email: 'email' },
+    )
+    expect(bad.valid).toBe(false)
+    expect(bad.errors.email?.length).toBeGreaterThan(0)
+
+    const missing = await validateActionPayload(
+      {},
+      { email: 'email' },
+    )
+    expect(missing.valid).toBe(false)
+  })
+
+  test('NormalizedEmail skips omitted optional PATCH fields but validates supplied values', async () => {
+    const rules = {
+      email: { rule: schema.string(), validator: 'email' as const },
+    }
+
+    const omitted = await validateActionPayload({}, rules)
+    expect(omitted.valid).toBe(true)
+    expect(omitted.validated.email).toBeUndefined()
+
+    const suppliedValid = await validateActionPayload({ email: '  Chef@NonnaPia.org ' }, rules)
+    expect(suppliedValid.valid).toBe(true)
+    expect(suppliedValid.validated.email).toBe('chef@nonnapia.org')
+
+    const suppliedInvalid = await validateActionPayload({ email: 'bad' }, rules)
+    expect(suppliedInvalid.valid).toBe(false)
+  })
+
+  test('PositiveIntId accepts safe positive integers and rejects floats, zero, negatives, and unsafe integers', async () => {
+    const ok = await validateActionPayload({ id: 42 }, { id: 'positive-id' })
+    expect(ok.valid).toBe(true)
+    expect(ok.validated.id).toBe(42)
+
+    for (const invalid of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '42']) {
+      const res = await validateActionPayload({ id: invalid }, { id: 'positive-id' })
+      expect(res.valid).toBe(false)
+    }
+
+    const optionalOmitted = await validateActionPayload(
+      {},
+      { id: { rule: schema.number().integer().positive(), validator: 'positive-id' } },
+    )
+    expect(optionalOmitted.valid).toBe(true)
+  })
+
+  test('TrimmedText trims whitespace, enforces character bounds, and respects optional PATCH omission', async () => {
+    const ok = await validateActionPayload(
+      { title: '   Best Late-Night Tacos   ' },
+      { title: 'trimmed-text:3,40' },
+    )
+    expect(ok.valid).toBe(true)
+    expect(ok.validated.title).toBe('Best Late-Night Tacos')
+
+    const tooShort = await validateActionPayload(
+      { title: '  ab  ' },
+      { title: 'trimmed-text:3,40' },
+    )
+    expect(tooShort.valid).toBe(false)
+
+    const tooLong = await validateActionPayload(
+      { title: 'a'.repeat(41) },
+      { title: 'trimmed-text:3,40' },
+    )
+    expect(tooLong.valid).toBe(false)
+
+    const patchRules = {
+      bio: { rule: schema.string(), validator: 'trimmed-text:0,280' as const },
+    }
+    const omitted = await validateActionPayload({}, patchRules)
+    expect(omitted.valid).toBe(true)
+    expect(omitted.validated.bio).toBeUndefined()
+
+    const supplied = await validateActionPayload({ bio: '  Neighborhood pasta maker  ' }, patchRules)
+    expect(supplied.valid).toBe(true)
+    expect(supplied.validated.bio).toBe('Neighborhood pasta maker')
+  })
+
+  test('uncaught errors thrown inside custom validators propagate instead of turning into 422 validation failures', async () => {
+    const failingValidator = defineValidator({
+      name: 'ExplodingCheck',
+      rule: schema => schema.string().required(),
+      async validate() {
+        throw new Error('database connection lost')
+      },
+    })
+
+    await expect(
+      validateActionPayload({ code: 'abc' }, { code: failingValidator }),
+    ).rejects.toThrow('database connection lost')
+  })
+})

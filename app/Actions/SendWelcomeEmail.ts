@@ -17,8 +17,8 @@ export default new Action({
   invocation: 'event',
 
   validations: {
-    to: { rule: schema.string().email().required() },
-    name: { rule: schema.string().min(1).max(100) },
+    to: 'email',
+    name: { rule: schema.string(), validator: 'trimmed-text:1,100' },
   },
 
   async handle(user) {

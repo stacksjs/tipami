@@ -1,6 +1,5 @@
 import { Action } from '@stacksjs/actions'
 import { log } from '@stacksjs/logging'
-import { schema } from '@stacksjs/validation'
 
 /**
  * Dispatched to, not requested.
@@ -32,8 +31,8 @@ export default new Action({
    * than `number | undefined` for the handler to guard.
    */
   validations: {
-    id: { rule: schema.number().integer().positive().required() },
-    name: { rule: schema.string().min(1).max(100).required() },
+    id: 'positive-id',
+    name: 'trimmed-text:1,100',
   },
 
   async handle(user) {

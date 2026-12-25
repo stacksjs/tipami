@@ -3,7 +3,6 @@ import { normalizeAuthEmail, RateLimiter } from '@stacksjs/auth'
 import { log } from '@stacksjs/logging'
 import { job } from '@stacksjs/queue'
 import { response } from '@stacksjs/router'
-import { schema } from '@stacksjs/validation/runtime'
 import { SITE_LOCALES } from '../../Shared/locale-path'
 import { currentLocale } from '../Locale/translate'
 
@@ -24,7 +23,7 @@ export default new Action({
   method: 'POST',
 
   validations: {
-    email: { rule: schema.string().email().required() },
+    email: 'email',
   },
 
   async handle(request) {
