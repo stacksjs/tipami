@@ -121,7 +121,14 @@ async function withdraw(plan: Transfer, at: number): Promise<TransferState> {
  * one in review: they may restart an attempt that provably never became a
  * transfer. The schedule never does, so a doubtful one waits for a person.
  */
-async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, readiness: typeof courierConnectStatus, now: () => number, renew: boolean): Promise<TransferState> {
+async function sendTransfer(
+  plan: Transfer,
+  provider: CourierTransferProvider,
+  readiness: typeof courierConnectStatus,
+  now: () => number,
+  renew: boolean,
+  onCreateError?: () => void,
+): Promise<TransferState> {
   if (plan.stripe_transfer_id)
     return 'settled'
   if (plan.withdrawn_at)
@@ -153,7 +160,7 @@ async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, r
       || await eligibleCents(plan.courier_id, plan.currency) < plan.amount_cents)
       return renew ? await withdraw(plan, now()) : 'review'
     const candidate = await provider.funding(plan.stripe_account_id, plan.currency, plan.amount_cents)
-    if (!candidate)
+    if (!candidate || await provider.available(candidate.currency) < candidate.cents)
       return 'awaiting_balance'
 
     await db.updateTable('courier_transfers').set({
@@ -191,6 +198,7 @@ async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, r
     // The balance can change between the last read and Stripe's decision.
     if (insufficientTransferBalance(error))
       return 'awaiting_balance'
+    onCreateError?.()
     throw error
   }
   return await confirmTransfer(transfer, plan, funding, group, provider)
@@ -198,7 +206,8 @@ async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, r
 
 async function reconcileTransfer(plan: Transfer, provider: CourierTransferProvider, readiness: typeof courierConnectStatus, now: () => number, renew = false) {
   let failure: ProviderFailure | null = null
-  const state = await sendTransfer(plan, provider, readiness, now, renew).catch((error) => {
+  let createFailed = false
+  const state = await sendTransfer(plan, provider, readiness, now, renew, () => { createFailed = true }).catch((error) => {
     // A transient failure may have reached Stripe; the next attempt lists the
     // transfer group before sending anything. A refused request goes to review.
     failure = reportProviderFailure('Courier transfer attempt failed', error, { courierTransferId: plan.id, courierId: plan.courier_id, requestId: plan.request_id })
@@ -208,10 +217,14 @@ async function reconcileTransfer(plan: Transfer, provider: CourierTransferProvid
     return state
 
   const next = state === 'review' ? null : now() + (state === 'awaiting_balance' ? 300 : 60)
-  // A review reached through Tipami's own checks (the account, the balance,
-  // the transfer group) means the records and Stripe disagree.
+  // Only a definitive refusal from createCourier proves the attempt was declined;
+  // a permanent lookup failure on an already-started attempt keeps its replay window.
   const note = state === 'review' ? paymentReviewNote(failure, 'records_mismatch') : null
-  const update = db.updateTable('courier_transfers').set({ next_reconcile_at: next, review_reason: note?.reason ?? null, review_detail: note?.detail ?? null })
+  const current = await transferByRequest(plan.request_id)
+  const reason = state === 'review' && note?.reason === 'provider_refused' && current?.started_at !== null && current?.started_at !== undefined && !createFailed
+    ? 'records_mismatch'
+    : note?.reason ?? null
+  const update = db.updateTable('courier_transfers').set({ next_reconcile_at: next, review_reason: reason, review_detail: note?.detail ?? null })
     .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null)
   // The earlier result cannot replace a newer worker's claim or a recorded settlement.
   await (plan.next_reconcile_at === null ? update.where('next_reconcile_at', 'is', null)

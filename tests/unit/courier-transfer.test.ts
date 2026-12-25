@@ -268,3 +268,53 @@ test('a transfer that no longer fits is closed, so the courier can be paid what 
   expect((await statementFor('courier', courierId, 'usd'))?.courierTransfer).toEqual({ eligibleCents: 700, pending: null })
   expect(await courierStripeTransferTotals(courierId)).toEqual([])
 })
+
+test('a short balance before courier dispatch leaves no stale FX quote and lets a funded retry settle cleanly', async () => {
+  const { controls, courierId, send, provider } = setup('eur')
+  controls.sourceCurrency = 'usd'
+  controls.funds = 999
+  let quotes = 0
+  provider.funding = async (_account, _currency, cents) => ({
+    currency: 'usd',
+    cents,
+    fxQuote: `fxq_courier_${++quotes}`,
+    fxExpiresAt: 1000 + quotes * 300,
+  })
+  const request = crypto.randomUUID()
+  expect(await send(request, 1000, 1000)).toEqual({ ok: true, state: 'awaiting_balance' })
+  expect(controls.sends).toBe(0)
+  assertDatabaseHas('courier_transfers', { request_id: request, started_at: null, fx_quote_id: null })
+
+  controls.funds = 1000
+  expect(await send(request, 1000, 1400)).toEqual({ ok: true, state: 'settled' })
+  expect(controls.sends).toBe(1)
+  assertDatabaseHas('courier_transfers', { request_id: request, fx_quote_id: 'fxq_courier_2', stripe_transfer_id: 'tr_TestCourier' })
+  expect(await courierStripeTransferTotals(courierId)).toEqual([{ currency: 'eur', pendingCents: 0, sentCents: 1000 }])
+})
+
+test('a permanent list error on a started courier transfer preserves its replay window instead of enabling premature renewal', async () => {
+  const { controls, send, provider } = setup()
+  const request = crypto.randomUUID()
+  controls.failBeforeCreate = true
+  expect(await send(request, 1000, 1000)).toEqual({ ok: true, state: 'awaiting_confirmation' })
+  expect(controls.attempts).toEqual([0])
+
+  const originalList = provider.list
+  provider.list = async () => {
+    throw Object.assign(new Error('Permission missing on courier transfer list'), { type: 'StripePermissionError', statusCode: 403, code: 'secret_key_required' })
+  }
+  const error = spyOn(log, 'error').mockImplementation(async () => {})
+  try {
+    expect(await send(request, 1000, 1060)).toEqual({ ok: true, state: 'review' })
+    assertDatabaseHas('courier_transfers', { request_id: request, attempt: 0, started_at: 1000, review_reason: 'records_mismatch' })
+
+    provider.list = originalList
+    expect(await send(request, 1000, 1000 + 20 * 60)).toEqual({ ok: true, state: 'awaiting_confirmation' })
+    expect(controls.attempts).toEqual([0, 0])
+    assertDatabaseHas('courier_transfers', { request_id: request, attempt: 0, started_at: 1000 })
+  }
+  finally {
+    error.mockRestore()
+    provider.list = originalList
+  }
+})
