@@ -152,9 +152,10 @@ cache modules: drivers/index, key, lock, memo, observer
 ## @stacksjs/calendar-api
 
 calendar-api skill: `stacks-calendar`
-calendar-api exports: buildCalendarFeed, calendarFeedHeaders, escapeIcsText, exclusiveAllDayEnd, expandRecurrence, exportCalendarGoogle, exportCalendarIcs
-calendar-api exports: exportCalendarIcsBody, exportCalendarOutlook, exportCalendarYahoo, foldIcsLine, isValidCalendarDate, parseRRule
-calendar-api modules: feed, generators/google, generators/ics, generators/weboutlook, generators/yahoo, recurrence
+calendar-api exports: buildCalendarFeed, buildIcsRsvpReply, calendarFeedHeaders, escapeIcsText, exclusiveAllDayEnd, expandRecurrence, exportCalendarGoogle
+calendar-api exports: exportCalendarIcs, exportCalendarIcsBody, exportCalendarOutlook, exportCalendarYahoo, foldIcsLine, isValidCalendarDate, parseIcsEvent
+calendar-api exports: parseRRule
+calendar-api modules: feed, generators/google, generators/ics, generators/weboutlook, generators/yahoo, parse, recurrence
 
 ## @stacksjs/charts
 
@@ -351,8 +352,8 @@ database modules: uuid-columns, vschema, webhook-tables
 
 datetime skill: `stacks-datetime`
 datetime exports: CarbonInterval, CarbonPeriod, DateInterval, DatePeriod, DateTime, addCalendarMonths, addDays, dateFormat, daysBetween, format, isCalendarDate
-datetime exports: isTimeZone, isoInZone, localDateTime, minutesUntil, now, parse, startOfIsoWeek, todayIn, zoneOffsetMinutes, zonedTimeToUtc
-datetime modules: calendar, format, interval, local, now, parse, period, schedule, zone
+datetime exports: isTimeZone, isoInZone, localDateTime, minutesUntil, now, parse, parseNaturalDate, startOfIsoWeek, todayIn, zoneOffsetMinutes, zonedTimeToUtc
+datetime modules: calendar, format, interval, local, natural, now, parse, period, schedule, zone
 
 ## @stacksjs/debugbar
 
@@ -387,8 +388,8 @@ desktop-build exports: describeRuntimeDuplication, desktopAppVersion, desktopLau
 desktop-build exports: isCraftActivationScript, isMachO, looksLikeBunExecutable, notarizationOutcome, notarytoolAuthArgs, openDevWindow, plistValue
 desktop-build exports: renderInfoPlist, renderUserlandPlistEntries, resolveCraftBinary, resolveCraftExecutable, resolveDesktopLauncher, resolveDevWindowUrl
 desktop-build exports: resolveDmgPackaging, xmlEscape
-desktop-build modules: agent-launcher, agent, craft-runtime, home-app, hq-client, invites, macos-app, macos-bundle, macos-release, support, update-feed
-desktop-build modules: update-install, update-signing, updater, webview-agent, webview-app, webview-build-record, webview-launcher
+desktop-build modules: agent-launcher, agent, craft-runtime, home-app, hq-client, invites, keychain, macos-app, macos-bundle, macos-release, support
+desktop-build modules: update-feed, update-install, update-signing, updater, webview-agent, webview-app, webview-build-record, webview-launcher
 
 ## @stacksjs/development
 
@@ -689,7 +690,7 @@ query-builder skill: `stacks-query-builder`
 query-builder exports: InvalidCursorError, MODEL_QUERY_CHANNEL, QueryBuilder, SQLITE_BOOTSTRAP_PRAGMAS, applySqlitePragmas, assertSafeIdentifier
 query-builder exports: assertSafeOperator, attachWithExistsToQueryBuilder, bootstrapModelExecutorPragmas, buildExistsSqlExpression, configureOrm
 query-builder exports: createQueryBuilder, ensureModelQueryObservation, isConnectionConfigured, isSafeOperator, keysetPage, observeModelQueries, registerModel
-query-builder exports: registerPersistentQueryHooks, resetConnection, saveMigrationSnapshot, setConfig, validateIdentifier
+query-builder exports: registerPersistentQueryHooks, releaseOrm, resetConnection, saveMigrationSnapshot, setConfig, validateIdentifier
 query-builder modules: keyset-pagination, model-queries, with-exists
 
 ## @stacksjs/queue
@@ -724,14 +725,16 @@ queue modules: observability, poison, process-owner, restart, scheduler, supervi
 
 realtime skill: `stacks-realtime`
 realtime exports: DEFAULT_MAX_DURABLE_REPLAY_CHANNELS, DEFAULT_WS_IDLE_TIMEOUT, DEFAULT_WS_MAX_CONNECTIONS_PER_IP, DEFAULT_WS_MAX_PAYLOAD_LENGTH
-realtime exports: DEFAULT_WS_RATE_LIMIT, DEFAULT_WS_SEND_PINGS, DurableReplayError, InvalidationError, LegacyBroadcast, StacksChannel, broadcastToCluster
-realtime exports: channel, createBroadcastHub, createBroadcastResponse, createBunRedisClusterTransport, createChannel, createDurableReplayResponse
-realtime exports: createMemoryClusterBroker, createMemoryDurableReplayStore, createMemoryInvalidationBus, createRedisClusterFanout, createRedisInvalidationBus
-realtime exports: createServer, createSqlDurableReplayStore, debugSnapshot, dispatchBroadcast, emit, emitToUser, emitToUsers, getClusterFanout, getReplayBuffer
-realtime exports: getServer, getWsAuthenticator, pruneExpired, publishDurableReplay, recordBroadcast, replaySince, resolveHardenedServerConfig, runBroadcast
-realtime exports: setClusterFanout, setReplayBuffer, setServer, setWsAuthenticator, stopServer, storeWebSocketEvent
+realtime exports: DEFAULT_WS_RATE_LIMIT, DEFAULT_WS_SEND_PINGS, DenHostPool, DenTerminalBridge, DurableReplayError, InvalidationError, LegacyBroadcast
+realtime exports: StacksChannel, broadcastToCluster, channel, createBroadcastHub, createBroadcastResponse, createBunRedisClusterTransport, createChannel
+realtime exports: createDenHostPool, createDenTerminalBridge, createDurableReplayResponse, createMemoryClusterBroker, createMemoryDurableReplayStore
+realtime exports: createMemoryInvalidationBus, createRedisClusterFanout, createRedisInvalidationBus, createServer, createSqlDurableReplayStore
+realtime exports: createTerminalWebSocketServer, debugSnapshot, decodeBase64Utf8, dispatchBroadcast, emit, emitToUser, emitToUsers, encodeBase64
+realtime exports: getClusterFanout, getReplayBuffer, getServer, getWsAuthenticator, pruneExpired, publishDurableReplay, recordBroadcast, replaySince
+realtime exports: resolveDefaultDenSocketPath, resolveHardenedServerConfig, runBroadcast, setClusterFanout, setReplayBuffer, setServer, setWsAuthenticator
+realtime exports: stopServer, storeWebSocketEvent
 realtime modules: broadcast, channel, durable-replay-http, durable-replay-sql, durable-replay, emit, invalidation-bus, redis-cluster, redis-invalidations
-realtime modules: replay-buffer, server-instance, stream, ws
+realtime modules: replay-buffer, server-instance, stream, terminal-bridge, ws
 
 ## @stacksjs/registry
 
@@ -782,9 +785,9 @@ router exports: routeModelBindings, routeParams, runBootHooks, runDeferredCallba
 router exports: runWithQueryTracking, runWithRequest, safePathParam, sanitizePathParam, scaledLimit, seeOther, serializeRouteManifest, serve, serverResponse
 router exports: setCurrentRequest, setRouteModelFallback, setUrlDefaults, setValidationResponse, sharedRateLimitStorage, signUrl, signedUrl, sse
 router exports: stampHtmlCspNonces, stream, streamDownload, streamJson, streamResponse, temporarySignedRoute, trackDeferredPromise, trackQuery, trustedProxies
-router exports: unregisterHealthProbe, url, useRateLimitStorage, validateCachePolicy, verifyScopedBinding, verifySignedUrl, verifySignedUrlMiddleware, wantsHtml
-router exports: warnOnMultipleRouterInstances, withCachePolicy, withDeprecationHeaders, withPasswordProtection, withPreloadHints, withRouteAdmission
-router exports: withTraceId, withoutDefer, wrapAction, writeRouteCache
+router exports: unregisterHealthProbe, url, useRateLimitStorage, validateActionPayload, validateCachePolicy, verifyScopedBinding, verifySignedUrl
+router exports: verifySignedUrlMiddleware, wantsHtml, warnOnMultipleRouterInstances, withCachePolicy, withDeprecationHeaders, withPasswordProtection
+router exports: withPreloadHints, withRouteAdmission, withTraceId, withoutDefer, wrapAction, writeRouteCache
 router modules: api-shape, body, cache-control, csp, csrf, dashboard-access, defer, early-hints, encrypted-session-store, error-handler, form-response, health
 router modules: http-middleware, json, middleware, password-protection, path-sanitize, peer-socket, query, rate-limit, refuse, request-augmentation
 router modules: request-context, response-helpers, route-cache, route-loader, route-model-binding, route-observer, security-headers, security-settings
@@ -821,7 +824,7 @@ security modules: rate-budget, rate-limit-store, rate-limiter, rbac-delegate, re
 security modules: safe-webhook, sbom-cyclonedx, schedule-conflicts, scoped-api-key-store, scoped-token, sealed, secret-lease, secret-rotation-envelope
 security modules: secret-scanner, secret-zeroize, security-txt, shamir-split, siem-exporter, signed-envelope, signed-export, signed-receipt, signed-tree-head
 security modules: signed-webhook-verify, sla-error-budget, slsa-provenance, sql-backup-manifest, sql-query-guard, sqlite-store, sri-manifest, sse
-security modules: ssrf-dns-guard, ssrf-fetch-guard, tenant-quota, token-bucket, webhook-dispatcher, webhook-idempotency, webhook-middleware
+security modules: ssrf-dns-guard, ssrf-fetch-guard, tenant-quota, token-bucket, url-hygiene, webhook-dispatcher, webhook-idempotency, webhook-middleware
 security modules: webhook-subscription-store, webhook
 
 ## @stacksjs/server

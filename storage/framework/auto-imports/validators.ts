@@ -5,30 +5,54 @@
 // validator modules eagerly at runtime.
 export const validators = {
   'BusinessType': '../../../app/Validators/BusinessType.ts',
+  'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
+  'Domain': '@stacksjs/defaults/app/Validators/Domain.ts',
+  'E164Phone': '@stacksjs/defaults/app/Validators/E164Phone.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'Handle': '@stacksjs/defaults/app/Validators/Handle.ts',
+  'HexColor': '@stacksjs/defaults/app/Validators/HexColor.ts',
+  'IpAddress': '@stacksjs/defaults/app/Validators/IpAddress.ts',
+  'IsoDate': '@stacksjs/defaults/app/Validators/IsoDate.ts',
+  'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
   'PartySize': '../../../app/Validators/PartySize.ts',
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
   'ReservationStatus': '../../../app/Validators/ReservationStatus.ts',
+  'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
+  'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
   'StarRating': '../../../app/Validators/StarRating.ts',
+  'Timezone': '@stacksjs/defaults/app/Validators/Timezone.ts',
   'TrimmedText': '../../../app/Validators/TrimmedText.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
+  'Uuid': '@stacksjs/defaults/app/Validators/Uuid.ts',
   'WaitlistStatus': '../../../app/Validators/WaitlistStatus.ts',
   'WebsiteUrl': '../../../app/Validators/WebsiteUrl.ts',
 } as const
 
 export interface ValidatorTypeMap {
   'BusinessType': typeof import('../../../app/Validators/BusinessType.ts')['default']
+  'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
+  'Domain': typeof import('@stacksjs/defaults/app/Validators/Domain.ts')['default']
+  'E164Phone': typeof import('@stacksjs/defaults/app/Validators/E164Phone.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'Handle': typeof import('@stacksjs/defaults/app/Validators/Handle.ts')['default']
+  'HexColor': typeof import('@stacksjs/defaults/app/Validators/HexColor.ts')['default']
+  'IpAddress': typeof import('@stacksjs/defaults/app/Validators/IpAddress.ts')['default']
+  'IsoDate': typeof import('@stacksjs/defaults/app/Validators/IsoDate.ts')['default']
+  'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
   'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
   'ReservationStatus': typeof import('../../../app/Validators/ReservationStatus.ts')['default']
+  'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']
+  'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']
   'StarRating': typeof import('../../../app/Validators/StarRating.ts')['default']
+  'Timezone': typeof import('@stacksjs/defaults/app/Validators/Timezone.ts')['default']
   'TrimmedText': typeof import('../../../app/Validators/TrimmedText.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
+  'Uuid': typeof import('@stacksjs/defaults/app/Validators/Uuid.ts')['default']
   'WaitlistStatus': typeof import('../../../app/Validators/WaitlistStatus.ts')['default']
   'WebsiteUrl': typeof import('../../../app/Validators/WebsiteUrl.ts')['default']
 }
