@@ -1,5 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { SurplusPickupOperation } from '../../Validators/SurplusPickupOperation'
 import { publishTrackingChange } from '../Order/tracking-stream'
 import { advanceOrder, boardFor } from './board'
 import { businessesFor, canActOnBusiness } from '../Account/access'
@@ -458,9 +460,13 @@ export async function postMerchantSurplusPickup(request: any) {
   const viewer = await viewerOf(request)
   if (!viewer || !await canActOnBusiness(viewer, slug, 'business.board'))
     return refuse(viewer)
-  const operation = request?.getParam?.('operation')
-  if (operation !== 'verify' && operation !== 'collect')
+  const opCheck = await validateActionPayload(
+    { operation: request?.getParam?.('operation') },
+    { operation: 'surplus-pickup-operation' },
+  )
+  if (!opCheck.valid)
     return surplusPickupFailure(404, 'pickup_not_found')
+  const operation = opCheck.validated.operation as SurplusPickupOperation
   const body = await readJsonBody(request)
   const result = operation === 'verify'
     ? await verifySurplusPickup(slug, body.pickupCode)

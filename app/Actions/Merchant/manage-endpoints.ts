@@ -1,6 +1,8 @@
 import { db } from '@stacksjs/database/runtime'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { toSvg } from 'ts-qr-codes'
+import type { DineShareCloseMode } from '../../Validators/DineShareCloseMode'
 import { menuAvailabilityEditor, saveMenuAvailability } from './menu-availability'
 import { requestDineRefund, restaurantDinePayments } from '../Dine/refunds'
 import { tableCodesFor } from '../Dine/tables'
@@ -257,6 +259,11 @@ export async function postManageSharesPlans(request: any) {
   return Response.json({ data: result.season, id: result.id }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
 }
 
+async function validPositiveId(raw: unknown): Promise<number | null> {
+  const check = await validateActionPayload({ id: Number(raw) }, { id: 'positive-id' })
+  return check.valid ? Number(check.validated.id) : null
+}
+
 export async function postManageSharesPlan(request: any) {
   const slug = String(request?.getParam?.('slug') ?? '')
   const viewer = await viewerOf(request)
@@ -264,8 +271,8 @@ export async function postManageSharesPlan(request: any) {
   if (!await canActOnBusiness(viewer, slug, 'shares.manage'))
     return refuse(viewer)
 
-  const id = Number(request?.getParam?.('id'))
-  if (!Number.isInteger(id) || id < 1)
+  const id = await validPositiveId(request?.getParam?.('id'))
+  if (id === null)
     return errorReply(422, 'share_plan_invalid', t('replies.share_plan_invalid'))
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
@@ -314,12 +321,28 @@ export async function postManageDineShareClose(request: RouteRequest<'/manage/{s
     return refuse(viewer)
 
   const { how } = await readJsonBody(request)
-  const id = Number(request.getParam('id'))
-  const number = Number(request.getParam('number'))
-  if ((how !== 'paid_directly' && how !== 'written_off') || ![id, number].every(value => Number.isSafeInteger(value) && value > 0))
+  const check = await validateActionPayload(
+    {
+      how,
+      id: Number(request.getParam('id')),
+      number: Number(request.getParam('number')),
+    },
+    {
+      how: 'dine-share-close-mode',
+      id: 'positive-id',
+      number: 'positive-id',
+    },
+  )
+  if (!check.valid)
     return response.json({ message: t('merchant_tabs.share_unavailable') }, 422)
 
-  const result = await settleShareOutside(slug, id, number, how, viewer.id)
+  const result = await settleShareOutside(
+    slug,
+    Number(check.validated.id),
+    Number(check.validated.number),
+    check.validated.how as DineShareCloseMode,
+    viewer.id,
+  )
   if (result === 'closed' || result === 'paid')
     return response.json({ data: { result } })
   return result === 'provider_unavailable'
@@ -334,11 +357,11 @@ export async function getManageDinePayments(request: RouteRequest<'/manage/{slug
     return refuse(viewer)
 
   const tab = request.query?.tab
-  const tabId = tab === undefined ? undefined : Number(tab)
-  if (tabId !== undefined && (!Number.isSafeInteger(tabId) || tabId < 1))
+  const tabId = tab === undefined ? undefined : await validPositiveId(tab)
+  if (tab !== undefined && tabId === null)
     return response.json({ message: t('dine_refunds.invalid_bill') }, 422)
 
-  return Response.json({ data: await restaurantDinePayments(slug, tabId) }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return Response.json({ data: await restaurantDinePayments(slug, tabId ?? undefined) }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function postManageDinePaymentRefund(request: RouteRequest<'/manage/{slug}/dine-payments/{id}/refund'>) {
@@ -347,8 +370,8 @@ export async function postManageDinePaymentRefund(request: RouteRequest<'/manage
   if (!viewer || !await canActOnBusiness(viewer, slug, 'business.manage'))
     return refuse(viewer)
 
-  const id = Number(request?.getParam?.('id'))
-  const state = Number.isSafeInteger(id) && id > 0 ? await requestDineRefund(slug, id, viewer.id) : null
+  const id = await validPositiveId(request?.getParam?.('id'))
+  const state = id !== null ? await requestDineRefund(slug, id, viewer.id) : null
   if (!state)
     return response.json({ message: t('dine_refunds.unavailable') }, 404)
   if (state === 'credited')
@@ -403,11 +426,12 @@ export async function getManageItemEditor(request: RouteRequest<'/manage/{slug}/
   if (!await canActOnBusiness(viewer, slug, 'business.manage'))
     return refuse(viewer)
 
-  const id = request.query?.item === undefined ? undefined : Number(request.query.item)
-  if (id !== undefined && (!Number.isSafeInteger(id) || id < 1))
+  const rawItem = request.query?.item
+  const id = rawItem === undefined ? undefined : await validPositiveId(rawItem)
+  if (rawItem !== undefined && id === null)
     return menuItemFailure('missing')
 
-  const data = await menuItemEditor(slug, id)
+  const data = await menuItemEditor(slug, id ?? undefined)
   return data
     ? Response.json({ data }, { headers: privateNoStore })
     : menuItemFailure('missing')
@@ -448,8 +472,8 @@ export async function postManageItemDetails(request: RouteRequest<'/manage/{slug
   if (!await canActOnBusiness(viewer, slug, 'business.manage'))
     return refuse(viewer)
 
-  const id = Number(request?.getParam?.('id'))
-  if (!Number.isSafeInteger(id) || id < 1)
+  const id = await validPositiveId(request?.getParam?.('id'))
+  if (id === null)
     return menuItemFailure('missing')
 
   return menuItemMutation(await saveMenuItem(slug, await request.all(), { id }))
@@ -461,8 +485,8 @@ export async function postManageItemArchive(request: RouteRequest<'/manage/{slug
   if (!await canActOnBusiness(viewer, slug, 'business.manage'))
     return refuse(viewer)
 
-  const id = Number(request?.getParam?.('id'))
-  if (!Number.isSafeInteger(id) || id < 1)
+  const id = await validPositiveId(request?.getParam?.('id'))
+  if (id === null)
     return menuItemFailure('missing')
 
   const body = await request.all()

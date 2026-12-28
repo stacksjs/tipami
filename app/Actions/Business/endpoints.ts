@@ -1,6 +1,8 @@
 import type { RouteRequest } from '../Request/route-request'
 import { getMarketplaceConfig } from '../Config/marketplace'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { MediaKind } from '../../Validators/MediaKind'
 import { businessBySlug, searchBusinessPage, searchBusinessPins } from './search'
 import { businessSearchQueryFrom } from './search-params'
 import { ensureProfile } from '../Social/profile'
@@ -103,7 +105,7 @@ export async function getBusiness(request: any) {
  */
 export async function getBusinessMenu(request: any) {
   const slug = String(request?.getParam?.('slug') ?? request?.params?.slug ?? '')
-  const value = new URL(request.url).searchParams.get('scheduledFor')
+  const value = request.get('scheduledFor') ?? null
   const now = new Date()
   const headers = { 'Cache-Control': 'no-store' }
   if (value !== null) {
@@ -129,11 +131,14 @@ export async function getBusinessPromos(request: any) {
 }
 
 export async function getMedia(request: any) {
-  const kind = String(request?.getParam?.('kind') ?? '')
+  const kindCheck = await validateActionPayload(
+    { kind: String(request?.getParam?.('kind') ?? '') },
+    { kind: 'media-kind' },
+  )
   const uuid = String(request?.getParam?.('uuid') ?? '')
-  if (kind !== 'businesses' && kind !== 'reviews')
+  if (!kindCheck.valid)
     return errorReply(404, 'not_found', t('replies.not_found'))
-  const photo = await readMediaPhoto(kind, uuid)
+  const photo = await readMediaPhoto(kindCheck.validated.kind as MediaKind, uuid)
   if (!photo.ok)
     return errorReply(404, 'not_found', t('replies.not_found'))
   return new Response(Buffer.from(photo.bytes), {

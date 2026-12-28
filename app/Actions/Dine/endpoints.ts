@@ -1,5 +1,7 @@
 import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { DineSplitMode } from '../../Validators/DineSplitMode'
 import type { DineSplit } from './bill'
 import { dineBill, freezeDineBill, tableBill } from './bill'
 import { beginDinePayment, dineBillingConfigured, dinePaymentStatus } from './billing'
@@ -25,7 +27,7 @@ import { errorReply, privateNoStore } from '../Request/replies'
  */
 export async function getTableSession(request: any) {
   const token = String(request?.getParam?.('token') ?? request?.params?.token ?? '')
-  const reference = new URL(request.url).searchParams.get('bill') ?? undefined
+  const reference = request.get('bill') ?? undefined
   const result = await sessionForToken(token, { secret: tabSecretOf(request), billReference: reference })
 
   if (!result.ok && result.reason === 'tab_private')
@@ -80,12 +82,17 @@ export async function postTabBill(request: any) {
   const tabId = Number(request?.getParam?.('id') ?? 0)
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const requested = body?.split
+  const modeCheck = await validateActionPayload({ mode: requested?.mode }, { mode: 'dine-split-mode' })
+  if (!modeCheck.valid)
+    return dineFailure(422, 'invalid_split')
+
+  const mode = modeCheck.validated.mode as DineSplitMode
   let split: DineSplit | undefined
-  if (requested?.mode === 'single_payer')
+  if (mode === 'single_payer')
     split = { mode: 'single_payer' }
-  else if (requested?.mode === 'even')
+  else if (mode === 'even')
     split = { mode: 'even', diners: requested.diners }
-  else if (requested?.mode === 'by_item' && Array.isArray(requested.assignments)
+  else if (mode === 'by_item' && Array.isArray(requested.assignments)
     && requested.assignments.every((item: any) => Number.isSafeInteger(item?.itemId) && Number.isSafeInteger(item?.diner)))
     split = { mode: 'by_item', diners: requested.diners, assignments: requested.assignments }
 
