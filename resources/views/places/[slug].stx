@@ -169,6 +169,9 @@ const clientStrings = JSON.stringify({
 const pageTitle = vm.pageTitle
 const pageDescription = vm.pageDescription
 const canonicalPath = vm.canonicalPath
+const lcpImageHref = found ? vm.photo : ''
+const lcpImageSrcset = found ? vm.photoSrcset : ''
+const lcpImageSizes = '(min-width: 1280px) 550px, (min-width: 640px) 48vw, 92vw'
 const ogImage = found ? `/api/og/place/${encodeURIComponent(placeSlug)}.jpg` : '/social/og.jpg'
 const ogImageAlt = found ? `${vm.name} on Tipami` : t('meta.social_alt')
 const placeUrlPrefix = localePrefixFor(currentLocale())
@@ -259,7 +262,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       import { allergenLabelKey, bindLightboxKeyboard, dietLabelKey, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { localPath } from '../../functions/local-path'
-      import { qrDataUri } from '../../functions/qr'
+      import { loadQrDataUri } from '../../lib/qr-lazy'
       import { createViewerDietary } from '../../functions/viewer-dietary'
       import { ACCOUNT_CHANGED, apiGet, authToken, money, send, WALLET_CHANGED } from '../../functions/session'
       import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../functions/coop-pass'
@@ -657,6 +660,19 @@ defineClientPayload({ galleryPhotos, takesReservations })
       )
 
       const checkoutLines = derived(() => groupHost() ? groupCheckoutLines() : cartLines())
+      const groupShareQr = state('')
+
+      effect(() => {
+        const link = groupShareLink()
+        if (!link) {
+          groupShareQr.set('')
+          return
+        }
+        void loadQrDataUri(link).then((uri) => {
+          if (groupShareLink() === link)
+            groupShareQr.set(uri)
+        })
+      })
 
       useEventListener(WALLET_CHANGED, () => {
         if (cartOpen())

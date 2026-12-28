@@ -41,7 +41,8 @@ import { Drawer as StorefrontDrawer } from '@stacksjs/components'
       <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('group_order.share_body') }}</p>
       <div :if="groupShareLink()" class="flex gap-4 items-center mt-4 p-3.5 rounded-2xl web-bg-paper web-bordered-panel">
         <img
-          :src="qrDataUri(groupShareLink())"
+          :if="groupShareQr()"
+          :src="groupShareQr()"
           alt="{{ t('group_order.qr_alt') }}"
           width="96"
           height="96"

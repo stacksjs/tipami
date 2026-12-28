@@ -615,14 +615,16 @@ function menuAnchor(name: string): string {
           @endif
 
           {{-- Farms only, and only when the farm actually runs shares. --}}
-          <PlaceSharePlans
-            liveMoney="{{ placeLiveMoney }}"
-            :plans="plans()"
-            :share="share()"
-            @plan="setShare('plan', $event)"
-            @field="setShare($event.name, $event.value)"
-            @join="joinShare()"
-          />
+          @if (vm.type === 'farm')
+            <PlaceSharePlans
+              liveMoney="{{ placeLiveMoney }}"
+              :plans="plans()"
+              :share="share()"
+              @plan="setShare('plan', $event)"
+              @field="setShare($event.name, $event.value)"
+              @join="joinShare()"
+            />
+          @endif
 
           @if (vm.isPartner)
             <PlaceCommunity slug="{{ vm.slug }}" name="{{ vm.name }}" />
