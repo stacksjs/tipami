@@ -24,4 +24,6 @@ export default defineValidators({
   'review-flag-decision': 'ReviewFlagDecision',
   'review-hold-decision': 'ReviewHoldDecision',
   'listing-action': 'ListingAction',
+  'order-issue-category': 'OrderIssueCategory',
+  'order-issue-decision': 'OrderIssueDecision',
 })

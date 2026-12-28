@@ -20,6 +20,8 @@ export const validators = {
   'ListingAction': '../../../app/Validators/ListingAction.ts',
   'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
+  'OrderIssueCategory': '../../../app/Validators/OrderIssueCategory.ts',
+  'OrderIssueDecision': '../../../app/Validators/OrderIssueDecision.ts',
   'PartySize': '../../../app/Validators/PartySize.ts',
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
   'PromoCode': '../../../app/Validators/PromoCode.ts',
@@ -57,6 +59,8 @@ export interface ValidatorTypeMap {
   'ListingAction': typeof import('../../../app/Validators/ListingAction.ts')['default']
   'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
+  'OrderIssueCategory': typeof import('../../../app/Validators/OrderIssueCategory.ts')['default']
+  'OrderIssueDecision': typeof import('../../../app/Validators/OrderIssueDecision.ts')['default']
   'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
   'PromoCode': typeof import('../../../app/Validators/PromoCode.ts')['default']
