@@ -24,14 +24,14 @@ export async function getBusinessReviews(request: any) {
 
   const businessId = place.id
   const userId = await signedInUserId(request)
-  const url = new URL(request.url)
+  const query: Record<string, string | undefined> = request?.query ?? {}
   const visitor = visitorOf(request)
 
   const [page, stats, wroteOne] = await Promise.all([
     reviewsFor(businessId, visitor, userId, {
-      page: url.searchParams.get('page'),
-      sort: url.searchParams.get('sort'),
-      query: url.searchParams.get('q'),
+      page: query.page ?? null,
+      sort: query.sort ?? null,
+      query: query.q ?? null,
     }),
     statsFor(businessId),
     hasReviewed(businessId, visitor, userId),

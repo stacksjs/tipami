@@ -232,8 +232,8 @@ export async function getAdminIssues(request: any) {
   const viewer = await viewerOf(request)
   if (!viewer || !can(viewer, 'payments.review'))
     return refuse(viewer)
-  const query = new URL(request.url).searchParams
-  const order = query.get('orderId')
+  const query: Record<string, string | undefined> = request?.query ?? {}
+  const order = query.orderId ?? null
   const headers = { 'Cache-Control': 'private, no-store' }
   let orderId: number | undefined
   if (order !== null) {
@@ -244,7 +244,7 @@ export async function getAdminIssues(request: any) {
   }
 
   // A real buyer's claim names them and their order: the public demo operator sees the demo's own.
-  const issues = await openAdminOrderIssues(query.get('includeResolved') === '1', orderId)
+  const issues = await openAdminOrderIssues(query.includeResolved === '1', orderId)
   return Response.json({ data: await demoOnly(viewer, issues, issue => ({ issue: issue.id })) }, { headers })
 }
 

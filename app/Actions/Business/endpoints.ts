@@ -57,7 +57,7 @@ export async function getBusinesses(request: any) {
     ? await searchBusinessPins(query)
     : await searchBusinessPage(query).then(page => ({ ...page, count: page.data.length }))
 
-  return new Response(JSON.stringify(body), {
+  return Response.json(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -75,16 +75,21 @@ export async function getBusiness(request: any) {
   if (!found) {
     const destination = await mergedListingSlug(slug)
     if (destination) {
-      const url = new URL(request.url)
+      const qs = new URLSearchParams(
+        Object.entries(request?.query ?? {})
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => [key, String(value)]),
+      ).toString()
+      const search = qs ? `?${qs}` : ''
       return new Response(null, {
         status: 308,
-        headers: { Location: `/api/businesses/${encodeURIComponent(destination)}${url.search}`, 'Cache-Control': 'no-store' },
+        headers: { Location: `/api/businesses/${encodeURIComponent(destination)}${search}`, 'Cache-Control': 'no-store' },
       })
     }
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   }
 
-  return new Response(JSON.stringify({ data: { ...found, business: publicListing(found.business) } }), {
+  return Response.json({ data: { ...found, business: publicListing(found.business) } }, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -210,17 +215,17 @@ export async function postSurplusReserve(request: any) {
   return Response.json({ data }, { status: replayed ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } })
 }
 
-function resolveRequestRegion(request: any, query: URLSearchParams) {
+function resolveRequestRegion(request: any, query: Record<string, string | undefined>) {
   const cookieHeader = request?.headers?.get?.('cookie') ?? ''
   const cookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${LOCATION_COOKIE}=([^;]+)`))
   return resolveVisitorRegion({
     query: {
-      region: query.get('region') ?? undefined,
-      lat: query.get('lat') ?? undefined,
-      lng: query.get('lng') ?? undefined,
-      city: query.get('city') ?? undefined,
-      country: query.get('country') ?? undefined,
-      radius: query.get('radius') ?? undefined,
+      region: query.region ?? undefined,
+      lat: query.lat ?? undefined,
+      lng: query.lng ?? undefined,
+      city: query.city ?? undefined,
+      country: query.country ?? undefined,
+      radius: query.radius ?? undefined,
     },
     cookie: cookieMatch?.[1] ?? null,
     headers: request?.headers,
@@ -228,18 +233,18 @@ function resolveRequestRegion(request: any, query: URLSearchParams) {
 }
 
 export async function getDiscoverDineOut(request: any) {
-  const query = new URL(request.url).searchParams
+  const query: Record<string, string | undefined> = request?.query ?? {}
   const region = resolveRequestRegion(request, query)
-  const cuisine = query.get('cuisine') ?? undefined
-  const sortParam = query.get('sort')
+  const cuisine = query.cuisine ?? undefined
+  const sortParam = query.sort
   const sort = sortParam === 'rating' || sortParam === 'distance' ? sortParam : 'booked'
-  const limit = query.get('limit') ? Number(query.get('limit')) : 12
+  const limit = query.limit ? Number(query.limit) : 12
   const places = await mostBookedDineOut({ region, cuisine, sort, limit })
   return Response.json({ data: places, region: region.slug }, { headers: { 'Cache-Control': 'public, max-age=30' } })
 }
 
 export async function getDiscoverSearchHub(request: any) {
-  const query = new URL(request.url).searchParams
+  const query: Record<string, string | undefined> = request?.query ?? {}
   const region = resolveRequestRegion(request, query)
   const data = await searchHubData({
     region,
@@ -250,11 +255,11 @@ export async function getDiscoverSearchHub(request: any) {
 }
 
 export async function getCartsHydrate(request: any) {
-  const query = new URL(request.url).searchParams
-  const raw = String(query.get('slugs') ?? '')
+  const query: Record<string, string | undefined> = request?.query ?? {}
+  const raw = String(query.slugs ?? '')
   const slugs = raw.split(',').map(s => s.trim()).filter(Boolean)
   const data = await hydrateCartStores(slugs)
-  const tabs = new Set((query.get('tabs') ?? '').split(',', 25).map(Number))
+  const tabs = new Set((query.tabs ?? '').split(',', 25).map(Number))
   for (const id of tabs) {
     if (!Number.isSafeInteger(id) || id <= 0)
       continue
@@ -301,18 +306,18 @@ export function getRegions() {
 }
 
 export async function getLocationsSearch(request: any) {
-  const query = new URL(request.url).searchParams
-  const q = query.get('q') ?? ''
-  const limit = query.get('limit') ? Number(query.get('limit')) : 10
-  const allowRemote = query.get('offline') !== '1'
+  const query: Record<string, string | undefined> = request?.query ?? {}
+  const q = query.q ?? ''
+  const limit = query.limit ? Number(query.limit) : 10
+  const allowRemote = query.offline !== '1'
   const items = await searchLocations(q, { limit, allowRemote })
   return Response.json({ data: items }, { headers: { 'Cache-Control': 'public, max-age=60' } })
 }
 
 export async function getLocationsDetect(request: any) {
-  const url = new URL(request.url)
-  const latRaw = url.searchParams.get('lat')
-  const lngRaw = url.searchParams.get('lng')
+  const query: Record<string, string | undefined> = request?.query ?? {}
+  const latRaw = query.lat ?? null
+  const lngRaw = query.lng ?? null
   const lat = latRaw !== null && latRaw !== '' ? Number(latRaw) : undefined
   const lng = lngRaw !== null && lngRaw !== '' ? Number(lngRaw) : undefined
   const notNullIsland = !(lat === 0 && lng === 0)
@@ -325,7 +330,7 @@ export async function getLocationsDetect(request: any) {
     longitude: validLng,
     cookie: cookieMatch?.[1] ?? null,
     headers: request?.headers,
-    allowRemote: url.searchParams.get('offline') !== '1',
+    allowRemote: query.offline !== '1',
   })
   return Response.json(
     { data: detected.region, source: detected.source },
