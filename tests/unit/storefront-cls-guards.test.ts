@@ -10,6 +10,7 @@ const placeBody = readFileSync('resources/partials/place-body.stx', 'utf8')
 const placeCheckin = readFileSync('resources/components/PlaceCheckinButton.stx', 'utf8')
 const readAloud = readFileSync('resources/components/ReadAloudButton.stx', 'utf8')
 const mapHelper = readFileSync('resources/functions/map.ts', 'utf8')
+const headPartial = readFileSync('resources/partials/head.stx', 'utf8')
 const homeBentoCss = readFileSync('public/assets/styles/home-bento.css', 'utf8')
 const storefrontCss = readFileSync('public/assets/styles/storefront.css', 'utf8')
 
@@ -69,11 +70,12 @@ describe('storefront CLS prevention guards', () => {
     expect(storefrontCss).toContain(".place-checkin-count[data-empty='true']")
   })
 
-  test('Discover and Place load map CSS on demand instead of blocking first paint', () => {
-    expect(discover).not.toContain('includeMapStyles')
-    expect(placeView).not.toContain('includeMapStyles')
+  test('Discover and Place link fingerprinted map CSS as non-blocking print media until map mount', () => {
+    expect(discover).toContain("const includeMapStyles = 'lazy'")
+    expect(placeView).toContain("const includeMapStyles = found ? 'lazy' : false")
+    expect(headPartial).toContain('<link rel="stylesheet" href="/assets/styles/ts-maps.css" media="print" data-map-stylesheet>')
     expect(mapHelper).toContain('export function ensureMapStyles()')
-    expect(mapHelper).toContain("MAP_STYLESHEET_HREF = '/assets/styles/ts-maps.css'")
-    expect(mapHelper).toContain('ensureMapStyles()')
+    expect(mapHelper).toContain('link[data-map-stylesheet]')
+    expect(mapHelper).toContain("deferred.media = 'all'")
   })
 })

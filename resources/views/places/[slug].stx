@@ -13,6 +13,7 @@ definePageMeta({ middleware: ['listing-redirect'] })
 
 const placeSlug = params.slug ?? ''
 const found = placeSlug ? await businessBySlug(placeSlug) : null
+const includeMapStyles = found ? 'lazy' : false
 const errorPage = !found
 if (!found)
   setResponseStatus(404)
