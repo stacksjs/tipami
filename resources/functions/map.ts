@@ -12,6 +12,23 @@ import { DARK, deliveryBasemapStyle, LIGHT } from './basemap-style'
  */
 export const TILES = '/api/tiles/{z}/{x}/{y}.pbf'
 export const MAX_ZOOM = 14
+export const MAP_STYLESHEET_HREF = '/assets/styles/ts-maps.css'
+
+/**
+ * Inject the map stylesheet on demand so routes whose map sits below the fold
+ * or behind a view toggle (Place, Discover, Lists) never pay 15 KB of
+ * render-blocking CSS on first paint.
+ */
+export function ensureMapStyles(): void {
+  if (typeof document === 'undefined' || !document.head)
+    return
+  if (document.querySelector(`link[href="${MAP_STYLESHEET_HREF}"]`))
+    return
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = MAP_STYLESHEET_HREF
+  document.head.append(link)
+}
 
 /**
  * Add the delivery basemap and keep it synchronized with both Tipami's manual
@@ -19,6 +36,7 @@ export const MAX_ZOOM = 14
  * via `ts-maps`'s built-in `map.bindTheme()`.
  */
 export function basemap(vectorTileLayerFactory: typeof vectorTileLayer, map: TsMap, element: HTMLElement): void {
+  ensureMapStyles()
   const light = deliveryBasemapStyle('light', TILES, MAX_ZOOM)
   const dark = deliveryBasemapStyle('dark', TILES, MAX_ZOOM)
 

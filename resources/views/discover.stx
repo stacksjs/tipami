@@ -9,7 +9,6 @@ import { discoveryListing } from '../lib/discovery-listing'
 import { formatMoney as formatPromoMoney } from '../../app/Shared/money'
 import { localePrefixFor } from '../../app/Shared/locale-path'
 
-const includeMapStyles = true
 const region = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const regionHeading = t('discover.title', { region: region.name })
 
