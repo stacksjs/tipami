@@ -26,4 +26,5 @@ export default defineValidators({
   'listing-action': 'ListingAction',
   'order-issue-category': 'OrderIssueCategory',
   'order-issue-decision': 'OrderIssueDecision',
+  'refund-settler': 'RefundSettler',
 })

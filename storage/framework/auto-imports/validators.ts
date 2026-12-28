@@ -26,6 +26,7 @@ export const validators = {
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
   'PromoCode': '../../../app/Validators/PromoCode.ts',
   'PushDeviceToken': '../../../app/Validators/PushDeviceToken.ts',
+  'RefundSettler': '../../../app/Validators/RefundSettler.ts',
   'ReservationStatus': '../../../app/Validators/ReservationStatus.ts',
   'ReviewFlagDecision': '../../../app/Validators/ReviewFlagDecision.ts',
   'ReviewHoldDecision': '../../../app/Validators/ReviewHoldDecision.ts',
@@ -65,6 +66,7 @@ export interface ValidatorTypeMap {
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
   'PromoCode': typeof import('../../../app/Validators/PromoCode.ts')['default']
   'PushDeviceToken': typeof import('../../../app/Validators/PushDeviceToken.ts')['default']
+  'RefundSettler': typeof import('../../../app/Validators/RefundSettler.ts')['default']
   'ReservationStatus': typeof import('../../../app/Validators/ReservationStatus.ts')['default']
   'ReviewFlagDecision': typeof import('../../../app/Validators/ReviewFlagDecision.ts')['default']
   'ReviewHoldDecision': typeof import('../../../app/Validators/ReviewHoldDecision.ts')['default']
