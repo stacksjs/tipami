@@ -21,4 +21,6 @@ export default defineValidators({
   'group-order-status': 'GroupOrderStatus',
   'stop-action': 'StopAction',
   'promo-code': 'PromoCode',
+  'review-flag-decision': 'ReviewFlagDecision',
+  'review-hold-decision': 'ReviewHoldDecision',
 })

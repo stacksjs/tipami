@@ -24,6 +24,8 @@ export const validators = {
   'PromoCode': '../../../app/Validators/PromoCode.ts',
   'PushDeviceToken': '../../../app/Validators/PushDeviceToken.ts',
   'ReservationStatus': '../../../app/Validators/ReservationStatus.ts',
+  'ReviewFlagDecision': '../../../app/Validators/ReviewFlagDecision.ts',
+  'ReviewHoldDecision': '../../../app/Validators/ReviewHoldDecision.ts',
   'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
   'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
   'StarRating': '../../../app/Validators/StarRating.ts',
@@ -58,6 +60,8 @@ export interface ValidatorTypeMap {
   'PromoCode': typeof import('../../../app/Validators/PromoCode.ts')['default']
   'PushDeviceToken': typeof import('../../../app/Validators/PushDeviceToken.ts')['default']
   'ReservationStatus': typeof import('../../../app/Validators/ReservationStatus.ts')['default']
+  'ReviewFlagDecision': typeof import('../../../app/Validators/ReviewFlagDecision.ts')['default']
+  'ReviewHoldDecision': typeof import('../../../app/Validators/ReviewHoldDecision.ts')['default']
   'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']
   'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']
   'StarRating': typeof import('../../../app/Validators/StarRating.ts')['default']
