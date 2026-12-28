@@ -1,6 +1,7 @@
 import type { Stripe } from '@stacksjs/payments'
 import type { RefundAllocation } from './refund-allocation'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { raw } from 'bun-query-builder'
 import { storeJob } from '@stacksjs/queue/utils'
 import { reconcileTabRewards } from '../Loyalty/refunded-rewards'
 import { ledgerDescription } from '../Money/entry-description'
@@ -96,7 +97,7 @@ export async function restaurantDinePayments(slug: string, tabId?: number) {
 export function marketplaceDineRefundRows() {
   return settledShares().innerJoin('dine_share_refunds', 'dine_share_refunds.dine_tab_share_id', '=', 'dine_tab_shares.id')
     .where('dine_share_refunds.state', 'in', ['pending', 'review'])
-    .whereRaw(`COALESCE(dine_share_refunds.review_reason, '') <> 'credited'`)
+    .whereRaw(raw`COALESCE(dine_share_refunds.review_reason, '') <> 'credited'`)
 }
 
 type MarketplaceDineRefund = {

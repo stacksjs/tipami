@@ -58,8 +58,13 @@ async function loadThread(orderId: number, viewerSide: 'buyer' | 'merchant', ope
 async function alreadyPosted(orderId: number, sender: 'buyer' | 'merchant', key: string | null): Promise<boolean> {
   if (!key)
     return false
-  const rows = await db.unsafe('SELECT id FROM kitchen_messages WHERE order_id = ? AND sender = ? AND send_key = ?', [orderId, sender, key]).execute() as unknown[]
-  return rows.length > 0
+  const row = await db.selectFrom('kitchen_messages' as never)
+    .where('order_id' as never, '=', orderId as never)
+    .where('sender' as never, '=', sender as never)
+    .where('send_key' as never, '=', key as never)
+    .select(['id' as never])
+    .executeTakeFirst()
+  return Boolean(row)
 }
 
 async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: unknown, key: string | null): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {

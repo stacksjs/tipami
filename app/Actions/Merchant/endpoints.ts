@@ -553,9 +553,11 @@ export async function getMerchantFeatures(request: any) {
   const found = biz.find(b => b.slug === slug)
   if (!found)
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
-  const { db } = await import('@stacksjs/database/runtime')
-  const rows = await db.unsafe('SELECT features_json FROM businesses WHERE slug = ? LIMIT 1', [slug]).execute() as unknown as Array<{ features_json?: string }>
-  return response.json({ data: parseBusinessFeatures(rows[0]?.features_json) })
+  const row = await db.selectFrom('businesses')
+    .where('slug', '=', slug)
+    .select(['features_json'])
+    .executeTakeFirst() as { features_json?: string } | undefined
+  return response.json({ data: parseBusinessFeatures(row?.features_json) })
 }
 
 export async function postMerchantFeatures(request: any) {

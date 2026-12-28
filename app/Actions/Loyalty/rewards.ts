@@ -300,13 +300,19 @@ function priorReferralReward(customerIds: number[]) {
 async function verifiedAccount(userId: number | null | undefined): Promise<boolean> {
   if (!userId)
     return false
-  const [row] = await db.unsafe('SELECT email_verified_at FROM users WHERE id = ?', [userId]).execute() as Array<{ email_verified_at: string | null }>
+  const row = await db.selectFrom('users')
+    .where('id', '=', userId)
+    .select(['email_verified_at'])
+    .executeTakeFirst() as { email_verified_at: string | null } | undefined
   return row?.email_verified_at != null && row.email_verified_at !== ''
 }
 
 /** Mail the account a link to verify its email address. False when nothing was sent (already verified, or asked within the last minute). */
 export async function sendReferralVerification(userId: number): Promise<boolean> {
-  const [user] = await db.unsafe('SELECT id, email, name, email_verified_at FROM users WHERE id = ?', [userId]).execute() as Array<{ id: number, email: string, name: string | null, email_verified_at: string | null }>
+  const user = await db.selectFrom('users')
+    .where('id', '=', userId)
+    .select(['id', 'email', 'name', 'email_verified_at'])
+    .executeTakeFirst() as { id: number, email: string, name: string | null, email_verified_at: string | null } | undefined
   if (!user)
     return false
   try {
