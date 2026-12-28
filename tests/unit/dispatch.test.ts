@@ -190,7 +190,18 @@ describe('ready delivery offers', () => {
     expect(typeof offer.id).toBe('number')
     expect(offer.expiresAt).toBeGreaterThan(Math.floor(Date.now() / 1000))
     assertDatabaseHas('delivery_offers', { id: offer.id, order_id: first.orderId, courier_id: courierId, status: 'pending' })
-    assertDatabaseHas('jobs', { queue: 'delivery-offers', available_at: offer.expiresAt })
+    const expiryJob = database.connection()
+      .query<{ available_at: number, payload: string }, [string]>(
+        "SELECT available_at, payload FROM jobs WHERE queue = ? AND payload LIKE '%ExpireDeliveryOffer%'",
+      )
+      .get('delivery-offers')
+    expect(expiryJob).not.toBeNull()
+    expect(expiryJob?.payload).toContain(`"offerId":${offer.id}`)
+    // The queue computes available_at from Date.now() when inserting into jobs,
+    // so a 1-second wall-clock tick between creating the offer and storing the
+    // job may schedule it 1 second after expiresAt, but never before.
+    expect(Number(expiryJob?.available_at)).toBeGreaterThanOrEqual(offer.expiresAt)
+    expect(Number(expiryJob?.available_at)).toBeLessThanOrEqual(offer.expiresAt + 2)
     assertDatabaseCount('delivery_routes', 0)
     assertDatabaseCount('delivery_stops', 0)
 
@@ -300,6 +311,31 @@ describe('ready delivery offers', () => {
     }
     finally {
       db.exec('DROP TRIGGER reject_expiry_job')
+    }
+  })
+
+  test('schedules the expiry job at or after expiresAt when the clock ticks across a second boundary', async () => {
+    seedDelivery({ status: 'SHIPPED' })
+    const courierId = linkedCourier()
+    const realDateNow = Date.now
+    const baseMs = Math.floor(realDateNow() / 1000) * 1000 + 999
+    let calls = 0
+    Date.now = () => baseMs + (calls++ >= 2 ? 2 : 0)
+    try {
+      await dispatchReadyDeliveries()
+      const offer = (await consoleFor(courierId))!.offer!
+      const expiryJob = database.connection()
+        .query<{ available_at: number, payload: string }, [string]>(
+          "SELECT available_at, payload FROM jobs WHERE queue = ? AND payload LIKE '%ExpireDeliveryOffer%'",
+        )
+        .get('delivery-offers')
+      expect(expiryJob).not.toBeNull()
+      expect(expiryJob?.payload).toContain(`"offerId":${offer.id}`)
+      expect(Number(expiryJob?.available_at)).toBeGreaterThanOrEqual(offer.expiresAt)
+      expect(Number(expiryJob?.available_at)).toBeLessThanOrEqual(offer.expiresAt + 1)
+    }
+    finally {
+      Date.now = realDateNow
     }
   })
 })

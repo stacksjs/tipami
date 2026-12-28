@@ -392,7 +392,7 @@ export async function offerPredictiveDelivery(orderId: number): Promise<{ offere
     await storeJob('ExpireDeliveryOffer', {
       queue: 'delivery-offers',
       payload: { offerId: inserted.id },
-      delay: DEFAULT_OFFER_DURATION_SECONDS,
+      delay: Math.max(0, expiresAt - Math.floor(Date.now() / 1000)),
       maxTries: 5,
       backoff: [2, 5, 10, 30],
     })

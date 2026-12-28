@@ -212,7 +212,7 @@ export async function offerReadyDeliveries(firstOrderId?: number): Promise<void>
     await storeJob('ExpireDeliveryOffer', {
       queue: 'delivery-offers',
       payload: { offerId: offer.id },
-      delay: expiresAt - unixSeconds(),
+      delay: Math.max(0, expiresAt - unixSeconds()),
       maxTries: 5,
       backoff: [2, 5, 10, 30],
     })
