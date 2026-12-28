@@ -25,7 +25,7 @@ interface InheritedContext {
   ogType?: string
   ogImage?: string
   ogImageAlt?: string
-  includeMapStyles?: boolean | 'lazy'
+  includeMapStyles?: boolean | string
   includeMerchantStyles?: boolean
   includeHomeBentoStyles?: boolean
   structuredDataJson?: string
