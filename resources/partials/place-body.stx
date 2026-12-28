@@ -153,7 +153,7 @@ function menuAnchor(name: string): string {
             @endif
             <button type="button" @click="toggleSave()" class="shrink-0 pill" data-testid="place-save" :aria-pressed="saved() ? 'true' : 'false'">
               <i class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></i>
-              {{ saved() ? say('business.saved', 'Saved') : say('business.save', 'Save') }}
+              <span :text="saved() ? say('business.saved', 'Saved') : say('business.save', 'Save')">{{ t('business.save') }}</span>
             </button>
             <span class="shrink-0"><AddToListButton slug="{{ vm.slug }}" city="{{ vm.city }}" /></span>
             <span class="shrink-0"><PlaceCheckinButton slug="{{ vm.slug }}" /></span>
@@ -195,7 +195,7 @@ function menuAnchor(name: string): string {
       </nav>
 
       @if (vm.diningProfile.reservationOffer.enabled)
-        <div :if="placeMode() !== 'dineout'" x-cloak class="mt-5">
+        <div :hidden="placeMode() === 'dineout'" class="place-reserve-banner mt-5">
           <button
             type="button"
             class="flex gap-3 items-center justify-between px-4 py-3 w-full text-left rounded-2xl transition-colors web-bg-paper-raised web-bordered-panel web-shadow-rest"

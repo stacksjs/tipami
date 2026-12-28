@@ -1,4 +1,5 @@
 <script server>
+import { placeCheckinsFor } from '../../app/Actions/Social/checkins'
 import { t } from '../../app/Actions/Locale/translate'
 
 /*
@@ -13,6 +14,7 @@ const strDishPlaceholder = t('social.checkin_dish_placeholder')
 const strNotePlaceholder = t('social.checkin_note_placeholder')
 const strSubmit = t('social.checkin_submit')
 const strSignIn = t('social.sign_in_for_lists')
+const initialCheckinCount = slug ? (await placeCheckinsFor(slug, 12).catch(() => [])).length : 0
 
 const clientStrings = JSON.stringify({
   'common.error': t('common.error'),
@@ -23,7 +25,7 @@ const clientStrings = JSON.stringify({
   'social.loved_by_many': t('social.loved_by_many', { first: '{first}', count: '{count}' }),
 })
 
-defineClientPayload({ slug })
+defineClientPayload({ slug, strCheckIn, strCheckedIn, initialCheckinCount })
 </script>
 
 <script client lang="ts">
@@ -39,6 +41,8 @@ interface ProofPerson {
 }
 
 const placeSlug = useReactiveProp('slug', {{ slug }})
+const checkInText = {{ strCheckIn }}
+const checkedInText = {{ strCheckedIn }}
 
 const open = state(false)
 const signedIn = state(Boolean(authToken()))
@@ -47,7 +51,7 @@ const checkedIn = state(false)
 const dishName = state('')
 const note = state('')
 const problem = state('')
-const checkinCount = state(0)
+const checkinCount = state(Number({{ initialCheckinCount }} || 0))
 const proofLabel = state('')
 
 function accountHref(): string {
@@ -158,9 +162,14 @@ void loadMeta()
         @click="toggleOpen()"
       >
         <i class="h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
-        <span :if="checkedIn()">{{ strCheckedIn }}</span>
-        <span :if="!checkedIn()">{{ strCheckIn }}</span>
-        <span :if="checkinCount() > 0" class="tabular-nums text-[12px] web-text-ink-soft">({{ checkinCount() }})</span>
+        <span :text="checkedIn() ? checkedInText : checkInText">{{ strCheckIn }}</span>
+        <span
+          class="tabular-nums text-[12px] web-text-ink-soft place-checkin-count"
+          data-empty="{{ initialCheckinCount === 0 ? 'true' : 'false' }}"
+          :data-empty="checkinCount() === 0 ? 'true' : 'false'"
+          :hidden="checkinCount() === 0"
+          :text="checkinCount() > 0 ? '(' + checkinCount() + ')' : ''"
+        >{{ initialCheckinCount > 0 ? '(' + initialCheckinCount + ')' : '' }}</span>
       </button>
 
       <div :if="proofLabel()" x-cloak>

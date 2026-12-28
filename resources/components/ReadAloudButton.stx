@@ -96,9 +96,9 @@ function toggleReadAloud() {
     >
       <i class="shrink-0 h-4 w-4" :class="speaking() ? 'i-hugeicons-stop-circle' : 'i-hugeicons-volume-high'" aria-hidden="true"></i>
       @if (!compact)
-        <span>{{ speaking() ? stopLabel : readLabel }}</span>
+        <span :text="speaking() ? stopLabel : readLabel">{{ labelRead }}</span>
       @else
-        <span class="sr-only">{{ speaking() ? stopLabel : readLabel }}</span>
+        <span class="sr-only" :text="speaking() ? stopLabel : readLabel">{{ labelRead }}</span>
       @endif
     </button>
 

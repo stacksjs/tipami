@@ -5199,7 +5199,10 @@ html::view-transition-group(stx-content) {
 }
 
 .rescue-widget[data-empty='true'],
-.rescue-widget[hidden] {
+.rescue-widget[hidden],
+.place-reserve-banner[hidden],
+.place-checkin-count[data-empty='true'],
+.place-checkin-count[hidden] {
   display: none !important;
 }
 
