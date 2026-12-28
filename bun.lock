@@ -14,7 +14,7 @@
         "bun-plugin-stx": "0.2.1089",
         "stacks": "0.76.19",
         "ts-images": "^0.2.41",
-        "ts-maps": "^0.7.5",
+        "ts-maps": "^0.7.6",
         "ts-qr-codes": "^0.1.10",
       },
       "devDependencies": {
@@ -87,7 +87,7 @@
 
     "@stacksjs/bumpx": ["@stacksjs/bumpx@0.2.36", "", { "dependencies": { "@stacksjs/clapp": "^0.2.0", "@stacksjs/logsmith": "^0.2.16", "bunfig": "^0.15.6" }, "bin": { "bumpx": "./dist/bin/cli.js" } }, "sha512-/Qu5GXhND6X1+/ZWZrxazWRmzfUdVCSFiaTwdV1gszBVEy7zRLdkD/7RPjFf3W5UYi0qAE4HfFE0N/oRQJz+ZA=="],
 
-    "@stacksjs/bun-queue": ["@stacksjs/bun-queue@0.1.10", "", {}, "sha512-N5Dy+dc8FB27DGdpxuv0BN8L10J9KW+ehnggSGriq6nfehqcDSMBVwtevAq7drEkEVffXqloaH+zKzJsGZGZaA=="],
+    "@stacksjs/bun-queue": ["@stacksjs/bun-queue@0.1.12", "", { "dependencies": { "@stacksjs/clapp": "^0.2.10", "bunfig": "^0.15.18" }, "bin": { "bun-queue": "./dist/cli.js" } }, "sha512-tjOl+JYNdSRD/eM+nA62IIKHrrajhMUWzn3/fQtX+quKQwBfRl13XINfPVDHt3sM05UerB9f3d1ONLzbcLDKkw=="],
 
     "@stacksjs/bun-router": ["@stacksjs/bun-router@0.1.26", "", { "dependencies": { "@stacksjs/clapp": "^0.2.0", "ts-rate-limiter": "^0.4.2" }, "peerDependencies": { "@stacksjs/stx": ">=0.2.227", "bunfig": "*" }, "optionalPeers": ["@stacksjs/stx", "bunfig"], "bin": { "router": "./dist/cli.js", "bun-router": "./dist/cli.js" } }, "sha512-dh+7ZolFKobrNlORcRxD82YUbienn4nJoDiuKa376dgv6ciyNduGJr6ISuPszUbXFZ7L+5wozkDx4ibLoT3cMQ=="],
 
@@ -273,7 +273,7 @@
 
     "@stacksjs/ts-cache": ["@stacksjs/ts-cache@0.1.12", "", { "dependencies": { "@stacksjs/clapp": "^0.2.5", "bunfig": "^0.15.11", "clone": "^2.1.2" }, "bin": { "cache": "./dist/bin/cli.js" } }, "sha512-1e+qmigQJrSuPdKP+bWYfF9mW5H2CkinSYgTaxZJcwxsFnYNRa9qtdVC5tFPw3a1EXwUqtCeH9EWo99zl2Cw7w=="],
 
-    "@stacksjs/ts-cloud": ["@stacksjs/ts-cloud@0.17.11", "", { "dependencies": { "@stacksjs/ts-xml": "^0.1.2", "@ts-cloud/aws-types": "0.17.11", "@ts-cloud/core": "0.17.11", "hash-wasm": "^4.12.0" }, "bin": { "cloud": "./dist/bin/cli.js" } }, "sha512-Nxa86C5zN6Rd8jTOJvdEHq/HjzKYT2mOaDVMHoUJjrn4amhRl354YRn64YnE7LHtvK3bOOL67o6ZR2q0jR1HcA=="],
+    "@stacksjs/ts-cloud": ["@stacksjs/ts-cloud@0.17.14", "", { "dependencies": { "@stacksjs/ts-xml": "^0.1.2", "@ts-cloud/aws-types": "0.17.14", "@ts-cloud/core": "0.17.14", "hash-wasm": "^4.12.0" }, "bin": { "cloud": "./dist/bin/cli.js" } }, "sha512-EvESHV40flszQ15Cm/oKaZ4U8QctBYWEFezhKdvDxEMOSfTDt19ajhS0U5smV4z8QZr89B5HDE7IuSVYmeDwiw=="],
 
     "@stacksjs/ts-css": ["@stacksjs/ts-css@0.3.35", "", { "dependencies": { "@stacksjs/clapp": "^0.2.0", "bunfig": "^0.15.17" }, "bin": { "cssx": "./dist/bin/cssx.js", "ts-css": "./dist/bin/cli.js" } }, "sha512-zNIGBpNvvzeOBGJRUB2QksUoZGRpqIQeZRmYlAYkqFuFZHYehf4+8pu940e6f1buP17pxyz0ZGnmRcG7E017SQ=="],
 
@@ -353,9 +353,9 @@
 
     "@ts-charts/time-format": ["@ts-charts/time-format@0.2.9", "", { "dependencies": { "@ts-charts/time": "0.2.9" } }, "sha512-eSyj/+Rz7I9fi67tRtbJrhEhqntYd7a7N6sO8bIuzdik8XX1KLiNfWQSIP4CsXOM9kbaCJJTY0dcKL61Cp9bcw=="],
 
-    "@ts-cloud/aws-types": ["@ts-cloud/aws-types@0.17.11", "", {}, "sha512-uqx6iAVApIUhOtS208A7DjBFcr+sWFOEpO8O3hjW3Ehkmq4kGHm6M6+WAuv0KT446ivTEt9WxfeiaGLT/h+F+g=="],
+    "@ts-cloud/aws-types": ["@ts-cloud/aws-types@0.17.14", "", {}, "sha512-2udJ6WfXXyF9Nx3NSy0BNyMuk3p8lSmvsmGH35+d9F+1InzwUud0lS+nkn5gRk3CiR9sw79ERkBT7P4iT0pj/A=="],
 
-    "@ts-cloud/core": ["@ts-cloud/core@0.17.11", "", { "dependencies": { "@ts-cloud/aws-types": "0.17.11" } }, "sha512-0OaC9pToeTgTlMtJcnTuYFDygXS6GJ2MD/X9YOYPDrNM56yVAGN/1M1Tl4iAPIMT50am1lqbjaEd0B+vdKfjyw=="],
+    "@ts-cloud/core": ["@ts-cloud/core@0.17.14", "", { "dependencies": { "@ts-cloud/aws-types": "0.17.14" } }, "sha512-2+xU1J4WJcPPEgh91bP9afRTjv04sR5BYpGrVfe18YfOf7I8u1oBrDSaQjpsvDfhMN1fWMbk5o/irc/7xXke6Q=="],
 
     "@ts-videos/mp4": ["@ts-videos/mp4@0.5.1", "", { "peerDependencies": { "ts-videos": "0.5.1" } }, "sha512-fpVj97DZdvu/XAHj4qkJAXjUDV7UPiP2VyH4FfZl6bywqwaGuTOVy9mP9jbFJZH+CW3iF/qlvURLZOYoeuWBLA=="],
 
@@ -463,7 +463,7 @@
 
     "ts-jpeg": ["ts-jpeg@0.3.6", "", {}, "sha512-BJB8NzbRx/vWH97iA17D065J/LaaJfdgoSvspV+EcpPHTN/aXvWhUf9LNhSclu0kd4SSoBecD9qIiFAnjwXT0g=="],
 
-    "ts-maps": ["ts-maps@0.7.5", "", {}, "sha512-ZADCrBqv9VS5VCONFn6yEVYbMhO4T9+E06VanHmVY8RgRi86uYXWTGQvryDJuRgBp+r2dpZYwrVqCZSaVR2yqw=="],
+    "ts-maps": ["ts-maps@0.7.6", "", {}, "sha512-CPKto9nMFvdB+2u551WSeipI0k9w8wCaWm09K4RMAvqSF4OJ4zOtXzy6uMYqLkaE5vGr8O28ZTzj1rQSrj/lOg=="],
 
     "ts-medium-editor": ["ts-medium-editor@0.2.5", "", {}, "sha512-vhz4Wt69X+0bl7sU5v8kIsXwv8OPUtKpHtQ6vrl8CXcgDZo5eJS5NDyj4tE8ASVH5j4zlv17qVkf0Ou75Lr7oA=="],
 
