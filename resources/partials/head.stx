@@ -25,7 +25,7 @@ interface InheritedContext {
   ogType?: string
   ogImage?: string
   ogImageAlt?: string
-  includeMapStyles?: boolean
+  includeMapStyles?: boolean | 'lazy'
   includeMerchantStyles?: boolean
   includeHomeBentoStyles?: boolean
   structuredDataJson?: string
@@ -53,7 +53,9 @@ const headOgImageType = /\.png(?:\?|$)/i.test(headOgImage)
     ? 'image/webp'
     : 'image/jpeg'
 const headOgImageAlt = typeof ogImageAlt !== 'undefined' && ogImageAlt ? String(ogImageAlt) : t('meta.social_alt')
-const headNeedsMapStyles = typeof includeMapStyles !== 'undefined' && Boolean(includeMapStyles)
+const headMapStylesMode = typeof includeMapStyles !== 'undefined'
+  ? (includeMapStyles === 'lazy' ? 'lazy' : includeMapStyles ? 'eager' : false)
+  : false
 const headNeedsMerchantStyles = typeof includeMerchantStyles !== 'undefined' && Boolean(includeMerchantStyles)
 const headNeedsHomeBentoStyles = typeof includeHomeBentoStyles !== 'undefined' && Boolean(includeHomeBentoStyles)
 const headStructuredData = typeof structuredDataJson !== 'undefined' && structuredDataJson
@@ -142,8 +144,10 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 {{-- The package stylesheet positions map panes and tiles. `sync:map-css`
   copies it into the standard STX static assets for this release. Only load it
   on pages that mount a map so non-map routes skip 65 KB of render-blocking CSS. --}}
-@if (headNeedsMapStyles)
+@if (headMapStylesMode === 'eager')
   <link rel="stylesheet" href="/assets/styles/ts-maps.css">
+@elseif (headMapStylesMode === 'lazy')
+  <link rel="stylesheet" href="/assets/styles/ts-maps.css" media="print" data-map-stylesheet>
 @endif
 <link rel="stylesheet" href="/assets/styles/storefront.css">
 @if (headNeedsHomeBentoStyles)

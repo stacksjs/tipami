@@ -12,6 +12,7 @@ import { ownsPrivateCuratedList, publicCuratedList } from '../../../app/Actions/
 import { ensureProfile } from '../../../app/Actions/Social/profile'
 import { localePrefixFor } from '../../../app/Shared/locale-path'
 
+const includeMapStyles = 'lazy'
 const listSlug = String(params.slug ?? '')
 const list = listSlug ? await publicCuratedList(listSlug, null) : null
 const sessionToken = list || !listSlug ? null : requestCookie(authCookieName())

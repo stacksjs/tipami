@@ -15,13 +15,20 @@ export const MAX_ZOOM = 14
 export const MAP_STYLESHEET_HREF = '/assets/styles/ts-maps.css'
 
 /**
- * Inject the map stylesheet on demand so routes whose map sits below the fold
- * or behind a view toggle (Place, Discover, Lists) never pay 15 KB of
- * render-blocking CSS on first paint.
+ * Activate the fingerprinted map stylesheet on demand so routes whose map sits
+ * below the fold or behind a view toggle (Place, Discover, Lists) never pay
+ * 15 KB of render-blocking CSS on first paint while still serving the hashed
+ * `.stx-<hash>.css` asset emitted by STX.
  */
 export function ensureMapStyles(): void {
   if (typeof document === 'undefined' || !document.head)
     return
+  const deferred = document.querySelector<HTMLLinkElement>('link[data-map-stylesheet]')
+  if (deferred) {
+    if (deferred.media !== 'all')
+      deferred.media = 'all'
+    return
+  }
   if (document.querySelector(`link[href="${MAP_STYLESHEET_HREF}"]`))
     return
   const link = document.createElement('link')
