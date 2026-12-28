@@ -1,4 +1,6 @@
 import { evaluateBuyerIssueRisk, faultPartyForIssue } from '@stacksjs/commerce/issues'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { OrderIssueDecision } from '../../Validators/OrderIssueDecision'
 import { roundRefundedCents } from '../Dine/compensation'
 import { reconcileRefundedRewards } from '../Loyalty/refunded-rewards'
 import { paymentWasReversed } from '../Payment/reversals'
@@ -69,14 +71,6 @@ interface ReportableItem {
 }
 
 const REPORTABLE_ORDER_STATUSES = ['DELIVERED', 'OUT_FOR_DELIVERY', 'SHIPPED']
-
-const ALLOWED_CATEGORIES: readonly OrderIssueCategory[] = [
-  'missing_item',
-  'wrong_item',
-  'damaged_in_transit',
-  'cold_or_late',
-  'never_delivered',
-]
 
 function faultPartyFor(category: OrderIssueCategory): IssueFaultParty {
   return faultPartyForIssue(category)
@@ -246,7 +240,11 @@ export async function reportOrderIssue(
   buyer: { visitorToken: unknown, userId: number | null },
   input: ReportIssueInput,
 ): Promise<{ ok: true, issue: OrderIssueRecord } | IssueReportError> {
-  if (!ALLOWED_CATEGORIES.includes(input.category))
+  const categoryCheck = await validateActionPayload(
+    { category: input.category },
+    { category: 'order-issue-category' },
+  )
+  if (!categoryCheck.valid)
     return { ok: false, status: 422, reason: t('refusals.issue_category') }
 
   const saved = await db.transaction(() => writeOrderIssue(trackingToken, buyer, input), sqliteWriteOptions())
@@ -562,10 +560,15 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
 
 export async function decideAdminOrderIssue(
   issueId: number,
-  decision: unknown,
+  rawDecision: unknown,
 ): Promise<{ ok: true, issue: OrderIssueRecord } | { ok: false, reason: string, status?: 409 }> {
-  if (decision !== 'approve_refund' && decision !== 'approve_credit' && decision !== 'reject')
+  const decisionCheck = await validateActionPayload(
+    { decision: rawDecision },
+    { decision: 'order-issue-decision' },
+  )
+  if (!decisionCheck.valid)
     return { ok: false, reason: 'Choose a valid decision for the report.' }
+  const decision = decisionCheck.validated.decision as OrderIssueDecision
   return await db.transaction(async () => {
     const row = await db.selectFrom('order_issues').where('id', '=', issueId).selectAll().executeTakeFirst() as Record<string, unknown> | undefined
     if (!row)

@@ -1,4 +1,6 @@
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { RefundSettler } from '../../Validators/RefundSettler'
 import { marketplaceDineRefunds, recheckDineRefund, settleDineRefundOutside } from '../Dine/refunds'
 import { cancellationPaymentForOrder, cancellationPayments, retryCancellationPayment } from '../Order/cancel'
 import { readCancellationRefundEvidence } from '../Order/refund'
@@ -47,6 +49,11 @@ export async function getAdminCancellationPayments(request: any) {
   return Response.json({ data: payments }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
+async function validPositiveId(raw: unknown): Promise<number | null> {
+  const check = await validateActionPayload({ id: Number(raw) }, { id: 'positive-id' })
+  return check.valid ? Number(check.validated.id) : null
+}
+
 export async function getAdminCancellationPaymentsByOrder(request: any) {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'payments.review'))
@@ -55,7 +62,8 @@ export async function getAdminCancellationPaymentsByOrder(request: any) {
   const id = Number(request?.getParam?.('id'))
   if (!await mayActOn(viewer, { order: id }))
     return demoRefusal()
-  const data = Number.isSafeInteger(id) && id > 0 ? await cancellationPaymentForOrder(id) : null
+  const validId = await validPositiveId(id)
+  const data = validId !== null ? await cancellationPaymentForOrder(validId) : null
   return Response.json({ data }, { status: data ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } })
 }
 
@@ -67,7 +75,8 @@ export async function getAdminCancellationPaymentRefundEvidence(request: any) {
   const id = Number(request?.getParam?.('id'))
   if (!await mayActOn(viewer, { cancellation: id }))
     return demoRefusal()
-  const data = Number.isSafeInteger(id) && id > 0 ? await readCancellationRefundEvidence(id) : null
+  const validId = await validPositiveId(id)
+  const data = validId !== null ? await readCancellationRefundEvidence(validId) : null
   return Response.json({ data }, { status: data ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } })
 }
 
@@ -76,10 +85,10 @@ export async function postAdminCancellationPaymentRetry(request: any) {
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  const cancellationId = Number(request?.getParam?.('id'))
-  if (Number.isSafeInteger(cancellationId) && cancellationId > 0 && !await mayActOn(viewer, { cancellation: cancellationId, money: true }))
+  const cancellationId = await validPositiveId(request?.getParam?.('id'))
+  if (cancellationId !== null && !await mayActOn(viewer, { cancellation: cancellationId, money: true }))
     return demoRefusal()
-  if (!Number.isSafeInteger(cancellationId) || cancellationId < 1 || !await retryCancellationPayment(cancellationId))
+  if (cancellationId === null || !await retryCancellationPayment(cancellationId))
     return response.json({ message: t('marketplace.payment_review_unavailable') }, 409)
 
   return response.json({ data: { ok: true } })
@@ -117,10 +126,11 @@ export async function postAdminDestinationSettlementRecheck(request: RouteReques
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  const orderId = Number(request.getParam('id'))
-  if (!await mayActOn(viewer, { order: orderId, money: true }))
+  const rawOrderId = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { order: rawOrderId, money: true }))
     return demoRefusal()
-  if (!Number.isSafeInteger(orderId) || orderId < 1)
+  const orderId = await validPositiveId(rawOrderId)
+  if (orderId === null)
     return Response.json({ data: null }, { status: 404, headers: privateNoStore })
   try {
     const state = await recheckDestinationSettlement(orderId)
@@ -136,10 +146,11 @@ export async function postAdminWalletTransferRecheck(request: RouteRequest<'/adm
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  const orderId = Number(request.getParam('id'))
-  if (!await mayActOn(viewer, { order: orderId, money: true }))
+  const rawOrderId = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { order: rawOrderId, money: true }))
     return demoRefusal()
-  if (!Number.isSafeInteger(orderId) || orderId < 1 || !await recheckWalletTransfer(orderId))
+  const orderId = await validPositiveId(rawOrderId)
+  if (orderId === null || !await recheckWalletTransfer(orderId))
     return response.json({ message: t('marketplace.transfer_recheck_unavailable') }, 409)
 
   return response.json({ data: { ok: true } })
@@ -159,10 +170,11 @@ export async function postAdminDineRefundRecheck(request: RouteRequest<'/admin/d
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  const id = Number(request?.getParam?.('id'))
-  if (!await mayActOn(viewer, { dineRefund: id, money: true }))
+  const rawId = Number(request?.getParam?.('id'))
+  if (!await mayActOn(viewer, { dineRefund: rawId, money: true }))
     return demoRefusal()
-  const rechecked = Number.isSafeInteger(id) && id > 0 && await recheckDineRefund(id)
+  const id = await validPositiveId(rawId)
+  const rechecked = id !== null && await recheckDineRefund(id)
   if (rechecked === 'credited')
     return errorReply(409, 'already_credited', t('dine_refunds.already_credited'))
   if (!rechecked)
@@ -176,13 +188,15 @@ export async function postAdminDineRefundSettled(request: RouteRequest<'/admin/d
   if (!viewer || !can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  const id = Number(request?.getParam?.('id'))
-  if (!await mayActOn(viewer, { dineRefund: id, money: true }))
+  const rawId = Number(request?.getParam?.('id'))
+  if (!await mayActOn(viewer, { dineRefund: rawId, money: true }))
     return demoRefusal()
   const { by } = await readJsonBody(request)
-  if (by !== 'restaurant' && by !== 'platform')
+  const settlerCheck = await validateActionPayload({ by }, { by: 'refund-settler' })
+  if (!settlerCheck.valid)
     return response.json({ message: t('dine_refunds.unavailable') }, 422)
-  const settled = Number.isSafeInteger(id) && id > 0 && await settleDineRefundOutside(id, by, viewer.id)
+  const id = await validPositiveId(rawId)
+  const settled = id !== null && await settleDineRefundOutside(id, settlerCheck.validated.by as RefundSettler, viewer.id)
   if (settled === 'credited')
     return errorReply(409, 'already_credited', t('dine_refunds.already_credited'))
   if (!settled)
@@ -205,10 +219,11 @@ export async function postAdminPaymentReversalHandled(request: RouteRequest<'/ad
   if (!viewer || !can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  const id = Number(request.getParam('id'))
-  if (!await mayActOn(viewer, { reversal: id, money: true }))
+  const rawId = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { reversal: rawId, money: true }))
     return demoRefusal()
-  return Number.isSafeInteger(id) && id > 0 && await markReversalHandled(id, viewer.id)
+  const id = await validPositiveId(rawId)
+  return id !== null && await markReversalHandled(id, viewer.id)
     ? response.json({ data: { ok: true } })
     : response.json({ message: t('payment_reversals.unavailable') }, 409)
 }
@@ -219,13 +234,17 @@ export async function getAdminIssues(request: any) {
     return refuse(viewer)
   const query = new URL(request.url).searchParams
   const order = query.get('orderId')
-  const orderId = order === null ? null : Number(order)
   const headers = { 'Cache-Control': 'private, no-store' }
-  if (orderId !== null && (!/^[0-9]+$/.test(order ?? '') || !Number.isSafeInteger(orderId) || orderId < 1))
-    return errorReply(422, 'order_number_invalid', t('replies.order_number_invalid'), { headers })
+  let orderId: number | undefined
+  if (order !== null) {
+    const parsed = /^[0-9]+$/.test(order) ? await validPositiveId(order) : null
+    if (parsed === null)
+      return errorReply(422, 'order_number_invalid', t('replies.order_number_invalid'), { headers })
+    orderId = parsed
+  }
 
   // A real buyer's claim names them and their order: the public demo operator sees the demo's own.
-  const issues = await openAdminOrderIssues(query.get('includeResolved') === '1', orderId ?? undefined)
+  const issues = await openAdminOrderIssues(query.get('includeResolved') === '1', orderId)
   return Response.json({ data: await demoOnly(viewer, issues, issue => ({ issue: issue.id })) }, { headers })
 }
 
@@ -233,10 +252,11 @@ export async function getAdminIssueSettlement(request: any) {
   const viewer = await viewerOf(request)
   if (!viewer || !can(viewer, 'payments.review'))
     return refuse(viewer)
-  const id = Number(request.getParam('id'))
-  if (!await mayActOn(viewer, { issue: id }))
+  const rawId = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { issue: rawId }))
     return demoRefusal()
-  const data = Number.isSafeInteger(id) && id > 0 ? await readSupportRefundSettlement(id) : null
+  const id = await validPositiveId(rawId)
+  const data = id !== null ? await readSupportRefundSettlement(id) : null
   return Response.json(data ? { data } : { data: null }, {
     status: data ? 200 : 404,
     headers: { 'Cache-Control': 'private, no-store' },
@@ -281,10 +301,11 @@ export async function postAdminIssueRecheck(request: any) {
   const viewer = await viewerOf(request)
   if (!viewer || !can(viewer, 'payments.review'))
     return refuse(viewer)
-  const id = Number(request?.getParam?.('id') ?? 0)
-  if (!await mayActOn(viewer, { issue: id, money: true }))
+  const rawId = Number(request?.getParam?.('id') ?? 0)
+  if (!await mayActOn(viewer, { issue: rawId, money: true }))
     return demoRefusal()
-  if (!Number.isSafeInteger(id) || id < 1 || !await recheckOrderIssueRefund(id))
+  const id = await validPositiveId(rawId)
+  if (id === null || !await recheckOrderIssueRefund(id))
     return errorReply(409, 'refund_recheck_none', t('replies.refund_recheck_none'))
   return Response.json({ data: { ok: true } }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } })
 }

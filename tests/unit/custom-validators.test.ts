@@ -262,4 +262,18 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect((await validateActionPayload({ decision: 'dismiss' }, { decision: 'review-hold-decision' })).valid).toBe(false)
     expect((await validateActionPayload({}, { decision: { rule: schema.string(), validator: 'review-hold-decision' } })).valid).toBe(true)
   })
+
+  test('OrderIssueCategory, OrderIssueDecision, and RefundSettler validate support and refund flows', async () => {
+    expect((await validateActionPayload({ category: 'missing_item' }, { category: 'order-issue-category' })).valid).toBe(true)
+    expect((await validateActionPayload({ category: 'other' }, { category: 'order-issue-category' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { category: { rule: schema.string(), validator: 'order-issue-category' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ decision: 'approve_refund' }, { decision: 'order-issue-decision' })).valid).toBe(true)
+    expect((await validateActionPayload({ decision: 'pending' }, { decision: 'order-issue-decision' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { decision: { rule: schema.string(), validator: 'order-issue-decision' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ by: 'restaurant' }, { by: 'refund-settler' })).valid).toBe(true)
+    expect((await validateActionPayload({ by: 'courier' }, { by: 'refund-settler' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { by: { rule: schema.string(), validator: 'refund-settler' } })).valid).toBe(true)
+  })
 })
