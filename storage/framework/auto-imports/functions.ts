@@ -34,7 +34,7 @@ export { loadOlderStatement, balancesByCurrency, ledgerAmount, ledgerPartyPath, 
 export { localePrefix, localPath } from '../../../resources/functions/local-path'
 export { fetchLocations, selectVisitorLocation, detectBrowserLocation, locationHrefFor } from '../../../resources/functions/location-picker'
 export type { ClientLocationOption } from '../../../resources/functions/location-picker'
-export { basemap, TILES, MAX_ZOOM } from '../../../resources/functions/map'
+export { ensureMapStyles, basemap, TILES, MAX_ZOOM, MAP_STYLESHEET_HREF } from '../../../resources/functions/map'
 export { nativeActivityLine, nativeActivityWhen, nativeActivityItems, nativePersonPath, nativeListPath } from '../../../resources/functions/native-activity'
 export { nativeApiOrigin, nativeImageUrl, nativeMoney, nativeCurrencySymbol, nativePriceTier, nativeRating, nativeEta, nativeDistance, nativeDeliveryFee, nativeOpenLabel, regionBySlug, createNativeApi, onNativeSessionChange, SESSION_SNAPSHOT, NATIVE_REGIONS, NATIVE_CATEGORIES, NATIVE_ACTIVE_ORDER_STATES } from '../../../resources/functions/native-api'
 export type { NativeRegion, NativeResponse, NativeApiHost, NativeApi } from '../../../resources/functions/native-api'

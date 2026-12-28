@@ -109,9 +109,11 @@ declare global {
   const selectVisitorLocation: typeof autoImports.selectVisitorLocation
   const detectBrowserLocation: typeof autoImports.detectBrowserLocation
   const locationHrefFor: typeof autoImports.locationHrefFor
+  const ensureMapStyles: typeof autoImports.ensureMapStyles
   const basemap: typeof autoImports.basemap
   const TILES: typeof autoImports.TILES
   const MAX_ZOOM: typeof autoImports.MAX_ZOOM
+  const MAP_STYLESHEET_HREF: typeof autoImports.MAP_STYLESHEET_HREF
   const nativeActivityLine: typeof autoImports.nativeActivityLine
   const nativeActivityWhen: typeof autoImports.nativeActivityWhen
   const nativeActivityItems: typeof autoImports.nativeActivityItems
