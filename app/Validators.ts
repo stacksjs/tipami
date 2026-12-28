@@ -23,4 +23,5 @@ export default defineValidators({
   'promo-code': 'PromoCode',
   'review-flag-decision': 'ReviewFlagDecision',
   'review-hold-decision': 'ReviewHoldDecision',
+  'listing-action': 'ListingAction',
 })

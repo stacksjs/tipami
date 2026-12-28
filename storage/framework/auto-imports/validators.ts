@@ -17,6 +17,7 @@ export const validators = {
   'HexColor': '@stacksjs/defaults/app/Validators/HexColor.ts',
   'IpAddress': '@stacksjs/defaults/app/Validators/IpAddress.ts',
   'IsoDate': '@stacksjs/defaults/app/Validators/IsoDate.ts',
+  'ListingAction': '../../../app/Validators/ListingAction.ts',
   'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
   'PartySize': '../../../app/Validators/PartySize.ts',
@@ -53,6 +54,7 @@ export interface ValidatorTypeMap {
   'HexColor': typeof import('@stacksjs/defaults/app/Validators/HexColor.ts')['default']
   'IpAddress': typeof import('@stacksjs/defaults/app/Validators/IpAddress.ts')['default']
   'IsoDate': typeof import('@stacksjs/defaults/app/Validators/IsoDate.ts')['default']
+  'ListingAction': typeof import('../../../app/Validators/ListingAction.ts')['default']
   'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
   'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
