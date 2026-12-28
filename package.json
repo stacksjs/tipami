@@ -105,7 +105,7 @@
     "@stacksjs/ts-css": "0.3.33",
     "@stacksjs/ts-svg": "^0.1.8",
     "better-dx": "^0.2.47",
-    "craft-native": "0.0.600",
+    "craft-native": "0.0.615",
     "csv-parse": "^7.0.3",
     "jsqr": "^1.4.0",
     "pmtiles": "^4.5.0",

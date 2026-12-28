@@ -127,6 +127,8 @@ const tipamiShell = {
     // A buyer shows the courier their door: a photo taken or chosen on the
     // device, sent from tracking (resources/native/Track.stx).
     camera: true,
+    // On-device camera card entry (craft-native >= 0.0.605, #227).
+    cardScanner: true,
     filePicker: true,
     // An order on its way is a Live Activity, and a tap on it comes back in
     // as a `tipami://` link (resources/lib/order-activity.ts).
