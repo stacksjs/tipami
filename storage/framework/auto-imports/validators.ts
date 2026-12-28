@@ -5,6 +5,8 @@
 // validator modules eagerly at runtime.
 export const validators = {
   'BusinessType': '../../../app/Validators/BusinessType.ts',
+  'CsaAction': '../../../app/Validators/CsaAction.ts',
+  'CsaCadence': '../../../app/Validators/CsaCadence.ts',
   'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
   'Domain': '@stacksjs/defaults/app/Validators/Domain.ts',
   'E164Phone': '@stacksjs/defaults/app/Validators/E164Phone.ts',
@@ -32,6 +34,8 @@ export const validators = {
 
 export interface ValidatorTypeMap {
   'BusinessType': typeof import('../../../app/Validators/BusinessType.ts')['default']
+  'CsaAction': typeof import('../../../app/Validators/CsaAction.ts')['default']
+  'CsaCadence': typeof import('../../../app/Validators/CsaCadence.ts')['default']
   'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
   'Domain': typeof import('@stacksjs/defaults/app/Validators/Domain.ts')['default']
   'E164Phone': typeof import('@stacksjs/defaults/app/Validators/E164Phone.ts')['default']

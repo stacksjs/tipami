@@ -14,4 +14,6 @@ export default defineValidators({
   'star-rating': 'StarRating',
   'waitlist-status': 'WaitlistStatus',
   'reservation-status': 'ReservationStatus',
+  'csa-cadence': 'CsaCadence',
+  'csa-action': 'CsaAction',
 })
