@@ -84,7 +84,7 @@ describe('storefront CLS prevention guards', () => {
     expect(discover).toContain('const lcpImageNoFingerprint = true')
     expect(discover).toContain(':loading="card.eager ? \'eager\' : \'lazy\'"')
     expect(discover).toContain(':fetchpriority="card.eager ? \'high\' : \'auto\'"')
-    expect(discover).toContain('<h2 class="discover-results-heading"><span role="status"')
+    expect(discover).toContain('<h2 class="discover-results-heading" :aria-busy="loading() ? \'true\' : \'false\'"><span role="status">')
     expect(discover).toContain('min-h-6')
     expect(placeView).toContain('const lcpImageHref = found ? vm.photo : \'\'')
     expect(placeView).not.toContain("from '../../functions/qr'")

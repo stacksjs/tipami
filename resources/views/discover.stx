@@ -394,7 +394,7 @@ const discoverClientStrings = JSON.stringify({
             </div>
 
             <div class="flex flex-wrap gap-3 items-center justify-between pb-4">
-              <h2 class="discover-results-heading"><span role="status" :aria-busy="loading() ? 'true' : 'false'"><span :text="String(total())">{{ initialTotal }}</span> <span :text="total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results')">{{ initialTotalLabel }}</span></span></h2>
+              <h2 class="discover-results-heading" :aria-busy="loading() ? 'true' : 'false'"><span role="status"><span :text="String(total())">{{ initialTotal }}</span> <span :text="total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results')">{{ initialTotalLabel }}</span></span></h2>
 
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
