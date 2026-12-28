@@ -78,4 +78,18 @@ describe('storefront CLS prevention guards', () => {
     expect(mapHelper).toContain('link[data-map-stylesheet]')
     expect(mapHelper).toContain("deferred.media = 'all'")
   })
+
+  test('Discover and Place preload LCP images, keep headings/targets accessible, and defer QR bundle', () => {
+    expect(headPartial).toContain('<link rel="preload" as="image" href="{{ headLcpImageHref }}"')
+    expect(discover).toContain('const lcpImageNoFingerprint = true')
+    expect(discover).toContain(':loading="card.eager ? \'eager\' : \'lazy\'"')
+    expect(discover).toContain(':fetchpriority="card.eager ? \'high\' : \'auto\'"')
+    expect(discover).toContain('<h2 class="discover-results-heading"><span role="status"')
+    expect(discover).toContain('min-h-6')
+    expect(placeView).toContain('const lcpImageHref = found ? vm.photo : \'\'')
+    expect(placeView).not.toContain("from '../../functions/qr'")
+    expect(placeSurplus).not.toContain("from '../functions/qr'")
+    expect(placeBody).toContain("@if (vm.type === 'farm')")
+    expect(readAloud).toContain('@if (compact)aria-label="{{ labelAria }}"@endif')
+  })
 })

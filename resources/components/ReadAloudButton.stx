@@ -90,7 +90,7 @@ function toggleReadAloud() {
       class="read-aloud-btn @if (compact)read-aloud-btn-compact@endif"
       :class="speaking() ? 'is-speaking' : ''"
       :aria-pressed="speaking() ? 'true' : 'false'"
-      aria-label="{{ labelAria }}"
+      @if (compact)aria-label="{{ labelAria }}"@endif
       title="{{ labelAria }}"
       @click="toggleReadAloud()"
     >

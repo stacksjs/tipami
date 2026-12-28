@@ -108,8 +108,14 @@ for (const business of firstPage.data) {
     photo: business.photo,
     photoSrcset: business.photoSrcset,
     photoBlur: business.photoBlur,
+    eager: firstCards.length === 0,
   })
 }
+
+const lcpImageHref = firstCards[0]?.photo || ''
+const lcpImageSrcset = firstCards[0]?.photoSrcset || ''
+const lcpImageSizes = '(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw'
+const lcpImageNoFingerprint = true
 
 const discoveryPage = {
   firstPage: {
@@ -388,7 +394,7 @@ const discoverClientStrings = JSON.stringify({
             </div>
 
             <div class="flex flex-wrap gap-3 items-center justify-between pb-4">
-              <h2 class="discover-results-heading" role="status" :aria-busy="loading() ? 'true' : 'false'"><span :text="String(total())">{{ initialTotal }}</span> <span :text="total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results')">{{ initialTotalLabel }}</span></h2>
+              <h2 class="discover-results-heading"><span role="status" :aria-busy="loading() ? 'true' : 'false'"><span :text="String(total())">{{ initialTotal }}</span> <span :text="total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results')">{{ initialTotalLabel }}</span></span></h2>
 
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
@@ -465,7 +471,7 @@ const discoverClientStrings = JSON.stringify({
                 <a :href="placeBase + card.slug" class="listing-link">
                   <div class="flex aspect-[16/10] items-center justify-center cover" :data-blur="card.photoBlur" :data-hue="card.hue" :data-hue-end="card.hueEnd">
                     <i class="h-9 w-9 cover-mark" :class="'i-hugeicons-' + card.icon" aria-hidden="true"></i>
-                    <img class="cover-photo" :src="card.photo" :srcset="card.photoSrcset" sizes="(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                    <img class="cover-photo" :src="card.photo" :srcset="card.photoSrcset" sizes="(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw" alt="" :loading="card.eager ? 'eager' : 'lazy'" :fetchpriority="card.eager ? 'high' : 'auto'" decoding="async" width="800" height="560">
                     <span class="cover-scrim"></span>
                     <span :if="card.eta" class="tabular-nums cover-eta"><i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>{{ card.eta }}</span>
                   </div>
@@ -516,7 +522,7 @@ const discoverClientStrings = JSON.stringify({
                 <a
                   :if="!card.acceptsOrders && !card.isClaimed"
                   :href="placeBase + card.slug + '?claim=1#claim-listing'"
-                  class="inline-flex gap-1 items-center mb-3 mx-4 font-medium text-[11.5px] hover:underline web-text-ink-soft"
+                  class="inline-flex gap-1 items-center mb-2.5 mt-1 mx-4 py-1 min-h-6 font-medium text-[11.5px] hover:underline web-text-ink-soft"
                 >
                   <i class="h-3 w-3 i-hugeicons-store-01" aria-hidden="true"></i>
                   <span>{{ t('claim_funnel.own_this_place') }}</span>
@@ -565,7 +571,7 @@ const discoverClientStrings = JSON.stringify({
 
       type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof toDiscoveryListing>
-      type Card = Listing & Partial<Artwork>
+      type Card = Listing & Partial<Artwork> & { eager?: boolean }
       type Pin = DiscoveryPin & { price: string }
       type PlaceProof = Partial<FollowedPlaceProof> & { people?: { name: string }[], total?: number }
       type FilterChip = { kind: string, value: string, label: string }

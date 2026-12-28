@@ -28,6 +28,10 @@ interface InheritedContext {
   includeMapStyles?: boolean | string
   includeMerchantStyles?: boolean
   includeHomeBentoStyles?: boolean
+  lcpImageHref?: string
+  lcpImageSrcset?: string
+  lcpImageSizes?: string
+  lcpImageNoFingerprint?: boolean
   structuredDataJson?: string
 }
 
@@ -58,6 +62,10 @@ const headMapStylesMode = typeof includeMapStyles !== 'undefined'
   : false
 const headNeedsMerchantStyles = typeof includeMerchantStyles !== 'undefined' && Boolean(includeMerchantStyles)
 const headNeedsHomeBentoStyles = typeof includeHomeBentoStyles !== 'undefined' && Boolean(includeHomeBentoStyles)
+const headLcpImageHref = typeof lcpImageHref !== 'undefined' && lcpImageHref ? String(lcpImageHref) : ''
+const headLcpImageSrcset = typeof lcpImageSrcset !== 'undefined' && lcpImageSrcset ? String(lcpImageSrcset) : ''
+const headLcpImageSizes = typeof lcpImageSizes !== 'undefined' && lcpImageSizes ? String(lcpImageSizes) : ''
+const headLcpImageNoFingerprint = typeof lcpImageNoFingerprint !== 'undefined' && Boolean(lcpImageNoFingerprint)
 const headStructuredData = typeof structuredDataJson !== 'undefined' && structuredDataJson
   ? String(structuredDataJson)
       .replace(/</g, '\\u003c')
@@ -78,6 +86,11 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <meta name="description" content="{{ pageDescription }}">
 <title>{{ pageTitle }}</title>
 <link rel="preload" as="font" href="/fonts/geist-latin.woff2" type="font/woff2" crossorigin fetchpriority="high">
+@if (headLcpImageHref && headLcpImageNoFingerprint)
+  <link rel="preload" as="image" href="{{ headLcpImageHref }}" @if (headLcpImageSrcset)imagesrcset="{{ headLcpImageSrcset }}"@endif @if (headLcpImageSizes)imagesizes="{{ headLcpImageSizes }}"@endif fetchpriority="high" data-stx-no-fingerprint>
+@elseif (headLcpImageHref)
+  <link rel="preload" as="image" href="{{ headLcpImageHref }}" @if (headLcpImageSrcset)imagesrcset="{{ headLcpImageSrcset }}"@endif @if (headLcpImageSizes)imagesizes="{{ headLcpImageSizes }}"@endif fetchpriority="high">
+@endif
 @if (!headErrorPage)
   <link rel="canonical" href="{{ headCanonicalUrl }}">
   @foreach (headAlternates as alternate)
