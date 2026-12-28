@@ -5,6 +5,7 @@
 // validator modules eagerly at runtime.
 export const validators = {
   'BusinessType': '../../../app/Validators/BusinessType.ts',
+  'CourierVehicleType': '../../../app/Validators/CourierVehicleType.ts',
   'CsaAction': '../../../app/Validators/CsaAction.ts',
   'CsaCadence': '../../../app/Validators/CsaCadence.ts',
   'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
@@ -19,6 +20,7 @@ export const validators = {
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
   'PartySize': '../../../app/Validators/PartySize.ts',
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
+  'PushDeviceToken': '../../../app/Validators/PushDeviceToken.ts',
   'ReservationStatus': '../../../app/Validators/ReservationStatus.ts',
   'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
   'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
@@ -34,6 +36,7 @@ export const validators = {
 
 export interface ValidatorTypeMap {
   'BusinessType': typeof import('../../../app/Validators/BusinessType.ts')['default']
+  'CourierVehicleType': typeof import('../../../app/Validators/CourierVehicleType.ts')['default']
   'CsaAction': typeof import('../../../app/Validators/CsaAction.ts')['default']
   'CsaCadence': typeof import('../../../app/Validators/CsaCadence.ts')['default']
   'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
@@ -48,6 +51,7 @@ export interface ValidatorTypeMap {
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
   'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
+  'PushDeviceToken': typeof import('../../../app/Validators/PushDeviceToken.ts')['default']
   'ReservationStatus': typeof import('../../../app/Validators/ReservationStatus.ts')['default']
   'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']
   'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']

@@ -16,4 +16,6 @@ export default defineValidators({
   'reservation-status': 'ReservationStatus',
   'csa-cadence': 'CsaCadence',
   'csa-action': 'CsaAction',
+  'courier-vehicle-type': 'CourierVehicleType',
+  'push-device-token': 'PushDeviceToken',
 })
