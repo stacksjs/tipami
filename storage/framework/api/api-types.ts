@@ -20530,7 +20530,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody: { content: { "application/json": { "name": string; "email": string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
@@ -20589,7 +20589,7 @@ export interface paths {
       path: { "id": string }
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "name"?: string; "email"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }

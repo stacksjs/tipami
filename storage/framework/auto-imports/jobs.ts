@@ -42,6 +42,7 @@ export { default as ScanStagedUploadJob } from '@stacksjs/defaults/app/Jobs/Scan
 export { default as ScanStorageFileJob } from '@stacksjs/defaults/app/Jobs/ScanStorageFileJob.ts'
 export { default as SendCampaignJob } from '@stacksjs/defaults/app/Jobs/SendCampaignJob.ts'
 export { default as SendEmailJob } from '@stacksjs/defaults/app/Jobs/SendEmailJob.ts'
+export { default as SendMagicLinkJob } from '@stacksjs/defaults/app/Jobs/SendMagicLinkJob.ts'
 export { default as SendNotificationJob } from '@stacksjs/defaults/app/Jobs/SendNotificationJob.ts'
 export { default as SyncSearchIndexJob } from '@stacksjs/defaults/app/Jobs/SyncSearchIndexJob.ts'
 export { default as TagStorageMediaJob } from '@stacksjs/defaults/app/Jobs/TagStorageMediaJob.ts'

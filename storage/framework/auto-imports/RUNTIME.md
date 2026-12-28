@@ -195,8 +195,8 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/jobs.ts` | `ReconcileCourierTransfers`, `ReconcileDeliveryCancellation`, `ReconcileDineShareRefund`, `ReconcileOrderIssueRefund` |
 | `auto-imports/jobs.ts` | `ReconcileWalletTransfer`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob`, `ResumeSleepingWorkflowsJob`, `RewardDeliveredOrder` |
 | `auto-imports/jobs.ts` | `RollCsaBoxes`, `RollupDailyAnalyticsJob`, `RunMarketplaceHousekeeping`, `ScanStagedUploadJob`, `ScanStorageFileJob` |
-| `auto-imports/jobs.ts` | `SendCampaignJob`, `SendCourierOfferPush`, `SendEmailJob`, `SendKitchenEscalation`, `SendKitchenOrderPush`, `SendNotificationJob` |
-| `auto-imports/jobs.ts` | `SendPasswordResetEmailJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
+| `auto-imports/jobs.ts` | `SendCampaignJob`, `SendCourierOfferPush`, `SendEmailJob`, `SendKitchenEscalation`, `SendKitchenOrderPush`, `SendMagicLinkJob` |
+| `auto-imports/jobs.ts` | `SendNotificationJob`, `SendPasswordResetEmailJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
 | `auto-imports/controllers.ts` | `ComingSoonController`, `QueryController` |
 
 Platform globals keep their built-in meaning. Import colliding app exports explicitly.

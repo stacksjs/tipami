@@ -315,6 +315,7 @@ declare global {
   const ScanStorageFileJob: typeof import('@stacksjs/defaults/app/Jobs/ScanStorageFileJob.ts')['default']
   const SendCampaignJob: typeof import('@stacksjs/defaults/app/Jobs/SendCampaignJob.ts')['default']
   const SendEmailJob: typeof import('@stacksjs/defaults/app/Jobs/SendEmailJob.ts')['default']
+  const SendMagicLinkJob: typeof import('@stacksjs/defaults/app/Jobs/SendMagicLinkJob.ts')['default']
   const SendNotificationJob: typeof import('@stacksjs/defaults/app/Jobs/SendNotificationJob.ts')['default']
   const SyncSearchIndexJob: typeof import('@stacksjs/defaults/app/Jobs/SyncSearchIndexJob.ts')['default']
   const TagStorageMediaJob: typeof import('@stacksjs/defaults/app/Jobs/TagStorageMediaJob.ts')['default']

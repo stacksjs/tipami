@@ -223,6 +223,7 @@
     "SendEmailJob": true,
     "SendKitchenEscalation": true,
     "SendKitchenOrderPush": true,
+    "SendMagicLinkJob": true,
     "SendNotificationJob": true,
     "SendPasswordResetEmailJob": true,
     "SenderDomain": true,
