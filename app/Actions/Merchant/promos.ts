@@ -1,9 +1,10 @@
 import type { PromoCodeRecord } from '@stacksjs/commerce/promo'
 import { db, parseSqlDateTime } from '@stacksjs/database'
 import { isCalendarDate, todayIn } from '@stacksjs/datetime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { marketTimezone } from '../Business/business-hours'
 import { t } from '../Locale/translate'
-import { evaluateRestaurantPromo, normalizePromoCode } from '../Order/promo'
+import { evaluateRestaurantPromo } from '../Order/promo'
 
 /**
  * A restaurant's promo codes, managed by the people who run it.
@@ -117,15 +118,26 @@ export async function addManagedPromo(slug: string, body: any): Promise<Answer<M
   if (id === null)
     return { ok: false, status: 404, reason: t('promos.missing_business') }
 
-  const code = normalizePromoCode(body?.code)
-  if (code.length < 3)
-    return { ok: false, status: 422, reason: t('promos.code_too_short') }
-
   const type = body?.type === 'fixed_amount' ? 'fixed_amount' : 'percentage'
-  const value = Math.round(Number(body?.value))
-  // A code may take the whole bill off, but not more than once over.
-  if (!Number.isSafeInteger(value) || value < 1 || (type === 'percentage' ? value > 100 : value > 50_000))
+  const syncCheck = await validateActionPayload(
+    {
+      code: String(body?.code ?? ''),
+      value: Math.round(Number(body?.value)),
+    },
+    {
+      code: 'promo-code',
+      // A code may take the whole bill off, but not more than once over.
+      value: type === 'percentage' ? 'minor-units:1,100' : 'minor-units:1,50000',
+    },
+  )
+  if (!syncCheck.valid) {
+    if (syncCheck.errors.code)
+      return { ok: false, status: 422, reason: t('promos.code_too_short') }
     return { ok: false, status: 422, reason: t('promos.value_invalid') }
+  }
+
+  const code = String(syncCheck.validated.code)
+  const value = Number(syncCheck.validated.value)
 
   const minimumCents = Math.max(0, Math.min(1_000_000, Math.round(Number(body?.minimumCents ?? 0)) || 0))
   const usageLimit = Math.max(0, Math.min(1_000_000, Math.round(Number(body?.usageLimit ?? 0)) || 0))
@@ -133,8 +145,8 @@ export async function addManagedPromo(slug: string, body: any): Promise<Answer<M
 
   // Codes are unique across the marketplace, so two restaurants cannot both
   // print the same word on a flyer and have it mean two things.
-  const taken = await db.selectFrom('coupons').where('code', '=', code).select(['id']).executeTakeFirst()
-  if (taken)
+  const uniqueCheck = await validateActionPayload({ code }, { code: 'unique:coupons,code' })
+  if (!uniqueCheck.valid)
     return { ok: false, status: 409, reason: t('promos.code_taken') }
 
   const uuid = crypto.randomUUID()

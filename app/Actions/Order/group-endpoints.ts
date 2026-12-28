@@ -1,5 +1,7 @@
 import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { GroupOrderStatus } from '../../Validators/GroupOrderStatus'
 import { putGroupLines, readGroupOrder, removeGroupLine, renameGroupMember, setGroupStatus, startGroupOrder } from './group'
 import { t } from '../Locale/translate'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from './group-split'
@@ -29,11 +31,14 @@ export function groupReply(result: Awaited<ReturnType<typeof readGroupOrder>>, c
 }
 
 export async function postGroupStatus(request: any) {
-  const wanted = (await request.all())?.status
-  if (wanted !== 'open' && wanted !== 'locked' && wanted !== 'cancelled')
+  const statusCheck = await validateActionPayload(
+    { status: (await request.all())?.status },
+    { status: 'group-order-status' },
+  )
+  if (!statusCheck.valid)
     return Response.json({ message: t('group_order.missing') }, { status: 422, headers: privateNoStore })
 
-  return groupReply(await setGroupStatus(request.getParam('code'), await groupViewer(request), wanted))
+  return groupReply(await setGroupStatus(request.getParam('code'), await groupViewer(request), statusCheck.validated.status as GroupOrderStatus))
 }
 
 export async function postGroupSplit(request: any) {
@@ -108,7 +113,7 @@ export async function postGroups(request: RouteRequest<'/groups'>) {
 }
 
 export async function getGroup(request: RouteRequest<'/groups/{code}'>) {
-  const business = new URL(request.url).searchParams.get('business') ?? ''
+  const business = request.get('business') ?? ''
   return groupReply(await readGroupOrder(request.getParam('code'), business, await groupViewer(request)))
 }
 

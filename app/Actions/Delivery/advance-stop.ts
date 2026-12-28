@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { dispatchAsync } from '@stacksjs/events'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { recordCsaBoxHandoff } from '../Csa/boxes'
 import { openCourierStops } from '../Courier/console'
 import { t } from '../Locale/translate'
@@ -130,9 +131,13 @@ export async function advanceCourierStop(courierId: number, stopId: number, acti
       }
     }
 
-    const reason = typeof input.reason === 'string' ? input.reason.trim() : ''
-    if (!reason || reason.length > 240)
+    const reasonCheck = await validateActionPayload(
+      { reason: input.reason },
+      { reason: 'trimmed-text:1,240' },
+    )
+    if (!reasonCheck.valid)
       return { transition: { ok: false, status: 422, code: 'stop_reason_required', message: t('courier.stop_reason_required') }, dispatch: false }
+    const reason = String(reasonCheck.validated.reason)
 
     if (current.type === 'pickup' && current.order_id != null) {
       await db.updateTable('delivery_stops').set({ status: 'skipped' })

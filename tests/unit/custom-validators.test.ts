@@ -228,4 +228,24 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect((await validateActionPayload({ token: 'bad token with spaces 12345' }, { token: 'push-device-token' })).valid).toBe(false)
     expect((await validateActionPayload({}, { token: { rule: schema.string(), validator: 'push-device-token' } })).valid).toBe(true)
   })
+
+  test('GroupOrderStatus, StopAction, and PromoCode validate group, delivery, and promo inputs', async () => {
+    const groupOk = await validateActionPayload({ status: 'locked' }, { status: 'group-order-status' })
+    expect(groupOk.valid).toBe(true)
+    expect(groupOk.validated.status).toBe('locked')
+    expect((await validateActionPayload({ status: 'archived' }, { status: 'group-order-status' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { status: { rule: schema.string(), validator: 'group-order-status' } })).valid).toBe(true)
+
+    const stopOk = await validateActionPayload({ action: 'complete' }, { action: 'stop-action' })
+    expect(stopOk.valid).toBe(true)
+    expect(stopOk.validated.action).toBe('complete')
+    expect((await validateActionPayload({ action: 'skip' }, { action: 'stop-action' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { action: { rule: schema.string(), validator: 'stop-action' } })).valid).toBe(true)
+
+    const promoOk = await validateActionPayload({ code: '  welcome10  ' }, { code: 'promo-code' })
+    expect(promoOk.valid).toBe(true)
+    expect(promoOk.validated.code).toBe('WELCOME10')
+    expect((await validateActionPayload({ code: 'ab' }, { code: 'promo-code' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { code: { rule: schema.string(), validator: 'promo-code' } })).valid).toBe(true)
+  })
 })

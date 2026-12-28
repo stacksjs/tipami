@@ -19,7 +19,8 @@ import { courierOfferPushConfigured } from '../Notify/dispatch'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { isThisCourier, viewerOf } from '../Request/identity'
 import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
-import { advanceCourierStop, isStopAction } from '../Delivery/advance-stop'
+import { advanceCourierStop } from '../Delivery/advance-stop'
+import type { StopAction } from '../Delivery/advance-stop'
 import type { RouteRequest } from '../Request/route-request'
 
 /**
@@ -200,11 +201,12 @@ export async function postCourierStopAction(request: any) {
   if (!courier)
     return refuse(viewer)
 
-  if (!isStopAction(action))
+  const actionCheck = await validateActionPayload({ action }, { action: 'stop-action' })
+  if (!actionCheck.valid)
     return errorReply(422, 'stop_action_invalid', t('replies.stop_action_invalid'))
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await advanceCourierStop(courier.id, stopId, action, body ?? {})
+  const result = await advanceCourierStop(courier.id, stopId, actionCheck.validated.action as StopAction, body ?? {})
 
   if (result.ok)
     return response.json({ data: result.stop })
