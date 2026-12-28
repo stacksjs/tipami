@@ -1,7 +1,7 @@
 import type { RouteRequest } from '../Request/route-request'
 import { accountState } from './session'
 import { response } from '@stacksjs/router'
-import { isOfferDeviceId } from '../Courier/offer-notifications'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { customerForBuyer, linkVisitorToUser } from '../Visitor/identity'
 import { businessesFor, can, teamRoleCan } from './access'
 import { meState } from './surfaces'
@@ -122,6 +122,13 @@ export async function postAccountLink(request: any) {
   return response.json({ data: await linkVisitorToUser(userId, visitorOf(request)) })
 }
 
+async function normalizedPushDeviceId(raw: unknown): Promise<string | null> {
+  if (typeof raw !== 'string' || raw.trim() !== raw)
+    return null
+  const check = await validateActionPayload({ deviceId: raw }, { deviceId: 'uuid:4' })
+  return check.valid ? String(check.validated.deviceId) : null
+}
+
 /**
  * `POST /api/push/register` - sign this phone up for its owner's orders
  * (unless `orders` is false) and, with `businessIds`, for kitchens', or bring
@@ -132,13 +139,22 @@ export async function postPushRegister(request: any) {
   const viewer = await viewerOf(request)
   // An earlier version of the API named one kitchen.
   const asked: unknown = body.businessIds ?? (body.businessId == null ? [] : [body.businessId])
-  if (!Array.isArray(asked) || asked.length > 50 || !asked.every(id => (typeof id === 'number' || (typeof id === 'string' && /^\d+$/.test(id))) && Number.isSafeInteger(Number(id)) && Number(id) > 0))
+  if (!Array.isArray(asked) || asked.length > 50)
     return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
+  const parsedIds: number[] = []
+  for (const id of asked) {
+    if (typeof id !== 'number' && (typeof id !== 'string' || !/^\d+$/.test(id)))
+      return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
+    const idCheck = await validateActionPayload({ id: Number(id) }, { id: 'positive-id' })
+    if (!idCheck.valid)
+      return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
+    parsedIds.push(Number(idCheck.validated.id))
+  }
   let businessIds: number[] = []
-  if (asked.length) {
+  if (parsedIds.length) {
     // Somebody taken off one team goes on hearing from the others.
     const theirs = can(viewer, 'business.board') ? await businessesFor(viewer) : []
-    businessIds = asked.map(Number).filter(id => theirs.some(business => business.id === id && teamRoleCan(business.role, 'business.board')))
+    businessIds = parsedIds.filter(id => theirs.some(business => business.id === id && teamRoleCan(business.role, 'business.board')))
     if (!businessIds.length)
       return refuse(viewer)
   }
@@ -147,7 +163,7 @@ export async function postPushRegister(request: any) {
   // A kitchen's phone rings for its orders, not for what its operator eats.
   const customerId = body.orders === false ? null : await customerForBuyer(visitor, userId)
   const res = await registerPushDevice({
-    deviceId: isOfferDeviceId(body.deviceId) ? body.deviceId.toLowerCase() : null,
+    deviceId: await normalizedPushDeviceId(body.deviceId),
     userId,
     customerId,
     businessIds,
@@ -166,7 +182,7 @@ export async function postPushUnregister(request: any) {
   const viewer = await viewerOf(request)
   const userId = viewer?.id ?? null
   const visitor = visitorOf(request)
-  const deviceId = isOfferDeviceId(body.deviceId) ? body.deviceId.toLowerCase() : null
+  const deviceId = await normalizedPushDeviceId(body.deviceId)
   // The phone's own ID needs nobody signed in, and makes no customer of a phone that is leaving.
   const customerId = deviceId ? null : await customerForBuyer(visitor, userId)
   const res = await unregisterPushDevice({

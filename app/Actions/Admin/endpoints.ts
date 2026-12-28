@@ -1,5 +1,10 @@
 import { db } from '@stacksjs/database/runtime'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
+import type { ListingAction } from '../../Validators/ListingAction'
+import type { ReviewFlagDecision } from '../../Validators/ReviewFlagDecision'
+import type { ReviewHoldDecision } from '../../Validators/ReviewHoldDecision'
 import { invalidateMarketsCache } from '../Business/search'
 import { publishTrackingChange, publishTrackingChangeForStop } from '../Order/tracking-stream'
 import { courierInvitationLink, courierInvitations, createCourierInvitation, revokeCourierInvitation } from '../Courier/invitations'
@@ -92,7 +97,7 @@ export async function getAdminGuards(request: any) {
   if (!can(viewer, 'guards.read'))
     return refuse(viewer)
 
-  const requestedLocale = new URL(request.url).searchParams.get('locale')
+  const requestedLocale = request.get('locale')
   const locale = dashboardLanguages.find(language => language.code === requestedLocale)?.code ?? currentLocale()
   const report = await runGuards()
   const results = report.results.map(check => ({
@@ -183,13 +188,16 @@ export async function postAdminListingAction(request: any) {
   if (!can(viewer, 'listings.curate'))
     return refuse(viewer)
 
-  const action = String(request?.getParam?.('action') ?? '')
-
-  if (!['hide', 'restore'].includes(action))
+  const actionCheck = await validateActionPayload(
+    { action: String(request?.getParam?.('action') ?? '') },
+    { action: 'listing-action' },
+  )
+  if (!actionCheck.valid)
     return errorReply(422, 'listing_action_invalid', t('replies.listing_action_invalid'))
   if (!await mayActOn(viewer, { listing: String(request?.getParam?.('slug') ?? '') }))
     return demoRefusal()
 
+  const action = actionCheck.validated.action as ListingAction
   const result = await setHidden(String(request?.getParam?.('slug') ?? ''), action === 'hide')
 
   if (!result.ok)
@@ -219,13 +227,23 @@ export async function postAdminRestaurantHandoverRecover(request: any) {
 
   const orderId = Number(request?.getParam?.('id'))
   const body = typeof request?.all === 'function' ? await request.all() : request?.body
-  if (!Number.isSafeInteger(orderId) || orderId < 1 || !Number.isSafeInteger(body?.round) || body.round < 1 || body.confirmation !== 'buyer_and_restaurant_verified')
+  const handoverCheck = await validateActionPayload(
+    { orderId, round: body?.round, confirmation: body?.confirmation },
+    {
+      orderId: 'positive-id',
+      round: 'positive-id',
+      confirmation: { rule: schema.enum(['buyer_and_restaurant_verified']).required() },
+    },
+  )
+  if (!handoverCheck.valid)
     return response.json({ message: t('marketplace.handover_verify') }, 422)
 
-  if (!await recoverHandover(orderId, viewer.id, body.round, body.confirmation))
+  const validOrderId = Number(handoverCheck.validated.orderId)
+  const validRound = Number(handoverCheck.validated.round)
+  if (!await recoverHandover(validOrderId, viewer.id, validRound, 'buyer_and_restaurant_verified'))
     return response.json({ message: t('marketplace.handover_changed') }, 409)
 
-  await publishTrackingChange(orderId)
+  await publishTrackingChange(validOrderId)
   return response.json({ data: { ok: true } })
 }
 
@@ -235,16 +253,21 @@ export async function postAdminDeliveryIssueRetry(request: any) {
   if (!viewer || !can(viewer, 'deliveries.retry'))
     return refuse(viewer)
 
-  const stopId = Number(request?.getParam?.('stop'))
-  if (!Number.isSafeInteger(stopId) || stopId < 1)
+  const stopCheck = await validateActionPayload({ stopId: Number(request?.getParam?.('stop')) }, { stopId: 'positive-id' })
+  if (!stopCheck.valid)
     return response.json({ message: t('marketplace.delivery_retry_unavailable') }, 404)
+  const stopId = Number(stopCheck.validated.stopId)
   if (!await mayActOn(viewer, { stop: stopId }))
     return demoRefusal()
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const priorRetryId = body?.priorRetryId
-  if (priorRetryId !== undefined && (typeof priorRetryId !== 'number' || !Number.isSafeInteger(priorRetryId) || priorRetryId < 1))
+  const priorCheck = await validateActionPayload(
+    body?.priorRetryId !== undefined ? { priorRetryId: body.priorRetryId } : {},
+    { priorRetryId: { rule: schema.number(), validator: 'positive-id' } },
+  )
+  if (!priorCheck.valid)
     return response.json({ message: t('marketplace.delivery_retry_unavailable') }, 422)
+  const priorRetryId = body?.priorRetryId !== undefined ? Number(priorCheck.validated.priorRetryId) : undefined
 
   const result = await retryDelivery(stopId, viewer.id, body?.confirmation, priorRetryId)
   if (!result.ok) {
@@ -262,9 +285,10 @@ export async function postAdminDeliveryIssueCancel(request: any) {
   if (!viewer || !can(viewer, 'deliveries.cancel'))
     return refuse(viewer)
 
-  const stopId = Number(request?.getParam?.('stop'))
-  if (!Number.isSafeInteger(stopId) || stopId < 1)
+  const stopCheck = await validateActionPayload({ stopId: Number(request?.getParam?.('stop')) }, { stopId: 'positive-id' })
+  if (!stopCheck.valid)
     return response.json({ message: t('marketplace.delivery_cancel_unavailable') }, 404)
+  const stopId = Number(stopCheck.validated.stopId)
   if (!await mayActOn(viewer, { stop: stopId, money: true }))
     return demoRefusal()
 
@@ -281,9 +305,10 @@ export async function postAdminDeliveryIssueRetryRefund(request: any) {
   if (!can(viewer, 'deliveries.cancel'))
     return refuse(viewer)
 
-  const stopId = Number(request?.getParam?.('stop'))
-  if (!Number.isSafeInteger(stopId) || stopId < 1)
+  const stopCheck = await validateActionPayload({ stopId: Number(request?.getParam?.('stop')) }, { stopId: 'positive-id' })
+  if (!stopCheck.valid)
     return response.json({ message: t('marketplace.delivery_cancel_unavailable') }, 404)
+  const stopId = Number(stopCheck.validated.stopId)
   if (!await mayActOn(viewer, { stop: stopId, money: true }))
     return demoRefusal()
   if (!await retryDeliveryCancellationPayment(stopId))
@@ -368,20 +393,25 @@ export async function postAdminMarketOrders(request: any) {
   if (!can(viewer, 'markets.manage'))
     return refuse(viewer)
 
-  const marketId = Number(request?.getParam?.('id') ?? 0)
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  if (!Number.isSafeInteger(marketId) || marketId < 1 || typeof body?.paused !== 'boolean')
+  const marketCheck = await validateActionPayload(
+    { marketId: Number(request?.getParam?.('id') ?? 0), paused: body?.paused },
+    { marketId: 'positive-id', paused: { rule: schema.boolean().required() } },
+  )
+  if (!marketCheck.valid)
     return response.json({ message: t('marketplace.market_orders_invalid') }, 422)
 
+  const marketId = Number(marketCheck.validated.marketId)
+  const paused = Boolean(marketCheck.validated.paused)
   const market = await db.updateTable('markets')
-    .set({ orders_paused: body.paused ? 1 : 0, updated_at: new Date().toISOString() })
+    .set({ orders_paused: paused ? 1 : 0, updated_at: new Date().toISOString() })
     .where('id', '=', marketId).where('is_active', '=', 1).returning('id').executeTakeFirst()
   // Discovery shows the pause now, not when its market cache expires.
   if (market)
     invalidateMarketsCache()
 
   return market
-    ? Response.json({ data: { ordersPaused: body.paused } }, { headers: { 'Cache-Control': 'private, no-store' } })
+    ? Response.json({ data: { ordersPaused: paused } }, { headers: { 'Cache-Control': 'private, no-store' } })
     : response.json({ message: t('marketplace.market_orders_unavailable') }, 409)
 }
 
@@ -390,9 +420,10 @@ export async function postAdminDeliveryAssignmentRelease(request: any) {
   if (!viewer || !can(viewer, 'deliveries.retry'))
     return refuse(viewer)
 
-  const routeId = Number(request?.getParam?.('id') ?? 0)
-  if (!Number.isSafeInteger(routeId) || routeId < 1)
+  const routeCheck = await validateActionPayload({ routeId: Number(request?.getParam?.('id') ?? 0) }, { routeId: 'positive-id' })
+  if (!routeCheck.valid)
     return response.json({ message: t('marketplace.release_unavailable') }, 404)
+  const routeId = Number(routeCheck.validated.routeId)
   if (!await mayActOn(viewer, { route: routeId }))
     return demoRefusal()
 
@@ -414,17 +445,29 @@ export async function postAdminCourierCoverage(request: any) {
   if (!can(viewer, 'couriers.manage'))
     return refuse(viewer)
 
-  const courierId = Number(request?.getParam?.('courier'))
-  const marketId = Number(request?.getParam?.('market'))
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-
-  if (!Number.isSafeInteger(courierId) || courierId < 1 || !Number.isSafeInteger(marketId) || marketId < 1
-    || typeof body?.enabled !== 'boolean')
+  const coverageCheck = await validateActionPayload(
+    {
+      courierId: Number(request?.getParam?.('courier')),
+      marketId: Number(request?.getParam?.('market')),
+      enabled: body?.enabled,
+    },
+    {
+      courierId: 'positive-id',
+      marketId: 'positive-id',
+      enabled: { rule: schema.boolean().required() },
+    },
+  )
+  if (!coverageCheck.valid)
     return response.json({ message: t('marketplace.coverage_invalid') }, 422)
+
+  const courierId = Number(coverageCheck.validated.courierId)
+  const marketId = Number(coverageCheck.validated.marketId)
+  const enabled = Boolean(coverageCheck.validated.enabled)
   if (!await mayActOn(viewer, { courier: courierId }))
     return demoRefusal()
 
-  if (!await setCourierMarket(courierId, marketId, body.enabled))
+  if (!await setCourierMarket(courierId, marketId, enabled))
     return response.json({ message: t('marketplace.coverage_unavailable') }, 422)
 
   return response.json({ data: { ok: true } })
@@ -443,13 +486,17 @@ export async function postAdminReviewFlagDecide(request: any) {
   const viewer = await viewerOf(request)
   if (!viewer || !can(viewer, 'listings.curate'))
     return refuse(viewer)
-  const flagId = Number(request?.getParam?.('id') ?? 0)
   const body = await readJsonBody(request)
-  if (!Number.isSafeInteger(flagId) || flagId < 1 || (body.decision !== 'hide_review' && body.decision !== 'dismiss'))
+  const flagCheck = await validateActionPayload(
+    { flagId: Number(request?.getParam?.('id') ?? 0), decision: body.decision },
+    { flagId: 'positive-id', decision: 'review-flag-decision' },
+  )
+  if (!flagCheck.valid)
     return errorReply(422, 'review_report_invalid', t('replies.review_report_invalid'))
+  const flagId = Number(flagCheck.validated.flagId)
   if (!await mayActOn(viewer, { flag: flagId }))
     return demoRefusal()
-  const res = await decideReviewFlag(flagId, body.decision)
+  const res = await decideReviewFlag(flagId, flagCheck.validated.decision as ReviewFlagDecision)
   if (!res.ok)
     return response.json({ message: res.reason }, 422)
   return response.json({ data: res })
@@ -468,13 +515,17 @@ export async function postAdminReviewHoldDecide(request: any) {
   const viewer = await viewerOf(request)
   if (!viewer || !can(viewer, 'listings.curate'))
     return refuse(viewer)
-  const reviewId = Number(request?.getParam?.('id') ?? 0)
   const body = await readJsonBody(request)
-  if (!Number.isSafeInteger(reviewId) || reviewId < 1 || (body.decision !== 'publish' && body.decision !== 'reject'))
+  const holdCheck = await validateActionPayload(
+    { reviewId: Number(request?.getParam?.('id') ?? 0), decision: body.decision },
+    { reviewId: 'positive-id', decision: 'review-hold-decision' },
+  )
+  if (!holdCheck.valid)
     return errorReply(422, 'held_review_invalid', t('replies.held_review_invalid'))
+  const reviewId = Number(holdCheck.validated.reviewId)
   if (!await mayActOn(viewer, { review: reviewId }))
     return demoRefusal()
-  const res = await decideHeldReview(reviewId, body.decision)
+  const res = await decideHeldReview(reviewId, holdCheck.validated.decision as ReviewHoldDecision)
   if (!res.ok)
     return response.json({ message: res.reason }, 422)
   return response.json({ data: res })

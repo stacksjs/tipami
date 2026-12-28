@@ -248,4 +248,18 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect((await validateActionPayload({ code: 'ab' }, { code: 'promo-code' })).valid).toBe(false)
     expect((await validateActionPayload({}, { code: { rule: schema.string(), validator: 'promo-code' } })).valid).toBe(true)
   })
+
+  test('ListingAction, ReviewFlagDecision, and ReviewHoldDecision validate operator decisions', async () => {
+    expect((await validateActionPayload({ action: 'hide' }, { action: 'listing-action' })).valid).toBe(true)
+    expect((await validateActionPayload({ action: 'delete' }, { action: 'listing-action' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { action: { rule: schema.string(), validator: 'listing-action' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ decision: 'hide_review' }, { decision: 'review-flag-decision' })).valid).toBe(true)
+    expect((await validateActionPayload({ decision: 'approve' }, { decision: 'review-flag-decision' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { decision: { rule: schema.string(), validator: 'review-flag-decision' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ decision: 'publish' }, { decision: 'review-hold-decision' })).valid).toBe(true)
+    expect((await validateActionPayload({ decision: 'dismiss' }, { decision: 'review-hold-decision' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { decision: { rule: schema.string(), validator: 'review-hold-decision' } })).valid).toBe(true)
+  })
 })
