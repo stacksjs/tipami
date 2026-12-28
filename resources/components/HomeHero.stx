@@ -205,12 +205,12 @@ const trackHref = `${homePathPrefix}/track`
             <picture>
               <source
                 type="image/avif"
-                srcset="/images/editorial/hero-feast-md.avif 960w, /images/editorial/hero-feast.avif 1279w"
+                srcset="/images/editorial/hero-feast-sm.avif 640w, /images/editorial/hero-feast-md.avif 960w, /images/editorial/hero-feast.avif 1279w"
                 sizes="(min-width: 1220px) 420px, (min-width: 900px) 40vw, calc(100vw - 48px)"
               >
               <source
                 type="image/webp"
-                srcset="/images/editorial/hero-feast-md.webp 960w, /images/editorial/hero-feast.webp 1279w"
+                srcset="/images/editorial/hero-feast-sm.webp 640w, /images/editorial/hero-feast-md.webp 960w, /images/editorial/hero-feast.webp 1279w"
                 sizes="(min-width: 1220px) 420px, (min-width: 900px) 40vw, calc(100vw - 48px)"
               >
               <img
