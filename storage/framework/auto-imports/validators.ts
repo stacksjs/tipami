@@ -9,6 +9,8 @@ export const validators = {
   'CsaAction': '../../../app/Validators/CsaAction.ts',
   'CsaCadence': '../../../app/Validators/CsaCadence.ts',
   'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
+  'DineShareCloseMode': '../../../app/Validators/DineShareCloseMode.ts',
+  'DineSplitMode': '../../../app/Validators/DineSplitMode.ts',
   'Domain': '@stacksjs/defaults/app/Validators/Domain.ts',
   'E164Phone': '@stacksjs/defaults/app/Validators/E164Phone.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
@@ -18,6 +20,7 @@ export const validators = {
   'IpAddress': '@stacksjs/defaults/app/Validators/IpAddress.ts',
   'IsoDate': '@stacksjs/defaults/app/Validators/IsoDate.ts',
   'ListingAction': '../../../app/Validators/ListingAction.ts',
+  'MediaKind': '../../../app/Validators/MediaKind.ts',
   'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
   'OrderIssueCategory': '../../../app/Validators/OrderIssueCategory.ts',
@@ -34,6 +37,7 @@ export const validators = {
   'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
   'StarRating': '../../../app/Validators/StarRating.ts',
   'StopAction': '../../../app/Validators/StopAction.ts',
+  'SurplusPickupOperation': '../../../app/Validators/SurplusPickupOperation.ts',
   'Timezone': '@stacksjs/defaults/app/Validators/Timezone.ts',
   'TrimmedText': '../../../app/Validators/TrimmedText.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
@@ -49,6 +53,8 @@ export interface ValidatorTypeMap {
   'CsaAction': typeof import('../../../app/Validators/CsaAction.ts')['default']
   'CsaCadence': typeof import('../../../app/Validators/CsaCadence.ts')['default']
   'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
+  'DineShareCloseMode': typeof import('../../../app/Validators/DineShareCloseMode.ts')['default']
+  'DineSplitMode': typeof import('../../../app/Validators/DineSplitMode.ts')['default']
   'Domain': typeof import('@stacksjs/defaults/app/Validators/Domain.ts')['default']
   'E164Phone': typeof import('@stacksjs/defaults/app/Validators/E164Phone.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
@@ -58,6 +64,7 @@ export interface ValidatorTypeMap {
   'IpAddress': typeof import('@stacksjs/defaults/app/Validators/IpAddress.ts')['default']
   'IsoDate': typeof import('@stacksjs/defaults/app/Validators/IsoDate.ts')['default']
   'ListingAction': typeof import('../../../app/Validators/ListingAction.ts')['default']
+  'MediaKind': typeof import('../../../app/Validators/MediaKind.ts')['default']
   'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
   'OrderIssueCategory': typeof import('../../../app/Validators/OrderIssueCategory.ts')['default']
@@ -74,6 +81,7 @@ export interface ValidatorTypeMap {
   'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']
   'StarRating': typeof import('../../../app/Validators/StarRating.ts')['default']
   'StopAction': typeof import('../../../app/Validators/StopAction.ts')['default']
+  'SurplusPickupOperation': typeof import('../../../app/Validators/SurplusPickupOperation.ts')['default']
   'Timezone': typeof import('@stacksjs/defaults/app/Validators/Timezone.ts')['default']
   'TrimmedText': typeof import('../../../app/Validators/TrimmedText.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']

@@ -27,4 +27,8 @@ export default defineValidators({
   'order-issue-category': 'OrderIssueCategory',
   'order-issue-decision': 'OrderIssueDecision',
   'refund-settler': 'RefundSettler',
+  'dine-split-mode': 'DineSplitMode',
+  'media-kind': 'MediaKind',
+  'surplus-pickup-operation': 'SurplusPickupOperation',
+  'dine-share-close-mode': 'DineShareCloseMode',
 })

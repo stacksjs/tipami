@@ -276,4 +276,22 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect((await validateActionPayload({ by: 'courier' }, { by: 'refund-settler' })).valid).toBe(false)
     expect((await validateActionPayload({}, { by: { rule: schema.string(), validator: 'refund-settler' } })).valid).toBe(true)
   })
+
+  test('DineSplitMode, MediaKind, SurplusPickupOperation, and DineShareCloseMode validate remaining endpoints', async () => {
+    expect((await validateActionPayload({ mode: 'by_item' }, { mode: 'dine-split-mode' })).valid).toBe(true)
+    expect((await validateActionPayload({ mode: 'custom' }, { mode: 'dine-split-mode' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { mode: { rule: schema.string(), validator: 'dine-split-mode' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ kind: 'businesses' }, { kind: 'media-kind' })).valid).toBe(true)
+    expect((await validateActionPayload({ kind: 'avatars' }, { kind: 'media-kind' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { kind: { rule: schema.string(), validator: 'media-kind' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ operation: 'collect' }, { operation: 'surplus-pickup-operation' })).valid).toBe(true)
+    expect((await validateActionPayload({ operation: 'cancel' }, { operation: 'surplus-pickup-operation' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { operation: { rule: schema.string(), validator: 'surplus-pickup-operation' } })).valid).toBe(true)
+
+    expect((await validateActionPayload({ how: 'written_off' }, { how: 'dine-share-close-mode' })).valid).toBe(true)
+    expect((await validateActionPayload({ how: 'refunded' }, { how: 'dine-share-close-mode' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { how: { rule: schema.string(), validator: 'dine-share-close-mode' } })).valid).toBe(true)
+  })
 })
