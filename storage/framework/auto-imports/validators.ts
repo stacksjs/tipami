@@ -21,6 +21,7 @@ export const validators = {
   'NormalizedEmail': '../../../app/Validators/NormalizedEmail.ts',
   'PartySize': '../../../app/Validators/PartySize.ts',
   'PositiveIntId': '../../../app/Validators/PositiveIntId.ts',
+  'PromoCode': '../../../app/Validators/PromoCode.ts',
   'PushDeviceToken': '../../../app/Validators/PushDeviceToken.ts',
   'ReservationStatus': '../../../app/Validators/ReservationStatus.ts',
   'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
@@ -54,6 +55,7 @@ export interface ValidatorTypeMap {
   'NormalizedEmail': typeof import('../../../app/Validators/NormalizedEmail.ts')['default']
   'PartySize': typeof import('../../../app/Validators/PartySize.ts')['default']
   'PositiveIntId': typeof import('../../../app/Validators/PositiveIntId.ts')['default']
+  'PromoCode': typeof import('../../../app/Validators/PromoCode.ts')['default']
   'PushDeviceToken': typeof import('../../../app/Validators/PushDeviceToken.ts')['default']
   'ReservationStatus': typeof import('../../../app/Validators/ReservationStatus.ts')['default']
   'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']

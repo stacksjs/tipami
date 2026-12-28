@@ -20,4 +20,5 @@ export default defineValidators({
   'push-device-token': 'PushDeviceToken',
   'group-order-status': 'GroupOrderStatus',
   'stop-action': 'StopAction',
+  'promo-code': 'PromoCode',
 })
