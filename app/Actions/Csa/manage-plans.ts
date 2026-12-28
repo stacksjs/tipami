@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
 import type { Season } from './membership'
 import { seasonFor } from './membership'
-
-const VALID_CADENCES = new Set(['weekly', 'biweekly', 'monthly'])
 
 export interface CsaPlanInput {
   name?: string
@@ -20,21 +20,34 @@ export async function createCsaPlan(
   businessSlug: string,
   input: CsaPlanInput,
 ): Promise<{ ok: true, id: number, season: Season } | { ok: false, reason: string }> {
-  const name = String(input.name ?? '').trim().slice(0, 120)
-  if (!name)
-    return { ok: false, reason: 'Give the farm share box a name.' }
-
-  const priceCents = Math.round(Number(input.priceCents ?? 0))
-  if (!Number.isFinite(priceCents) || priceCents < 100 || priceCents > 200_000)
-    return { ok: false, reason: 'Box price must be between 1.00 and 2000.00.' }
-
-  const cadence = String(input.cadence ?? 'weekly').trim().toLowerCase()
-  if (!VALID_CADENCES.has(cadence))
-    return { ok: false, reason: 'Cadence must be weekly, biweekly, or monthly.' }
-
-  const dayOfWeek = Math.round(Number(input.dayOfWeek ?? 3))
-  if (!Number.isFinite(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6)
+  const checked = await validateActionPayload(
+    {
+      name: String(input.name ?? '').trim().slice(0, 120),
+      priceCents: Math.round(Number(input.priceCents ?? 0)),
+      cadence: String(input.cadence ?? 'weekly'),
+      dayOfWeek: Math.round(Number(input.dayOfWeek ?? 3)),
+    },
+    {
+      name: 'trimmed-text:1,120',
+      priceCents: 'minor-units:100,200000',
+      cadence: 'csa-cadence',
+      dayOfWeek: { rule: schema.number().integer().min(0).max(6).required() },
+    },
+  )
+  if (!checked.valid) {
+    if (checked.errors.name)
+      return { ok: false, reason: 'Give the farm share box a name.' }
+    if (checked.errors.priceCents)
+      return { ok: false, reason: 'Box price must be between 1.00 and 2000.00.' }
+    if (checked.errors.cadence)
+      return { ok: false, reason: 'Cadence must be weekly, biweekly, or monthly.' }
     return { ok: false, reason: 'Pick a packing day between Sunday (0) and Saturday (6).' }
+  }
+
+  const name = String(checked.validated.name)
+  const priceCents = Number(checked.validated.priceCents)
+  const cadence = String(checked.validated.cadence)
+  const dayOfWeek = Number(checked.validated.dayOfWeek)
 
   const description = String(input.description ?? '').trim().slice(0, 1000)
   const feeds = String(input.feeds ?? '').trim().slice(0, 120)
@@ -114,14 +127,36 @@ export async function updateCsaPlan(
     if (!existing)
       return { ok: false as const, reason: 'Share plan not found.' }
 
+    const patchPayload: Record<string, unknown> = {}
+    if (input.name !== undefined)
+      patchPayload.name = String(input.name).trim().slice(0, 120)
+    if (input.priceCents !== undefined)
+      patchPayload.priceCents = Math.round(Number(input.priceCents))
+    if (input.cadence !== undefined)
+      patchPayload.cadence = String(input.cadence)
+    if (input.dayOfWeek !== undefined)
+      patchPayload.dayOfWeek = Math.round(Number(input.dayOfWeek))
+
+    const patchCheck = await validateActionPayload(patchPayload, {
+      name: { rule: schema.string(), validator: 'trimmed-text:1,120' },
+      priceCents: { rule: schema.number(), validator: 'minor-units:100,200000' },
+      cadence: { rule: schema.string(), validator: 'csa-cadence' },
+      dayOfWeek: { rule: schema.number().integer().min(0).max(6) },
+    })
+    if (!patchCheck.valid) {
+      if (patchCheck.errors.name)
+        return { ok: false as const, reason: 'Give the farm share box a name.' }
+      if (patchCheck.errors.priceCents)
+        return { ok: false as const, reason: 'Box price must be between 1.00 and 2000.00.' }
+      if (patchCheck.errors.cadence)
+        return { ok: false as const, reason: 'Cadence must be weekly, biweekly, or monthly.' }
+      return { ok: false as const, reason: 'Pick a packing day between Sunday (0) and Saturday (6).' }
+    }
+
     const update: Record<string, unknown> = {}
 
-    if (input.name !== undefined) {
-      const name = String(input.name).trim().slice(0, 120)
-      if (!name)
-        return { ok: false as const, reason: 'Give the farm share box a name.' }
-      update.name = name
-    }
+    if (input.name !== undefined)
+      update.name = String(patchCheck.validated.name)
 
     if (input.description !== undefined)
       update.description = String(input.description).trim().slice(0, 1000)
@@ -129,26 +164,14 @@ export async function updateCsaPlan(
     if (input.feeds !== undefined)
       update.feeds = String(input.feeds).trim().slice(0, 120)
 
-    if (input.priceCents !== undefined) {
-      const priceCents = Math.round(Number(input.priceCents))
-      if (!Number.isFinite(priceCents) || priceCents < 100 || priceCents > 200_000)
-        return { ok: false as const, reason: 'Box price must be between 1.00 and 2000.00.' }
-      update.price_cents = priceCents
-    }
+    if (input.priceCents !== undefined)
+      update.price_cents = Number(patchCheck.validated.priceCents)
 
-    if (input.cadence !== undefined) {
-      const cadence = String(input.cadence).trim().toLowerCase()
-      if (!VALID_CADENCES.has(cadence))
-        return { ok: false as const, reason: 'Cadence must be weekly, biweekly, or monthly.' }
-      update.cadence = cadence
-    }
+    if (input.cadence !== undefined)
+      update.cadence = String(patchCheck.validated.cadence)
 
-    if (input.dayOfWeek !== undefined) {
-      const dayOfWeek = Math.round(Number(input.dayOfWeek))
-      if (!Number.isFinite(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6)
-        return { ok: false as const, reason: 'Pick a packing day between Sunday (0) and Saturday (6).' }
-      update.day_of_week = dayOfWeek
-    }
+    if (input.dayOfWeek !== undefined)
+      update.day_of_week = Number(patchCheck.validated.dayOfWeek)
 
     if (input.offersDelivery !== undefined)
       update.offers_delivery = input.offersDelivery ? 1 : 0

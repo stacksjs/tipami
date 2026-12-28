@@ -1,5 +1,7 @@
 import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import type { CsaMembershipAction } from '../../Validators/CsaAction'
 import { stripeMode } from '../Payment/stripe-mode'
 import { currentLocale, t } from '../Locale/translate'
 import { beginShareCheckout, shareBillingConfigured, shareCheckoutStatus } from './billing'
@@ -73,9 +75,13 @@ export async function postCsaMineAddress(request: any) {
 export async function postCsaMembershipAction(request: any) {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const id = Number(request?.getParam?.('id') ?? 0)
-  const action = request?.getParam?.('action')
-  if (action !== 'pause' && action !== 'resume' && action !== 'cancel')
+  const actionCheck = await validateActionPayload(
+    { action: request?.getParam?.('action') },
+    { action: 'csa-action' },
+  )
+  if (!actionCheck.valid)
     return response.json({ message: t('shares.request_failed') }, 422)
+  const action = actionCheck.validated.action as CsaMembershipAction
   const visitor = visitorOf(request)
   const user = await signedInUserId(request)
   const until = String(body?.until ?? '')

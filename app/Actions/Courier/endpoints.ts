@@ -1,10 +1,12 @@
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
 import { publishTrackingChange } from '../Order/tracking-stream'
 import { courierThread, sendCourierMessage } from '../Order/messages'
 import { addDropoffPhoto } from '../Order/photos'
 import { allCouriers, consoleFor, setCourierVehicleModel, setCourierVehicleType, setShift } from './console'
 import { acceptCourierInvitation, previewCourierInvitation } from './invitations'
-import { isCourierVehicleType } from './vehicle-type'
+import type { CourierVehicleType } from './vehicle-type'
 import { courierPingBatchLimit, recordBatch, recordPing } from './pings'
 import { respondToDeliveryOffer } from '../Delivery/dispatch'
 import { can, courierFor } from '../Account/access'
@@ -12,7 +14,7 @@ import { demoOnly, mayActOn } from '../Account/demo-scope'
 import { t } from '../Locale/translate'
 import { courierConnectStatus, startCourierConnectOnboarding } from './connect'
 import { courierStripeTransferTotals } from './transfer'
-import { isOfferDeviceId, offerDevicePlatform, registerCourierOfferDevice, revokeCourierOfferDevice, revokeOfferDeviceById } from './offer-notifications'
+import { offerDevicePlatform, registerCourierOfferDevice, revokeCourierOfferDevice, revokeOfferDeviceById } from './offer-notifications'
 import { courierOfferPushConfigured } from '../Notify/dispatch'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { isThisCourier, viewerOf } from '../Request/identity'
@@ -74,13 +76,18 @@ export async function postCourierVehicle(request: RouteRequest<'/courier/{id}/ve
       : response.json({ data: { vehicleModel } })
   }
 
-  if (!isCourierVehicleType(body?.vehicleType))
+  const vehicleCheck = await validateActionPayload(
+    { vehicleType: body?.vehicleType },
+    { vehicleType: 'courier-vehicle-type' },
+  )
+  if (!vehicleCheck.valid)
     return response.json({ message: t('courier.vehicle_required') }, 422)
 
-  if (!await setCourierVehicleType(id, viewer.id, body.vehicleType))
+  const vehicleType = vehicleCheck.validated.vehicleType as CourierVehicleType
+  if (!await setCourierVehicleType(id, viewer.id, vehicleType))
     return response.json({ message: t('courier.no_such_courier') }, 404)
 
-  return response.json({ data: { vehicleType: body.vehicleType } })
+  return response.json({ data: { vehicleType } })
 }
 
 /**
@@ -158,10 +165,15 @@ export async function postDeliveryOfferRespond(request: any) {
     return refuse(viewer)
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  if (typeof body?.accept !== 'boolean')
+  const decisionCheck = await validateActionPayload(
+    { accept: body?.accept },
+    { accept: { rule: schema.boolean().required() } },
+  )
+  if (!decisionCheck.valid)
     return errorReply(422, 'offer_decision_required', t('replies.offer_decision_required'))
 
-  const result = await respondToDeliveryOffer(offerId, courier.id, body.accept)
+  const accept = Boolean(decisionCheck.validated.accept)
+  const result = await respondToDeliveryOffer(offerId, courier.id, accept)
   if (!result)
     return errorReply(404, 'offer_not_found', t('replies.offer_not_found'))
 
@@ -169,7 +181,7 @@ export async function postDeliveryOfferRespond(request: any) {
     return response.json({ message: result.reason }, 409)
 
   await publishTrackingChange(result.orderId)
-  return response.json({ data: { accepted: body.accept } })
+  return response.json({ data: { accepted: accept } })
 }
 
 /**
@@ -303,10 +315,21 @@ export async function postCourierOfferNotifications(request: any) {
 
   const { deviceId, token, locale, platform: requested } = await readJsonBody(request)
   const platform = offerDevicePlatform(requested)
-  if (!platform || !isOfferDeviceId(deviceId) || typeof token !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_:-]{15,511}$/.test(token))
+  const deviceCheck = typeof deviceId === 'string' && deviceId.trim() === deviceId
+    ? await validateActionPayload(
+        { deviceId, token },
+        { deviceId: 'uuid:4', token: 'push-device-token' },
+      )
+    : { valid: false as const, validated: {} as Record<string, unknown> }
+  if (!platform || !deviceCheck.valid)
     return errorReply(422, 'device_invalid', t('replies.device_invalid'))
   const language = locale === 'de' || locale === 'nl' ? locale : 'en'
-  const registered = await registerCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, token, language, platform)
+  const registered = await registerCourierOfferDevice(
+    { userId: viewer.id, courierId, deviceId: String(deviceCheck.validated.deviceId) },
+    String(deviceCheck.validated.token),
+    language,
+    platform,
+  )
   return registered ? response.json({ data: { ok: true } }) : errorReply(409, 'device_unavailable', t('replies.device_unavailable'))
 }
 
@@ -318,9 +341,15 @@ export async function postCourierOfferNotificationsUnsubscribe(request: any) {
 
   const { deviceId, platform: requested } = await readJsonBody(request)
   const platform = offerDevicePlatform(requested)
-  if (!platform || !isOfferDeviceId(deviceId))
+  const deviceCheck = typeof deviceId === 'string' && deviceId.trim() === deviceId
+    ? await validateActionPayload({ deviceId }, { deviceId: 'uuid:4' })
+    : { valid: false as const, validated: {} as Record<string, unknown> }
+  if (!platform || !deviceCheck.valid)
     return errorReply(422, 'device_invalid', t('replies.device_invalid'))
-  const revoked = await revokeCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, platform)
+  const revoked = await revokeCourierOfferDevice(
+    { userId: viewer.id, courierId, deviceId: String(deviceCheck.validated.deviceId) },
+    platform,
+  )
   return revoked ? response.json({ data: { ok: true } }) : errorReply(409, 'device_unavailable', t('replies.device_unavailable'))
 }
 
@@ -328,9 +357,12 @@ export async function postCourierOfferNotificationsUnsubscribe(request: any) {
 // sign-out: the random device ID is its proof (revokeOfferDeviceById).
 export async function postOfferDeviceRevoke(request: any) {
   const deviceId = String(request.getParam('deviceId') ?? '')
-  if (!isOfferDeviceId(deviceId))
+  const deviceCheck = deviceId.trim() === deviceId
+    ? await validateActionPayload({ deviceId }, { deviceId: 'uuid:4' })
+    : { valid: false as const, validated: {} as Record<string, unknown> }
+  if (!deviceCheck.valid)
     return errorReply(422, 'device_invalid', t('replies.device_invalid'))
-  await revokeOfferDeviceById(deviceId.toLowerCase())
+  await revokeOfferDeviceById(String(deviceCheck.validated.deviceId))
   return response.json({ data: { ok: true } })
 }
 

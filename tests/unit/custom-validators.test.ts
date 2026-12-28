@@ -198,4 +198,34 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect(uuidOk.validated.id).toBe('550e8400-e29b-41d4-a716-446655440000')
     expect((await validateActionPayload({ id: 'not-a-uuid' }, { id: 'uuid' })).valid).toBe(false)
   })
+
+  test('CsaCadence and CsaAction validate and normalize CSA schedules and actions', async () => {
+    const cadenceOk = await validateActionPayload({ cadence: '  BiWeekly  ' }, { cadence: 'csa-cadence' })
+    expect(cadenceOk.valid).toBe(true)
+    expect(cadenceOk.validated.cadence).toBe('biweekly')
+
+    expect((await validateActionPayload({ cadence: 'daily' }, { cadence: 'csa-cadence' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { cadence: { rule: schema.string(), validator: 'csa-cadence' } })).valid).toBe(true)
+
+    const actionOk = await validateActionPayload({ action: ' Pause ' }, { action: 'csa-action' })
+    expect(actionOk.valid).toBe(true)
+    expect(actionOk.validated.action).toBe('pause')
+    expect((await validateActionPayload({ action: 'delete' }, { action: 'csa-action' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { action: { rule: schema.string(), validator: 'csa-action' } })).valid).toBe(true)
+  })
+
+  test('CourierVehicleType and PushDeviceToken validate courier vehicles and native push tokens', async () => {
+    const bikeOk = await validateActionPayload({ vehicleType: 'bicycle' }, { vehicleType: 'courier-vehicle-type' })
+    expect(bikeOk.valid).toBe(true)
+    expect(bikeOk.validated.vehicleType).toBe('bicycle')
+
+    expect((await validateActionPayload({ vehicleType: 'scooter' }, { vehicleType: 'courier-vehicle-type' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { vehicleType: { rule: schema.string(), validator: 'courier-vehicle-type' } })).valid).toBe(true)
+
+    const tokenOk = await validateActionPayload({ token: 'fcm_token_0123456789:abcdef' }, { token: 'push-device-token' })
+    expect(tokenOk.valid).toBe(true)
+    expect((await validateActionPayload({ token: 'short' }, { token: 'push-device-token' })).valid).toBe(false)
+    expect((await validateActionPayload({ token: 'bad token with spaces 12345' }, { token: 'push-device-token' })).valid).toBe(false)
+    expect((await validateActionPayload({}, { token: { rule: schema.string(), validator: 'push-device-token' } })).valid).toBe(true)
+  })
 })
