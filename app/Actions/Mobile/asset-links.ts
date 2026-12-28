@@ -60,7 +60,7 @@ export function getAndroidAssetLinks() {
   const statements = androidAssetLinks()
   if (!statements)
     return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
-  return new Response(JSON.stringify(statements), {
+  return Response.json(statements, {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' },
   })
 }

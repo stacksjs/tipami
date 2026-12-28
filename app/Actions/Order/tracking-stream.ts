@@ -44,7 +44,7 @@ export async function trackOrderChanges(token: string, signal: AbortSignal): Pro
 
   const tokenCount = activeSseByToken.get(token) ?? 0
   if (tokenCount >= MAX_SSE_PER_TOKEN || activeSseTotal >= MAX_SSE_TOTAL)
-    return new Response(JSON.stringify({ message: 'Too many active tracking streams.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '10' } })
+    return Response.json({ message: 'Too many active tracking streams.' }, { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '10' } })
 
   const order = await db.selectFrom('orders').where('tracking_token', '=', token).select('id').executeTakeFirst()
   if (!order)

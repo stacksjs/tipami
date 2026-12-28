@@ -568,7 +568,7 @@ onMount(() => {
         x-model="password"
         testID="native-account-password"
       />
-      <Pressable class="self-end justify-center min-h-11" testID="native-account-forgot-password" @click="openPasswordReset()">
+      <Pressable class="justify-center self-end min-h-11" testID="native-account-forgot-password" @click="openPasswordReset()">
         <Text class="text-[15px] text-accent" :text="copy.t('password_reset.forgot_link')" />
       </Pressable>
       <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" />
