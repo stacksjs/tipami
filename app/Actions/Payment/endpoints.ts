@@ -1,5 +1,7 @@
 import { log } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
 import { confirmAdjustment, payAdjustment } from '../Order/adjustments'
 import { can, canReadStatement } from '../Account/access'
 import { demoOnly, mayActOn, partyRef } from '../Account/demo-scope'
@@ -81,14 +83,27 @@ export async function postMoneyPayout(request: any) {
   if (partyType !== 'business' && partyType !== 'courier')
     return response.json({ message: t('earnings.payout_error_party') }, 422)
 
-  if (typeof body?.amountCents !== 'number' || (body.currency !== undefined && typeof body.currency !== 'string')
-    || (body.requestId !== undefined && typeof body.requestId !== 'string'))
+  const payoutCheck = await validateActionPayload(
+    {
+      amountCents: body?.amountCents,
+      ...(body?.currency !== undefined && { currency: body.currency }),
+      ...(body?.requestId !== undefined && { requestId: body.requestId }),
+    },
+    {
+      amountCents: 'minor-units:positive',
+      currency: { rule: schema.string() },
+      requestId: { rule: schema.string() },
+    },
+  )
+  if (!payoutCheck.valid)
     return response.json({ message: t('earnings.payout_error_invalid') }, 422)
+
+  const amountCents = Number(payoutCheck.validated.amountCents)
 
   if (partyType === 'courier') {
     if (!await mayActOn(viewer, { courier: partyId, money: true }))
       return response.json({ message: t('earnings.payout_error_demo_scope'), code: 'demo_scope' }, 403)
-    const transfer = await settleCourierTransfer(partyId, body.amountCents, ledgerCurrency(body.currency), body.requestId?.toLowerCase())
+    const transfer = await settleCourierTransfer(partyId, amountCents, ledgerCurrency(body.currency), body.requestId?.toLowerCase())
     const headers = { 'Cache-Control': 'private, no-store' }
     if (!transfer.ok)
       return Response.json({ message: t(`earnings.courier_transfer_error_${transfer.reason}`) }, {
@@ -97,7 +112,7 @@ export async function postMoneyPayout(request: any) {
     return Response.json({ data: { state: transfer.state } }, { status: transfer.state === 'settled' ? 200 : 202, headers })
   }
 
-  const result = await recordPayout(partyType, partyId, body.amountCents, { currency: body.currency, requestId: body.requestId, operator: viewer })
+  const result = await recordPayout(partyType, partyId, amountCents, { currency: body.currency, requestId: body.requestId, operator: viewer })
 
   if (!result.ok)
     return response.json({ message: t(`earnings.payout_error_${result.reason}`), code: result.reason }, result.reason === 'conflict' ? 409 : result.reason === 'demo_scope' ? 403 : 422)

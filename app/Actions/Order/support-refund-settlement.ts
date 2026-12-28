@@ -2,6 +2,8 @@ import type { Stripe } from '@stacksjs/payments'
 import type { FailedDestinationRefundSettlement, SupportConnectProvider } from '../Payment/connect-support-refund'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { schema } from '@stacksjs/validation'
 import { reconcileRefundedRewards } from '../Loyalty/refunded-rewards'
 import { paymentNotice } from '../Payment/checkout'
 import { verifyFailedDestinationRefundSettlement } from '../Payment/connect-support-refund'
@@ -260,22 +262,36 @@ export async function resolveSupportRefundSettlement(
   connectProvider = stripeConnectProvider,
   loadWalletProvider: () => Promise<Omit<WalletReversalProvider, 'reverse'> | null> = stripeWalletTransfers,
 ): Promise<ResolveSupportRefundResult> {
-  if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(operatorUserId) || operatorUserId < 1)
+  const idsCheck = await validateActionPayload({ id, operatorUserId }, { id: 'positive-id', operatorUserId: 'positive-id' })
+  if (!idsCheck.valid)
     return { ok: false, status: 404, code: 'not_found', reason: 'Support refund settlement review not found.' }
 
   const method = input.method
   if (method !== 'wallet_credit' && method !== 'external_transfer')
     return { ok: false, status: 422, code: 'invalid_method', reason: 'Choose a valid reimbursement method.' }
 
-  const reference = typeof input.reference === 'string' ? input.reference.trim().slice(0, 120) : ''
-  if (method === 'external_transfer' && reference.length < 3)
-    return { ok: false, status: 422, code: 'missing_reference', reason: 'Enter the external reimbursement reference.' }
-
-  const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : ''
   const hasExpectedAmount = input.expectedAmountCents !== undefined && input.expectedAmountCents !== null
-  const expectedAmount = hasExpectedAmount ? Number(input.expectedAmountCents) : null
-  if (hasExpectedAmount && (!Number.isSafeInteger(expectedAmount) || Number(expectedAmount) < 1))
+  const fieldsCheck = await validateActionPayload(
+    {
+      ...(method === 'external_transfer' && { reference: typeof input.reference === 'string' ? input.reference.trim().slice(0, 120) : '' }),
+      ...(hasExpectedAmount && { expectedAmountCents: Number(input.expectedAmountCents) }),
+    },
+    {
+      reference: { rule: schema.string(), validator: 'trimmed-text:3,120' },
+      expectedAmountCents: { rule: schema.number(), validator: 'minor-units:positive' },
+    },
+  )
+  if (!fieldsCheck.valid) {
+    if (fieldsCheck.errors.reference)
+      return { ok: false, status: 422, code: 'missing_reference', reason: 'Enter the external reimbursement reference.' }
     return { ok: false, status: 422, code: 'invalid_amount', reason: 'Confirm the exact reimbursement amount.' }
+  }
+
+  const reference = method === 'external_transfer'
+    ? String(fieldsCheck.validated.reference)
+    : (typeof input.reference === 'string' ? input.reference.trim().slice(0, 120) : '')
+  const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : ''
+  const expectedAmount = hasExpectedAmount ? Number(fieldsCheck.validated.expectedAmountCents) : null
 
   const settlement = await readSupportRefundSettlement(id, readRefund, connectProvider, loadWalletProvider)
   if (!settlement)

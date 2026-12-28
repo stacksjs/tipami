@@ -1,4 +1,5 @@
 import { db, parseSqlDateTime } from '@stacksjs/database'
+import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { openCourierStops } from '../Courier/console'
 import { t } from '../Locale/translate'
 import type { Buyer } from './photos'
@@ -95,11 +96,19 @@ async function alreadySent(orderId: number, side: Side, key: string | null): Pro
 }
 
 async function write(orderId: number, side: Side, body: unknown, key: string | null): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {
-  const text = cleanMessage(body)
-  if (!text)
-    return { ok: false, status: 422, reason: t('order_messages.empty') }
-  if (text.length > MESSAGE_MAX_LENGTH)
-    return { ok: false, status: 422, reason: t('order_messages.too_long', { max: MESSAGE_MAX_LENGTH }) }
+  const cleaned = cleanMessage(body)
+  const checked = await validateActionPayload(
+    { body: cleaned },
+    { body: `trimmed-text:1,${MESSAGE_MAX_LENGTH}` },
+  )
+  if (!checked.valid) {
+    return {
+      ok: false,
+      status: 422,
+      reason: cleaned ? t('order_messages.too_long', { max: MESSAGE_MAX_LENGTH }) : t('order_messages.empty'),
+    }
+  }
+  const text = String(checked.validated.body)
 
   const since = new Date(Date.now() - MESSAGE_WINDOW_MS).toISOString().replace('T', ' ').slice(0, 19)
   const recent = await db.selectFrom('order_messages').where('order_id', '=', orderId).where('sender', '=', side)

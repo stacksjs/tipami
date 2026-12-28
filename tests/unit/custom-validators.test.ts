@@ -179,4 +179,23 @@ describe('core custom validators (NormalizedEmail, PositiveIntId, TrimmedText)',
     expect(invalidId.valid).toBe(false)
     expect(invalidId.errors.userId?.length).toBeGreaterThan(0)
   })
+
+  test('Stacks 0.76.16 built-in MinorUnits, CurrencyCode, and Uuid validators enforce integer cents, ISO currency, and UUIDs', async () => {
+    const centsOk = await validateActionPayload({ amountCents: 1995 }, { amountCents: 'minor-units:positive' })
+    expect(centsOk.valid).toBe(true)
+    expect(centsOk.validated.amountCents).toBe(1995)
+
+    expect((await validateActionPayload({ amountCents: 0 }, { amountCents: 'minor-units:positive' })).valid).toBe(false)
+    expect((await validateActionPayload({ amountCents: 12.5 }, { amountCents: 'minor-units:positive' })).valid).toBe(false)
+
+    const currencyOk = await validateActionPayload({ currency: ' eur ' }, { currency: 'currency-code:USD,EUR' })
+    expect(currencyOk.valid).toBe(true)
+    expect(currencyOk.validated.currency).toBe('EUR')
+    expect((await validateActionPayload({ currency: 'JPY' }, { currency: 'currency-code:USD,EUR' })).valid).toBe(false)
+
+    const uuidOk = await validateActionPayload({ id: '550E8400-E29B-41D4-A716-446655440000' }, { id: 'uuid' })
+    expect(uuidOk.valid).toBe(true)
+    expect(uuidOk.validated.id).toBe('550e8400-e29b-41d4-a716-446655440000')
+    expect((await validateActionPayload({ id: 'not-a-uuid' }, { id: 'uuid' })).valid).toBe(false)
+  })
 })
