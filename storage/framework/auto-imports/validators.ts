@@ -12,6 +12,7 @@ export const validators = {
   'Domain': '@stacksjs/defaults/app/Validators/Domain.ts',
   'E164Phone': '@stacksjs/defaults/app/Validators/E164Phone.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'GroupOrderStatus': '../../../app/Validators/GroupOrderStatus.ts',
   'Handle': '@stacksjs/defaults/app/Validators/Handle.ts',
   'HexColor': '@stacksjs/defaults/app/Validators/HexColor.ts',
   'IpAddress': '@stacksjs/defaults/app/Validators/IpAddress.ts',
@@ -25,6 +26,7 @@ export const validators = {
   'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
   'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
   'StarRating': '../../../app/Validators/StarRating.ts',
+  'StopAction': '../../../app/Validators/StopAction.ts',
   'Timezone': '@stacksjs/defaults/app/Validators/Timezone.ts',
   'TrimmedText': '../../../app/Validators/TrimmedText.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
@@ -43,6 +45,7 @@ export interface ValidatorTypeMap {
   'Domain': typeof import('@stacksjs/defaults/app/Validators/Domain.ts')['default']
   'E164Phone': typeof import('@stacksjs/defaults/app/Validators/E164Phone.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'GroupOrderStatus': typeof import('../../../app/Validators/GroupOrderStatus.ts')['default']
   'Handle': typeof import('@stacksjs/defaults/app/Validators/Handle.ts')['default']
   'HexColor': typeof import('@stacksjs/defaults/app/Validators/HexColor.ts')['default']
   'IpAddress': typeof import('@stacksjs/defaults/app/Validators/IpAddress.ts')['default']
@@ -56,6 +59,7 @@ export interface ValidatorTypeMap {
   'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']
   'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']
   'StarRating': typeof import('../../../app/Validators/StarRating.ts')['default']
+  'StopAction': typeof import('../../../app/Validators/StopAction.ts')['default']
   'Timezone': typeof import('@stacksjs/defaults/app/Validators/Timezone.ts')['default']
   'TrimmedText': typeof import('../../../app/Validators/TrimmedText.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']

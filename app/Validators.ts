@@ -18,4 +18,6 @@ export default defineValidators({
   'csa-action': 'CsaAction',
   'courier-vehicle-type': 'CourierVehicleType',
   'push-device-token': 'PushDeviceToken',
+  'group-order-status': 'GroupOrderStatus',
+  'stop-action': 'StopAction',
 })
