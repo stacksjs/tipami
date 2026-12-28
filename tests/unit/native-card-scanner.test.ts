@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import type { CraftCardScanOptions, CraftCardScanResult, CraftCardScannerSupport } from 'craft-native/window'
 import mobileConfig from '../../config/mobile'
+import type {
+  CraftCardScanOptions,
+  CraftCardScanResult,
+  CraftCardScannerSupport,
+} from '../../resources/lib/native-card-scanner'
 import {
   clearSensitiveCardFields,
   emptyCardDraft,
