@@ -19,6 +19,9 @@ export default {
   backups: {
     destination: env.DB_BACKUP_DESTINATION || undefined,
     encrypt: Boolean(env.DB_BACKUP_DESTINATION),
+    // How many whole copies of the database to keep, nightly and per release.
+    // Change it here, or set DB_BACKUP_RETAIN to override it on one server.
+    retain: Number(process.env.DB_BACKUP_RETAIN) || 2,
   },
 
   connections: {

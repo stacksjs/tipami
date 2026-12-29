@@ -2,13 +2,17 @@ import type { OffsiteBackup } from '../Actions/Backup/offsite'
 import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
+import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database/runtime'
 import { Job } from '@stacksjs/queue'
 import { log } from '@stacksjs/logging'
 import { copyBackupOffsite, offsiteBackupDestination } from '../Actions/Backup/offsite'
 import { notifyOperations } from '../Actions/Notify/dispatch'
 
-const MAX_BACKUPS_TO_KEEP = 7
+/** Nightly copies to keep: `backups.retain` in config/database.ts, never fewer than one. */
+function backupsToKeep(): number {
+  return Math.max(1, config.database.backups?.retain ?? 2)
+}
 
 /** Waits between backup attempts: a lock or a full disk can clear in minutes. */
 export const BACKUP_RETRY_DELAYS_MS = [60_000, 300_000]
@@ -67,7 +71,7 @@ async function backUp(backupDir: string): Promise<string> {
     .filter(name => name.startsWith('tipami-') && name.endsWith('.sqlite'))
     .map(name => ({ name, path: join(backupDir, name), mtime: statSync(join(backupDir, name)).mtimeMs }))
     .sort((a, b) => b.mtime - a.mtime)
-  for (const stale of files.slice(MAX_BACKUPS_TO_KEEP)) {
+  for (const stale of files.slice(backupsToKeep())) {
     try {
       unlinkSync(stale.path)
     }

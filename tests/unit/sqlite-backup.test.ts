@@ -1,7 +1,8 @@
 import { describe, expect, mock, test } from 'bun:test'
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { config } from '@stacksjs/config'
 import { notifyOperations } from '../../app/Actions/Notify/dispatch'
 import { maintainSqliteDatabase } from '../../app/Jobs/MaintainSqliteDatabase'
 import { refreshDatabase } from '../support/database'
@@ -36,6 +37,34 @@ describe('nightly SQLite backup', () => {
     }
     finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps as many copies as the project configures', async () => {
+    const previous = config.database.backups
+    try {
+      for (const retain of [1, 3]) {
+        config.database.backups = { ...previous, retain }
+        const dir = scratch()
+        try {
+          for (const day of [1, 2, 3, 4]) {
+            const old = join(dir, `tipami-2026-10-0${day}.sqlite`)
+            writeFileSync(old, 'old')
+            utimesSync(old, new Date(`2026-10-0${day}`), new Date(`2026-10-0${day}`))
+          }
+          const { backupPath } = await maintainSqliteDatabase({ backupDir: dir, retryDelaysMs: [], alert: mock(notifyOperations) })
+
+          const kept = readdirSync(dir).filter(name => name.endsWith('.sqlite')).map(name => join(dir, name))
+          expect(kept).toHaveLength(retain)
+          expect(kept).toContain(backupPath!)
+        }
+        finally {
+          rmSync(dir, { recursive: true, force: true })
+        }
+      }
+    }
+    finally {
+      config.database.backups = previous
     }
   })
 
