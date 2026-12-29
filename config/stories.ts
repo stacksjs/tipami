@@ -85,9 +85,10 @@ async function signIn(view: View, email: string, name: string, prefix: string): 
  * match on the page, and the footer links to several of the same screens.
  */
 async function follow(view: View, hrefStartsWith: string, prefix: string): Promise<void> {
+  const target = `${prefix}${hrefStartsWith}`
   await open(view, `${prefix}/account`)
-  await view.click(`main a[href^="${hrefStartsWith}"]`)
-  await until(view, `location.pathname.includes(${JSON.stringify(hrefStartsWith.split('?')[0])})`, `${hrefStartsWith} to open`)
+  await view.click(`main a[href^="${target}"]`)
+  await until(view, `location.pathname.includes(${JSON.stringify(target.split('?')[0])})`, `${target} to open`)
   await arrived(view)
 }
 
@@ -234,10 +235,11 @@ function restaurant(id: string, email: string, person: string, slug: string, pla
       scene('kitchen', 'Orders board', 'What is cooking now, oldest first, and the reviews still waiting for a reply.', view => follow(view, `/kitchen?business=${slug}`, prefix)),
       scene('manage', 'Menu and hours', 'Prices, what is on the menu today, opening hours, how orders arrive, and the dining tabs.', view => follow(view, `/manage?business=${slug}`, prefix)),
       scene('menu-options', 'Menu options', 'The choices a dish is ordered with: portions, extras, what can be left out.', async (view) => {
+        const menuOptionsPath = `${prefix}/menu-options`
         // Every dish has this link; the first one is the one to follow.
-        const first = await view.cdp.evaluate<string>(`document.querySelector('main a[href^="/menu-options"]').getAttribute('href')`)
+        const first = await view.cdp.evaluate<string>(`document.querySelector('main a[href^="${menuOptionsPath}"]').getAttribute('href')`)
         await view.click(`main a[href="${first}"]`)
-        await until(view, `location.pathname.includes('/menu-options')`, 'menu options to open')
+        await until(view, `location.pathname.includes(${JSON.stringify(menuOptionsPath)})`, 'menu options to open')
         await arrived(view)
       }),
       scene('codes', 'Table codes', 'One code per table. Scanning it opens the menu and starts a tab for that table.', view => follow(view, `/codes/${slug}`, prefix)),
@@ -274,9 +276,10 @@ function farm(id: string, email: string, person: string, slug: string, place: st
     [
       scene('account', 'The account page', 'A farm is offered orders, the menu and earnings. It has no tables, so no table codes.', async (view) => {
         await signIn(view, email, person, prefix)
+        const codesSelector = prefix ? `a[href^="${prefix}/codes/"], a[href^="/codes/"]` : 'a[href^="/codes/"]'
         // The link used to be offered, and led to a page that does not exist
         // for a farm.
-        await until(view, `document.querySelector('a[href^="/kitchen"]') && !document.querySelector('a[href^="/codes/"]')`, 'a farm\'s links, without table codes')
+        await until(view, `document.querySelector('a[href^="${prefix}/kitchen"]') && !document.querySelector(${JSON.stringify(codesSelector)})`, 'a farm\'s links, without table codes')
       }),
       scene('kitchen', 'Orders and boxes', 'Orders to prepare, and the boxes going out.', view => follow(view, `/kitchen?business=${slug}`, prefix)),
       scene('manage', 'Menu, hours and the season', 'Below the menu and hours: the season, the plans, and everybody who has a share.', view => follow(view, `/manage?business=${slug}`, prefix)),
