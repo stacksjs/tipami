@@ -42,6 +42,10 @@ const chromeStrings = JSON.stringify({
   'nav.account': t('nav.account'),
   'search.submit': t('search.submit'),
   'carts_screen.title': t('carts_screen.title'),
+  'impersonation.viewing_as': t('impersonation.viewing_as', { name: '{name}', email: '{email}' }),
+  'impersonation.exit_button': t('impersonation.exit_button'),
+  'impersonation.exiting': t('impersonation.exiting'),
+  'impersonation.stop_failed': t('impersonation.stop_failed'),
 })
 </script>
 
@@ -364,6 +368,36 @@ const chromeStrings = JSON.stringify({
   @endif
 </header>
 
+<aside
+  :if="impersonation()?.active"
+  x-cloak
+  role="status"
+  aria-live="polite"
+  aria-label="{{ t('impersonation.banner_aria') }}"
+  data-testid="support-view-banner"
+  class="text-amber-950 dark:text-amber-100 bg-amber-50 dark:bg-amber-950/90 border-amber-300 border-b dark:border-amber-700"
+>
+  <div class="flex flex-wrap gap-3 items-center justify-between mx-auto px-4 py-2.5 sm:px-8 max-w-7xl text-[13.5px]">
+    <div class="flex flex-wrap gap-2 items-center min-w-0">
+      <span class="inline-flex gap-1.5 items-center px-2.5 py-0.5 font-semibold text-[11px] bg-amber-200/80 dark:bg-amber-800/80 rounded-full">
+        <i class="h-3.5 w-3.5 i-hugeicons-view" aria-hidden="true"></i>
+        {{ t('impersonation.badge') }}
+      </span>
+      <span class="font-medium truncate">{{ supportViewSummary() }}</span>
+    </div>
+    <button
+      type="button"
+      data-testid="exit-support-view"
+      class="inline-flex gap-1.5 items-center px-3 py-1.5 min-h-9 font-semibold text-[12.5px] bg-white dark:bg-amber-900 border border-amber-400 rounded-full dark:border-amber-600 hover:opacity-90"
+      :disabled="exitingSupportView()"
+      @click="exitSupportView()"
+    >
+      <i class="h-3.5 w-3.5 i-hugeicons-logout-01" aria-hidden="true"></i>
+      <span>{{ exitingSupportView() ? say('impersonation.exiting', 'Exiting...') : say('impersonation.exit_button', 'Exit support view') }}</span>
+    </button>
+  </div>
+</aside>
+
 @if (showDemoNotice)
   <aside :hidden="demoDismissed()" class="web-bg-paper-sunken" data-demo-notice aria-label="{{ t('nav.demo_title') }}">
     <div class="flex gap-2 items-center mx-auto pl-4 pr-2 sm:px-8 max-w-7xl text-sm web-text-ink">
@@ -402,11 +436,12 @@ const chromeStrings = JSON.stringify({
 import type { SocialNotification } from '../../app/Actions/Social/notifications'
 import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import type { NotificationRow } from '../lib/header-notifications'
+import type { MeImpersonation } from '../functions/session'
 import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
 import { pathWithQuery } from '../lib/route-path'
 import { communityPath, listPath, personPath, placePath } from '../functions/activity'
 import { toastFailure } from '../functions/failure'
-import { localePrefix } from '../functions/local-path'
+import { localePrefix, localPath } from '../functions/local-path'
 import {
   bindEscapeOrOutsideClose,
   bindSearchShortcut,
@@ -419,12 +454,45 @@ import {
   saveRecentSearch,
 } from '../functions/cart-badge'
 import { pageLocale, say } from '../functions/i18n'
-import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
+import { ACCOUNT_CHANGED, apiGet, forgetMe, me, send } from '../functions/session'
 import { observeStorefrontCovers } from '../lib/storefront-covers'
 import { stripLocalePrefix } from '../../app/Shared/locale-path'
 
 const demoDismissed = useSessionStorage('tipami:demo-dismissed', false)
 const accountName = state('')
+const impersonation = state<MeImpersonation | null>(null)
+const exitingSupportView = state(false)
+
+function supportViewSummary() {
+  const active = impersonation()
+  if (!active)
+    return ''
+  return say('impersonation.viewing_as', 'Viewing as {name} ({email})')
+    .replace('{name}', active.subjectName || active.subjectEmail)
+    .replace('{email}', active.subjectEmail)
+}
+
+async function exitSupportView() {
+  if (exitingSupportView())
+    return
+  exitingSupportView.set(true)
+  try {
+    const response = await send('/api/admin/impersonation/stop', {})
+    if (!response.ok) {
+      await toastFailure(response, say('impersonation.stop_failed', 'Could not exit support view. Try again.'))
+      return
+    }
+    impersonation.set(null)
+    forgetMe()
+    navigate(localPath('/admin'), { replace: true, reload: true })
+  }
+  catch {
+    await toastFailure(undefined, say('impersonation.stop_failed', 'Could not exit support view. Try again.'))
+  }
+  finally {
+    exitingSupportView.set(false)
+  }
+}
 const navigating = state(false)
 const navigationProgress = useTimeout(() => navigating.set(false), 2600)
 navigationProgress.stop()
@@ -798,6 +866,7 @@ async function loadAccountName() {
 
   // Set either way: an answer of nobody is how signing out reaches the header.
   accountName.set(name ? name.trim().split(/\s+/)[0] : '')
+  impersonation.set(account?.impersonation?.active ? account.impersonation : null)
   if (account?.user)
     await loadNotifications()
   else {

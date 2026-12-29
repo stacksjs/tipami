@@ -1,5 +1,6 @@
 import { route } from '@stacksjs/router'
 import { getAdminCourierCoverage, getAdminCourierInvitationLink, getAdminCourierInvitations, getAdminDeliveryIssues, getAdminGuards, getAdminListingDetails, getAdminListingMerge, getAdminListings, getAdminMarketplaceOverview, getAdminMarkets, getAdminReviewFlags, getAdminReviewHolds, getAdminServerSetup, getClaims, postAdminCourierCoverage, postAdminCourierInvitationRevoke, postAdminCourierInvitations, postAdminDeliveryAssignmentRelease, postAdminDeliveryIssueCancel, postAdminDeliveryIssueRetry, postAdminDeliveryIssueRetryRefund, postAdminListingAction, postAdminListingDetails, postAdminListingMerge, postAdminMarketOrders, postAdminMarketplaceConfig, postAdminRestaurantHandoverRecover, postAdminReviewFlagDecide, postAdminReviewHoldDecide, postClaimDecision } from '../app/Actions/Admin/endpoints'
+import { getAdminImpersonationUsers, postAdminImpersonationStart, postAdminImpersonationStop } from '../app/Actions/Admin/impersonation-endpoints'
 import { getAdminCancellationPaymentRefundEvidence, getAdminCancellationPayments, getAdminCancellationPaymentsByOrder, getAdminConnectTransferBalance, getAdminDestinationSettlements, getAdminDineRefunds, getAdminFarmBoxHolds, getAdminIssueSettlement, getAdminIssues, getAdminPaymentReversals, getAdminUnplacedGroupPayments, getAdminWalletTransfers, postAdminCancellationPaymentRetry, postAdminDestinationSettlementRecheck, postAdminDineRefundRecheck, postAdminDineRefundSettled, postAdminIssueDecide, postAdminIssueRecheck, postAdminIssueSettlementResolve, postAdminPaymentReversalHandled, postAdminWalletTransferRecheck } from '../app/Actions/Admin/money-endpoints'
 
 /**
@@ -61,3 +62,6 @@ route.post('/admin/review-flags/{id}/decide', postAdminReviewFlagDecide).rateLim
 route.get('/admin/review-holds', getAdminReviewHolds)
 route.post('/admin/review-holds/{id}/decide', postAdminReviewHoldDecide).rateLimit(60, 'minute')
 route.post('/admin/marketplace-config', postAdminMarketplaceConfig).rateLimit(60, 'minute')
+route.get('/admin/impersonation/users', getAdminImpersonationUsers)
+route.post('/admin/impersonation/start', postAdminImpersonationStart).rateLimit(15, 'minute')
+route.post('/admin/impersonation/stop', postAdminImpersonationStop).rateLimit(30, 'minute')

@@ -4,6 +4,7 @@ import { response } from '@stacksjs/router'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { customerForBuyer, linkVisitorToUser } from '../Visitor/identity'
 import { businessesFor, can, teamRoleCan } from './access'
+import { canImpersonateUsers } from './impersonation'
 import { meState } from './surfaces'
 import { currentLocale, t } from '../Locale/translate'
 import { confirmDeliveryAddress } from '../Customer/address-confirmation'
@@ -17,10 +18,13 @@ import { buyerLoyaltyOverview, getOrCreateReferralCode, redeemLoyaltyCard, redee
 import { getMarketplaceConfig } from '../Config/marketplace'
 import { registerPushDevice, unregisterPushDevice } from '../Notify/dispatch'
 import { readJsonBody } from '../Request/body'
-import { signedInUserId, viewerOf, visitorOf } from '../Request/identity'
-import { errorReply, privateNoStore, refuse } from '../Request/replies'
+import { impersonationOf, signedInUserId, viewerOf, visitorOf } from '../Request/identity'
+import { errorReply, privateNoStore, refuse, refuseSupportViewWrite } from '../Request/replies'
 
 export async function postBusinessSave(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const body = await request.all()
   const saved = typeof body?.saved === 'boolean' ? body.saved : undefined
   const result = await toggleFavorite(String(request?.getParam?.('slug') ?? ''), visitorOf(request), await signedInUserId(request), saved)
@@ -68,6 +72,9 @@ export async function postAddressesConfirm(request: any) {
 }
 
 export async function postAddresses(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
 
   const result = await saveAddress({
@@ -88,6 +95,9 @@ export async function postAddresses(request: any) {
 }
 
 export async function postAddressRemove(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const removed = await removeAddress(Number(request?.getParam?.('id') ?? 0), visitorOf(request), await signedInUserId(request))
 
   if (!removed)
@@ -109,7 +119,13 @@ export async function getMe(request: any) {
   if (!state)
     return refuse(null)
 
-  return response.json({ data: state })
+  const impersonation = await impersonationOf(request)
+  const canImpersonate = !impersonation && await canImpersonateUsers(viewer?.id)
+
+  return Response.json(
+    { data: { ...state, canImpersonate, ...(impersonation ? { impersonation } : {}) } },
+    { headers: privateNoStore },
+  )
 }
 
 /** `POST /api/account/link` - carry this browser's history onto an account. */
@@ -198,6 +214,9 @@ export async function postPushUnregister(request: any) {
 }
 
 export async function postLoyaltyRedeem(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const slug = String(request?.getParam?.('slug') ?? '')
   const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
   const res = await redeemLoyaltyCard(slug, buyer)
@@ -262,6 +281,9 @@ export async function referralCode(request: any, currency: string, sendVerificat
 }
 
 export async function postReferralsRedeem(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
   const body = await readJsonBody(request)
   const res = await redeemReferralCode(String(body.code ?? ''), buyer, Number(body.orderId ?? 0))
@@ -271,6 +293,9 @@ export async function postReferralsRedeem(request: any) {
 }
 
 export async function postMenuPhotosSubmit(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const body = await readJsonBody(request)
   const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
   const res = await submitMenuPhotoReward(buyer, {

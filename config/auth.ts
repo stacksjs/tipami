@@ -143,4 +143,24 @@ export default {
     const { erasePersonalTables } = await import('../app/Actions/Account/personal-tables')
     await erasePersonalTables(userId)
   },
+
+  /**
+   * Stacks native audited support viewing ("View as restaurant or user").
+   *
+   * Lets verified platform administrators (`admin` in `web` + `super-admin` in
+   * `platform`) inspect any eligible restaurant, farm, kitchen, courier, or
+   * customer account in strictly read-only mode (`GET`-only, 15-minute
+   * revocable cookie, hash-chained audit trail in `auth_privileged_audits`).
+   */
+  impersonation: {
+    enabled: true,
+    eligible: async (userId) => {
+      const { isImpersonationAccountEligible } = await import('../app/Actions/Account/impersonation')
+      return await isImpersonationAccountEligible(userId)
+    },
+    workspaceId: async (request, subjectId) => {
+      const { resolveImpersonationWorkspaceId } = await import('../app/Actions/Account/impersonation')
+      return await resolveImpersonationWorkspaceId(request, subjectId)
+    },
+  },
 } satisfies AuthConfig

@@ -1,5 +1,6 @@
 import type { Permission } from '../../Permissions'
 import type { OperatedBusiness, Viewer } from './access'
+import type { ActiveImpersonation } from './impersonation'
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { dashboardOrigin } from '../../../config/dashboard'
@@ -37,6 +38,10 @@ export interface MeState {
   courier: { id: number, name: string } | null
   /** The screens to offer, already filtered to what this person may open. */
   surfaces: Surface[]
+  /** Whether this signed-in administrator may open audited read-only support views. */
+  canImpersonate?: boolean
+  /** Active audited support-view metadata when viewing as another account. */
+  impersonation?: ActiveImpersonation | null
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { optionalRequestUser } from '@stacksjs/auth'
 import logout from '@stacksjs/defaults/app/Actions/Auth/LogoutAction'
+import { clearImpersonationCookie, endSupportView, hasImpersonationCredential } from '../Account/impersonation'
 import { forgetSignedOutDevice } from '../Account/sign-out-device'
 
 /**
@@ -15,9 +16,18 @@ export default new Action({
   description: 'Logout from the application, revoking this device\'s alerts.',
   method: 'POST',
   async handle(request) {
+    const hadImpersonation = hasImpersonationCredential(request)
+    if (hadImpersonation)
+      await endSupportView(request as unknown as Pick<Request, 'headers'>)
     const user = await optionalRequestUser(request).catch(() => null)
     if (user?.id)
       await forgetSignedOutDevice(Number(user.id), request)
-    return await logout.handle(request)
+    const res = await logout.handle(request)
+    if (hadImpersonation && res instanceof Response) {
+      const headers = new Headers(res.headers)
+      headers.append('Set-Cookie', clearImpersonationCookie())
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+    }
+    return res
   },
 })

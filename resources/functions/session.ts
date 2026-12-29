@@ -415,6 +415,19 @@ export function accountUnavailable(): boolean {
   return unanswered
 }
 
+export interface MeImpersonation {
+  active: true
+  sessionId: string
+  actorId: number
+  actorName: string
+  actorEmail: string
+  subjectId: number
+  subjectName: string
+  subjectEmail: string
+  reason: string
+  expiresAt: number
+}
+
 export interface MeState {
   user: { id: number, name: string, email: string }
   roles: string[]
@@ -422,6 +435,8 @@ export interface MeState {
   businesses: Array<{ id: number, slug: string, name: string, type: string, city: string, offersDineIn: boolean, role: string }>
   courier: { id: number, name: string } | null
   surfaces: Array<{ key: string, href: string, businessSlug?: string }>
+  canImpersonate?: boolean
+  impersonation?: MeImpersonation | null
 }
 
 export function me(): Promise<MeState | null> {

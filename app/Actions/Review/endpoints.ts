@@ -8,7 +8,7 @@ import { flagReview } from './moderation'
 import { readJsonBody, readUploadBytes } from '../Request/body'
 import { signedInUserId, viewerOf, visitorOf } from '../Request/identity'
 import { t } from '../Locale/translate'
-import { errorReply, refuse } from '../Request/replies'
+import { errorReply, refuse, refuseSupportViewWrite } from '../Request/replies'
 
 /**
  * `GET /api/businesses/{slug}/reviews?page=&sort=&q=`
@@ -56,6 +56,9 @@ export async function getBusinessReviews(request: any) {
  * to mint, so writing is also paced per address.
  */
 export async function postBusinessReviews(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
 
   const result = await submitReview({

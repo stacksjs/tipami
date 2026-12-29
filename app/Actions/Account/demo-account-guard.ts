@@ -3,6 +3,7 @@ import { optionalRequestUser } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
 import { response } from '@stacksjs/router'
 import { t } from '../Locale/translate'
+import { hasImpersonationCredential } from './impersonation'
 
 /**
  * The published demo accounts belong to everybody.
@@ -22,8 +23,11 @@ export function isDemoAccount(email: unknown): boolean {
   return typeof email === 'string' && DEMO_ACCOUNT.test(email.trim())
 }
 
-/** The refusal for a signed-in demo account, or null for everybody else. */
+/** The refusal for a signed-in demo account (or active support-view session), or null for everybody else. */
 export async function refuseDemoAccount(request: unknown): Promise<Response | null> {
+  if (hasImpersonationCredential(request))
+    return response.json({ message: t('impersonation.read_only'), code: 'support_view_read_only' }, 403)
+
   const req = request as { user?: () => Promise<{ id?: unknown } | null | undefined> } | null | undefined
   const signedIn = await optionalRequestUser(request as never).catch(() => null)
     ?? (typeof req?.user === 'function' ? await req.user().catch(() => null) : null)

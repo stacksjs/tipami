@@ -1,5 +1,7 @@
 import type { Viewer } from '../Account/access'
+import type { ActiveImpersonation } from '../Account/impersonation'
 import { courierFor, viewerFor } from '../Account/access'
+import { hasImpersonationCredential, resolveSupportView } from '../Account/impersonation'
 
 /** The anonymous visitor token a browser or app sends in `X-Visitor`. */
 export function visitorOf(request: any): string {
@@ -11,7 +13,33 @@ export function buyerOf(request: any, userId: number | null): { visitorToken: st
   return { visitorToken: visitorOf(request), userId }
 }
 
-export async function viewerOf(request: Pick<Request, 'headers'>): Promise<Viewer | null> {
+/**
+ * The real underlying signed-in account, ignoring any active support-view
+ * cookie. Used strictly by the admin impersonation start/stop/list endpoints.
+ */
+export async function rawParentUserId(request: Pick<Request, 'headers'>): Promise<number | null> {
+  const authorization = request.headers.get('authorization')
+  if (authorization !== null)
+    return await userIdFromBearer(authorization)
+
+  const { requestToken } = await import('@stacksjs/auth')
+  return await userIdFromAccessToken(requestToken(request) ?? '')
+}
+
+/** Active audited support-view metadata for this `GET` request, if any. */
+export async function impersonationOf(request: Pick<Request, 'headers'> & { method?: string, url?: string }): Promise<ActiveImpersonation | null> {
+  if (!hasImpersonationCredential(request))
+    return null
+  const resolved = await resolveSupportView(request)
+  return resolved?.impersonation ?? null
+}
+
+export async function viewerOf(request: Pick<Request, 'headers'> & { method?: string, url?: string }): Promise<Viewer | null> {
+  if (hasImpersonationCredential(request)) {
+    const resolved = await resolveSupportView(request)
+    return resolved?.viewer ?? null
+  }
+
   const authorization = request.headers.get('authorization')
   if (authorization !== null)
     return await viewerFor(await userIdFromBearer(authorization))
@@ -32,8 +60,16 @@ export async function viewerOf(request: Pick<Request, 'headers'>): Promise<Viewe
  * The signed-in user, from a bearer (the native apps) or from the HttpOnly
  * `auth-token` cookie a browser sign-in sets. A request that carries an
  * Authorization header is judged by that header alone.
+ *
+ * When a support-view credential is present, `GET` requests resolve to the
+ * viewed subject and non-`GET` requests fail closed (`null`).
  */
-export async function signedInUserId(request: Pick<Request, 'headers'>): Promise<number | null> {
+export async function signedInUserId(request: Pick<Request, 'headers'> & { method?: string, url?: string }): Promise<number | null> {
+  if (hasImpersonationCredential(request)) {
+    const resolved = await resolveSupportView(request)
+    return resolved?.viewer.id ?? null
+  }
+
   const { requestToken } = await import('@stacksjs/auth')
   return await userIdFromAccessToken(requestToken(request) ?? '')
 }

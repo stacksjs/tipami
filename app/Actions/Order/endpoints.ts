@@ -25,7 +25,7 @@ import { prepareNativePaymentSheet } from '../Payment/native-wallet'
 import { tabSecretOf } from '../Dine/endpoints'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { buyerOf, signedInUserId, viewerOf, visitorOf } from '../Request/identity'
-import { errorReply, privateNoStore } from '../Request/replies'
+import { errorReply, privateNoStore, refuseSupportViewWrite } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
 
 /**
@@ -36,6 +36,9 @@ import type { RouteRequest } from '../Request/route-request'
  * The body names what was chosen; every price is looked up server-side.
  */
 export async function postOrders(request: any) {
+  const blocked = refuseSupportViewWrite(request)
+  if (blocked)
+    return blocked
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const visitor = visitorOf(request)
   if (body?.promoCode && await promoGuessesExhausted(request, visitor))

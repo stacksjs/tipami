@@ -1,11 +1,32 @@
 import type { Viewer } from '../Account/access'
+import { getCurrentRequest } from '@stacksjs/router'
+import { hasImpersonationCredential } from '../Account/impersonation'
 import { t } from '../Locale/translate'
+
+/**
+ * Refuse any non-`GET` mutation attempted while viewing through an audited
+ * support-view credential.
+ */
+export function refuseSupportViewWrite(request: unknown): Response | null {
+  const req = request as { method?: string } | null | undefined
+  if (!hasImpersonationCredential(request))
+    return null
+  const method = String(req?.method ?? 'POST').toUpperCase()
+  if (method === 'GET')
+    return null
+  return errorReply(403, 'support_view_read_only', t('impersonation.read_only'), { headers: privateNoStore })
+}
 
 /**
  * A request that needs someone signed in (401, `sign_in_required`) or someone
  * else (403, `forbidden`), in the language of the request.
  */
 export function refuse(viewer: Viewer | null) {
+  if (!viewer) {
+    const blocked = refuseSupportViewWrite(getCurrentRequest())
+    if (blocked)
+      return blocked
+  }
   return viewer
     ? errorReply(403, 'forbidden', t('common.not_yours'))
     : errorReply(401, 'sign_in_required', t('common.sign_in_first'))
