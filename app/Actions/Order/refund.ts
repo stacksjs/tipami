@@ -22,7 +22,7 @@ export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_
   | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group' | 'on_behalf_of'>>
 type Refund = Omit<ConnectRefund, 'payment_intent'> & Partial<Pick<ConnectRefund, 'payment_intent'>> & Partial<Pick<Stripe.Refund, 'failure_reason'>>
 type GroupPayment = { groupId: number, shareUuid: string }
-type PaymentRow = { share?: GroupPayment, id: number, transaction_id: string | null, payment_provider: string | null, amount: number, currency: string }
+type PaymentRow = { share?: GroupPayment, id: number, transaction_id?: string | null, payment_provider: string | null, amount: number, currency: string }
 type ChargedChange = { id: number, uuid: string, amount_cents: number, payment_reference: string, payload: string }
 type CancellationOrder = { id: number, uuid: string, order_id: number, order_uuid: string, currency: string, total_amount: number }
 type MatchedFunds = Extract<Awaited<ReturnType<typeof verifyConnectFunds>>, { state: 'matched' }>
