@@ -182,7 +182,12 @@ export async function recordOrderCancellation(
 
   // Marketplace courier rows become unearned. Merchant delivery credits are reversed.
   const order = await db.selectFrom('orders').where('id', '=', orderId).select(['merchant_delivery', 'checkout_wallet_cents']).executeTakeFirst()
-  const reversibleKinds = ['order_revenue', 'service_fee', 'tax_collected', 'tax_withheld']
+  const reversibleKinds: Array<'order_revenue' | 'service_fee' | 'tax_collected' | 'tax_withheld' | 'delivery_fee' | 'tip'> = [
+    'order_revenue',
+    'service_fee',
+    'tax_collected',
+    'tax_withheld',
+  ]
   if (Number(order?.merchant_delivery) === 1)
     reversibleKinds.push('delivery_fee', 'tip')
 

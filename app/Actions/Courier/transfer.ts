@@ -35,7 +35,7 @@ async function eligibleCents(courierId: number, currency: string): Promise<numbe
   return Math.max(0, rows[0]?.cents ?? 0)
 }
 
-async function pendingTransfer(courierId: number, currency: string) {
+async function pendingTransfer(courierId: number, currency: 'usd' | 'eur') {
   return await db.selectFrom('courier_transfers').selectAll().where('courier_id', '=', courierId)
     .where('currency', '=', currency).where('stripe_transfer_id', 'is', null).where('withdrawn_at', 'is', null).executeTakeFirst()
 }

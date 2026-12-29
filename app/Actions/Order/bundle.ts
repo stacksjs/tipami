@@ -101,7 +101,7 @@ export async function linkBundleAddOnOrder(
 
     const activePayment = await db.selectFrom('payments')
       .where('order_id', '=', addOnOrderId)
-      .where('status', 'in', ['pending', 'processing', 'succeeded', 'completed', 'paid'])
+      .where('status', 'in', ['pending', 'processing', 'succeeded', 'completed'])
       .select(['id'])
       .executeTakeFirst()
     if (activePayment)
