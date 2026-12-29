@@ -37,9 +37,19 @@ Deep reference for `stacks-scheduler`. Load when checking full timing/configurat
 - `auth/prune` daily 03:15 (disable via `config/auth.ts` `pruneTokens: false`).
 - `gdpr/prune` daily 03:30 (model `traits.gdpr.retention` + `logging.{activity,request}RetentionDays`; no-op without profile or retention).
 - `buddy db:backup` daily 02:30 and `buddy db:restore-test` monthly 05:00 when `database.backups.{schedule,restoreTest}` is enabled (defaults on under compliance profiles in deployed envs only).
+- Default jobs whose feature is in use (`FRAMEWORK_JOBS`, decided by `frameworkJobUses()`):
+  - Commerce on: `Commerce/ReleaseExpiredHoldsJob` every 5 minutes, `Commerce/RetryUnconfirmedRefundsJob` and `Commerce/ReleaseStaleUpsellsJob` every 10, `Commerce/CleanupAbandonedCartsJob` daily 04:15.
+  - CMS on with `pages` or `posts`: `PublishScheduledPagesJob` every minute.
+  - A workflow registered with `registerScheduledWorkflow()`: `Workflows/ResumeSleepingWorkflowsJob` every minute.
+  - `analytics.capturePageviews` or `retentionDays`: `Analytics/RollupDailyAnalyticsJob` daily 01:00 UTC.
+  - Opt-in, because they can email, delete or take messages: `commerce.cartRecovery` (hourly, each cart once per abandonment), `analytics.retentionDays` (prune daily 02:30 UTC), `database.outbox.relay` (every minute).
+
+A copy at the same path in `app/Jobs/` replaces a default job (its `rate` and `enabled: false` are honoured). A default job runs on its own only if `FRAMEWORK_JOBS` lists it; nested files in `app/Jobs/` are not scheduled by `rate` otherwise.
+
+`buddy deploy` and `buddy dev` ask `neededFrameworkJobs()` whether those jobs alone are reason to run the scheduler. A deploy starts one (about 170 MB, on the migrating site) for them, for a job directly in `app/Jobs/` with a `rate` (`ratedAppJobs()`; one that cannot be imported counts), for anything `app/Scheduler.ts` schedules or registers, or for scheduled backups. `scheduler` on any site in `config/cloud.ts` overrides that: `false` runs none and removes an existing one, `{ memoryHigh: '512M' }` limits it.
 
 ## Catch-up (`runMissed`), notifications, and CLI controls
 
 - `runMissed({ since, max? })` replays missed slots synchronously through active locks, `between()`, pause state, and `onOneServer()` slot claims.
 - `schedule.notification(recipient, payload, channels?, options?)` schedules multi-channel notify fan-out (fails if any channel fails).
-- CLI: `buddy schedule:run`, `schedule:list`, `schedule:status`, `schedule:run-one <name>`, `schedule:enable`, `schedule:disable`. `buddy dev` runs `schedule:run` automatically when `app/Scheduler.ts` or `app/Jobs/` exists (`--no-schedule` or `STACKS_DEV_SCHEDULE=0` disables).
+- CLI: `buddy schedule:run`, `schedule:list`, `schedule:status`, `schedule:run-one <name>`, `schedule:enable`, `schedule:disable`. `buddy dev` runs `schedule:run` automatically when `app/Scheduler.ts` or a job in `app/Jobs/` exists, or a default job is in use (`--no-schedule` or `STACKS_DEV_SCHEDULE=0` disables).

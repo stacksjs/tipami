@@ -92,43 +92,43 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `fetchDeploymentTerminal`, `fetchDeployments`, `fetchErrorGroupPage`, `fetchEventAnalytics`, `fetchGlobalSearch` |
 | `auto-imports/functions.ts` | `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob`, `fetchJobDefinitions`, `fetchJobStats`, `fetchJobs` |
 | `auto-imports/functions.ts` | `fetchLocations`, `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations`, `fetchModelCapabilities` |
-| `auto-imports/functions.ts` | `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelRecord`, `fetchModelRelated`, `fetchNotificationDeliveries` |
-| `auto-imports/functions.ts` | `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview`, `fetchProjects`, `fetchQueueStats` |
-| `auto-imports/functions.ts` | `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations`, `fetchRemoteRegistry`, `fetchSalesAnalytics` |
-| `auto-imports/functions.ts` | `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics`, `filterDashboardShortcutGroups` |
-| `auto-imports/functions.ts` | `filterProjects`, `focusHeaderSearch`, `fontClassFor`, `fontStyleFor`, `forgetBrowserBuyer`, `forgetMe`, `forgetResetLink` |
-| `auto-imports/functions.ts` | `forgetSecureKey`, `formErrorMessages`, `formatTableCsvValue`, `get`, `goToProject`, `groupHandlers`, `groupRuleLabel` |
-| `auto-imports/functions.ts` | `insertBuilderBlockAfter`, `inviteUser`, `isCraftNative`, `isEditableKeyboardTarget`, `isLedgerPayee`, `isLoginResponse` |
-| `auto-imports/functions.ts` | `isMacPermissionDeniedError`, `isMacosDesktop`, `isPageVisible`, `isPayableStatement`, `isReadingAloud` |
-| `auto-imports/functions.ts` | `isShortcutEditableTarget`, `isSpeechSupported`, `isTwoFactorChallenge`, `keepAlive`, `kitchenSoundChosen`, `ledgerAmount` |
-| `auto-imports/functions.ts` | `ledgerPartyPath`, `listPath`, `loadA11yPreferences`, `loadAuthToken`, `loadOlderStatement`, `localPath`, `localePrefix` |
-| `auto-imports/functions.ts` | `localizeAuthHref`, `locationHrefFor`, `macPermissionSettingsUrl`, `mapDashboardInboxEntry`, `markdownPreviewDocument` |
-| `auto-imports/functions.ts` | `matchDishDietary`, `matchesDashboardShortcut`, `matchesTableColumnFilter`, `may`, `me`, `menuItems`, `modelActionAsks` |
-| `auto-imports/functions.ts` | `modelActionIconClass`, `modelActionInput`, `modelActionNotice`, `modelActionsFor`, `modelBadgeTone`, `modelBulkActionConfirm` |
-| `auto-imports/functions.ts` | `modelBulkActionScope`, `modelBulkActions`, `modelBulkDeleteConfirm`, `modelBulkDeleteTargets`, `modelBulkNotice` |
-| `auto-imports/functions.ts` | `modelBulkRun`, `modelBulkTargets`, `modelByteSize`, `modelCellDisplay`, `modelColumnIsDate`, `modelColumnIsNumeric` |
-| `auto-imports/functions.ts` | `modelDeleteNotice`, `modelDeleteWarning`, `modelDraftChangeCount`, `modelDraftIsNew`, `modelDraftKey`, `modelDraftListRows` |
-| `auto-imports/functions.ts` | `modelDraftPut`, `modelDraftRemove`, `modelDraftRestore`, `modelDraftRowLabel`, `modelDraftStored`, `modelDraftValues` |
-| `auto-imports/functions.ts` | `modelDuration`, `modelFieldColumn`, `modelFieldError`, `modelFieldInputValue`, `modelFieldPayloadValue`, `modelFileIsImage` |
-| `auto-imports/functions.ts` | `modelFileName`, `modelFilterChosen`, `modelFilterDay`, `modelFilterDays`, `modelFilterIsSet`, `modelFilterPresetDays` |
-| `auto-imports/functions.ts` | `modelFilterRange`, `modelFilterSummary`, `modelFilterToggle`, `modelFilterValue`, `modelFiltersSet`, `modelFormFieldsFor` |
-| `auto-imports/functions.ts` | `modelFormPayload`, `modelFormPrefill`, `modelFormValues`, `modelFormattedValue`, `modelListAddress`, `modelListColumnNames` |
-| `auto-imports/functions.ts` | `modelListFilters`, `modelNameFromSlug`, `modelPath`, `modelRecordBackHref`, `modelRecordCreateHref`, `modelRecordEditHref` |
-| `auto-imports/functions.ts` | `modelRecordHref`, `modelRecordListLabel`, `modelRecordSections`, `modelRecordTitle`, `modelRelatedAddsHere` |
-| `auto-imports/functions.ts` | `modelRelatedCreateHref`, `modelRelatedListHref`, `modelRelatedRowActions`, `modelRelatedSaveChanges`, `modelRelationCell` |
-| `auto-imports/functions.ts` | `modelWriteFailure`, `money`, `monthLabel`, `nativeActivityItems`, `nativeActivityLine`, `nativeActivityWhen` |
-| `auto-imports/functions.ts` | `nativeApiOrigin`, `nativeBusinessType`, `nativeCourierLocation`, `nativeCourierOffers`, `nativeCurrencySymbol` |
-| `auto-imports/functions.ts` | `nativeDeliveryFee`, `nativeDistance`, `nativeEta`, `nativeHandoffCode`, `nativeImageUrl`, `nativeLanguage` |
-| `auto-imports/functions.ts` | `nativeLanguageOptions`, `nativeListPath`, `nativeLocalizedPath`, `nativeMessages`, `nativeMoney`, `nativeOpenLabel` |
-| `auto-imports/functions.ts` | `nativeOrderAlerts`, `nativeOrderStatus`, `nativePersonPath`, `nativePriceTier`, `nativeRating`, `nativeSocialSignIn` |
-| `auto-imports/functions.ts` | `nativeText`, `nativeUi`, `navigateClient`, `newChangeSheet`, `newFlow`, `newGroupFlow`, `newRatingForm` |
-| `auto-imports/functions.ts` | `normalizeDeployment`, `normalizeDeploymentDetail`, `normalizeDeploymentList`, `normalizeInboxPreview` |
-| `auto-imports/functions.ts` | `normalizePermissionStatus`, `normalizeTipamiPath`, `noteSecureKey`, `observeMenuSections`, `offerAlertPlatform` |
-| `auto-imports/functions.ts` | `onNativeLanguageChange`, `onNativeReopen`, `onNativeSessionChange`, `openCoopPassCheckout`, `openDesktopRoute` |
-| `auto-imports/functions.ts` | `openDesktopSettingsWindow`, `openGlobalSearch`, `openMacPermissionSettings`, `openProject`, `openReorderBasket` |
-| `auto-imports/functions.ts` | `openTerminalSession`, `optionPriceLabel`, `orderChangeHandlers`, `othersInGroup`, `pageControls`, `pageLocale` |
-| `auto-imports/functions.ts` | `palettePresetFor`, `parseDashboardDate`, `parseInboxSender`, `parseStored`, `patch`, `pauseToast`, `payoutFor`, `personPath` |
-| `auto-imports/functions.ts` | `placeFacts`, `placeHandlers`, `placePath`, `planRecoveryRestore`, `pollDelay`, `popularDishIds`, `post` |
+| `auto-imports/functions.ts` | `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord`, `fetchModelRelated` |
+| `auto-imports/functions.ts` | `fetchNotificationDeliveries`, `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview`, `fetchProjects` |
+| `auto-imports/functions.ts` | `fetchQueueStats`, `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations`, `fetchRemoteRegistry` |
+| `auto-imports/functions.ts` | `fetchSalesAnalytics`, `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics` |
+| `auto-imports/functions.ts` | `filterDashboardShortcutGroups`, `filterProjects`, `focusHeaderSearch`, `fontClassFor`, `fontStyleFor`, `forgetBrowserBuyer` |
+| `auto-imports/functions.ts` | `forgetMe`, `forgetResetLink`, `forgetSecureKey`, `formErrorMessages`, `formatTableCsvValue`, `get`, `goToProject` |
+| `auto-imports/functions.ts` | `groupHandlers`, `groupRuleLabel`, `insertBuilderBlockAfter`, `inviteUser`, `isCraftNative`, `isEditableKeyboardTarget` |
+| `auto-imports/functions.ts` | `isLedgerPayee`, `isLoginResponse`, `isMacPermissionDeniedError`, `isMacosDesktop`, `isPageVisible`, `isPayableStatement` |
+| `auto-imports/functions.ts` | `isReadingAloud`, `isShortcutEditableTarget`, `isSpeechSupported`, `isTwoFactorChallenge`, `keepAlive`, `kitchenSoundChosen` |
+| `auto-imports/functions.ts` | `ledgerAmount`, `ledgerPartyPath`, `listPath`, `loadA11yPreferences`, `loadAuthToken`, `loadOlderStatement`, `localDay` |
+| `auto-imports/functions.ts` | `localPath`, `localePrefix`, `localizeAuthHref`, `locationHrefFor`, `macPermissionSettingsUrl`, `mapDashboardInboxEntry` |
+| `auto-imports/functions.ts` | `markdownPreviewDocument`, `matchDishDietary`, `matchesDashboardShortcut`, `matchesTableColumnFilter`, `may`, `me` |
+| `auto-imports/functions.ts` | `menuItems`, `midSentence`, `modelActionAsks`, `modelActionIconClass`, `modelActionInput`, `modelActionNotice` |
+| `auto-imports/functions.ts` | `modelActionsFor`, `modelBadgeTone`, `modelBulkActionConfirm`, `modelBulkActionScope`, `modelBulkActions` |
+| `auto-imports/functions.ts` | `modelBulkDeleteConfirm`, `modelBulkDeleteTargets`, `modelBulkNotice`, `modelBulkRun`, `modelBulkTargets`, `modelByteSize` |
+| `auto-imports/functions.ts` | `modelCellDisplay`, `modelColumnIsDate`, `modelColumnIsNumeric`, `modelDeleteNotice`, `modelDeleteWarning` |
+| `auto-imports/functions.ts` | `modelDraftChangeCount`, `modelDraftIsNew`, `modelDraftKey`, `modelDraftListRows`, `modelDraftPut`, `modelDraftRemove` |
+| `auto-imports/functions.ts` | `modelDraftRestore`, `modelDraftRowLabel`, `modelDraftStored`, `modelDraftValues`, `modelDuration`, `modelFieldColumn` |
+| `auto-imports/functions.ts` | `modelFieldError`, `modelFieldInputValue`, `modelFieldPayloadValue`, `modelFileIsImage`, `modelFileName`, `modelFilterChosen` |
+| `auto-imports/functions.ts` | `modelFilterDay`, `modelFilterDays`, `modelFilterIsSet`, `modelFilterPresetDays`, `modelFilterRange`, `modelFilterSummary` |
+| `auto-imports/functions.ts` | `modelFilterToggle`, `modelFilterValue`, `modelFiltersSet`, `modelFormFieldsFor`, `modelFormPayload`, `modelFormPrefill` |
+| `auto-imports/functions.ts` | `modelFormValues`, `modelFormattedValue`, `modelListAddress`, `modelListColumnNames`, `modelListFilters`, `modelNameFromSlug` |
+| `auto-imports/functions.ts` | `modelPath`, `modelRecordBackHref`, `modelRecordCreateHref`, `modelRecordEditHref`, `modelRecordHref`, `modelRecordListLabel` |
+| `auto-imports/functions.ts` | `modelRecordSections`, `modelRecordTitle`, `modelRelatedAddsHere`, `modelRelatedCreateHref`, `modelRelatedListHref` |
+| `auto-imports/functions.ts` | `modelRelatedRowActions`, `modelRelatedSaveChanges`, `modelRelationCell`, `modelWriteFailure`, `money`, `monthLabel` |
+| `auto-imports/functions.ts` | `nativeActivityItems`, `nativeActivityLine`, `nativeActivityWhen`, `nativeApiOrigin`, `nativeBusinessType` |
+| `auto-imports/functions.ts` | `nativeCourierLocation`, `nativeCourierOffers`, `nativeCurrencySymbol`, `nativeDeliveryFee`, `nativeDistance`, `nativeEta` |
+| `auto-imports/functions.ts` | `nativeHandoffCode`, `nativeImageUrl`, `nativeLanguage`, `nativeLanguageOptions`, `nativeListPath`, `nativeLocalizedPath` |
+| `auto-imports/functions.ts` | `nativeMessages`, `nativeMoney`, `nativeOpenLabel`, `nativeOrderAlerts`, `nativeOrderStatus`, `nativePersonPath` |
+| `auto-imports/functions.ts` | `nativePriceTier`, `nativeRating`, `nativeSocialSignIn`, `nativeText`, `nativeUi`, `navigateClient`, `newChangeSheet` |
+| `auto-imports/functions.ts` | `newFlow`, `newGroupFlow`, `newRatingForm`, `normalizeDeployment`, `normalizeDeploymentDetail`, `normalizeDeploymentList` |
+| `auto-imports/functions.ts` | `normalizeInboxPreview`, `normalizePermissionStatus`, `normalizeTipamiPath`, `noteSecureKey`, `observeMenuSections` |
+| `auto-imports/functions.ts` | `offerAlertPlatform`, `onNativeLanguageChange`, `onNativeReopen`, `onNativeSessionChange`, `openCoopPassCheckout` |
+| `auto-imports/functions.ts` | `openDesktopRoute`, `openDesktopSettingsWindow`, `openGlobalSearch`, `openMacPermissionSettings`, `openProject` |
+| `auto-imports/functions.ts` | `openReorderBasket`, `openTerminalSession`, `optionPriceLabel`, `orderChangeHandlers`, `othersInGroup`, `pageControls` |
+| `auto-imports/functions.ts` | `pageLocale`, `palettePresetFor`, `parseDashboardDate`, `parseInboxSender`, `parseStored`, `patch`, `pauseToast`, `payoutFor` |
+| `auto-imports/functions.ts` | `personPath`, `placeFacts`, `placeHandlers`, `placePath`, `planRecoveryRestore`, `pollDelay`, `popularDishIds`, `post` |
 | `auto-imports/functions.ts` | `prefersReducedSplashMotion`, `previewDeploymentRollback`, `printCurrentPage`, `projectLocation`, `protectRecoveryPoint` |
 | `auto-imports/functions.ts` | `publicApplicationUrl`, `pushBuilderHistory`, `pushToast`, `put`, `qrDataUri`, `rateHandlers`, `ratingBars` |
 | `auto-imports/functions.ts` | `readActiveCartBadge`, `readAllActiveCarts`, `readEveryPage`, `readNativeCartCount`, `readNativeRegions` |
@@ -187,16 +187,17 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/models.ts` + ORM proxies | `Subscriber`, `SubscriberEmail`, `Subscription`, `SurplusBag`, `SurplusReservationDetails`, `Tab`, `Table`, `Tag` |
 | `auto-imports/models.ts` + ORM proxies | `TaxRate`, `Team`, `TeamInvitation`, `TeamMember`, `Transaction`, `UsageEvent`, `User`, `WaitlistEntry` |
 | `auto-imports/models.ts` + ORM proxies | `WaitlistProduct`, `WaitlistRestaurant`, `Websocket` |
-| `auto-imports/jobs.ts` | `AnnounceKitchenOrders`, `ClearOldPersonalData`, `DeliverWebhookJob`, `DispatchAbandonedCartRecoveryJob` |
-| `auto-imports/jobs.ts` | `DispatchPredictiveDelivery`, `EscalateUnacknowledgedOrders`, `ExampleJob`, `ExampleTwoJob`, `ExpireDeliveryOffer` |
-| `auto-imports/jobs.ts` | `ExpireWalletCheckout`, `GenerateStoragePreviewJob`, `Inspire`, `MaintainSqliteDatabase`, `OptimizeStorageImageJob` |
-| `auto-imports/jobs.ts` | `PruneAnalyticsEventsJob`, `PruneModelsJob`, `PruneOldRecords`, `PruneQuarantinedFilesJob`, `PruneQueryLogsJob` |
-| `auto-imports/jobs.ts` | `PruneRetainedDataJob`, `PublishRecurringSurplusBags`, `PublishScheduledPagesJob`, `PurgeCdnJob`, `PushOrderActivity` |
-| `auto-imports/jobs.ts` | `ReconcileCourierTransfers`, `ReconcileDeliveryCancellation`, `ReconcileDineShareRefund`, `ReconcileOrderIssueRefund` |
-| `auto-imports/jobs.ts` | `ReconcileWalletTransfer`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob`, `ResumeSleepingWorkflowsJob`, `RewardDeliveredOrder` |
-| `auto-imports/jobs.ts` | `RollCsaBoxes`, `RollupDailyAnalyticsJob`, `RunMarketplaceHousekeeping`, `ScanStagedUploadJob`, `ScanStorageFileJob` |
-| `auto-imports/jobs.ts` | `SendCampaignJob`, `SendCourierOfferPush`, `SendEmailJob`, `SendKitchenEscalation`, `SendKitchenOrderPush`, `SendMagicLinkJob` |
-| `auto-imports/jobs.ts` | `SendNotificationJob`, `SendPasswordResetEmailJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
+| `auto-imports/jobs.ts` | `AnnounceKitchenOrders`, `CleanupAbandonedCartsJob`, `ClearOldPersonalData`, `DeliverWebhookJob` |
+| `auto-imports/jobs.ts` | `DispatchAbandonedCartRecoveryJob`, `DispatchPredictiveDelivery`, `EscalateUnacknowledgedOrders`, `ExampleJob`, `ExampleTwoJob` |
+| `auto-imports/jobs.ts` | `ExpireDeliveryOffer`, `ExpireWalletCheckout`, `GenerateStoragePreviewJob`, `Inspire`, `MaintainSqliteDatabase` |
+| `auto-imports/jobs.ts` | `OptimizeStorageImageJob`, `PruneAnalyticsEventsJob`, `PruneModelsJob`, `PruneOldRecords`, `PruneQuarantinedFilesJob` |
+| `auto-imports/jobs.ts` | `PruneQueryLogsJob`, `PruneRetainedDataJob`, `PublishRecurringSurplusBags`, `PublishScheduledPagesJob`, `PurgeCdnJob` |
+| `auto-imports/jobs.ts` | `PushOrderActivity`, `ReconcileCourierTransfers`, `ReconcileDeliveryCancellation`, `ReconcileDineShareRefund` |
+| `auto-imports/jobs.ts` | `ReconcileOrderIssueRefund`, `ReconcileWalletTransfer`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob`, `ReleaseStaleUpsellsJob` |
+| `auto-imports/jobs.ts` | `ResumeSleepingWorkflowsJob`, `RetryUnconfirmedRefundsJob`, `RewardDeliveredOrder`, `RollCsaBoxes`, `RollupDailyAnalyticsJob` |
+| `auto-imports/jobs.ts` | `RunMarketplaceHousekeeping`, `ScanStagedUploadJob`, `ScanStorageFileJob`, `SendCampaignJob`, `SendCourierOfferPush` |
+| `auto-imports/jobs.ts` | `SendEmailJob`, `SendKitchenEscalation`, `SendKitchenOrderPush`, `SendMagicLinkJob`, `SendNotificationJob` |
+| `auto-imports/jobs.ts` | `SendPasswordResetEmailJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
 | `auto-imports/controllers.ts` | `ComingSoonController`, `QueryController` |
 
 Platform globals keep their built-in meaning. Import colliding app exports explicitly.

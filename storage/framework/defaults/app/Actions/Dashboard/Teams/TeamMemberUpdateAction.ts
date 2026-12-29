@@ -29,9 +29,9 @@ export default new Action({
     const changedBy = await resolveTeamEventActorId(request)
     // What the member was, for the feed row written once the change commits.
     let before: { userId: number, role: string, status: string } | null = null
+
     try {
-      const outcome = await db.transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      const outcome = await db.transaction(async (trx) => {
         /*
          * Lock the member for the rest of this transaction, then decide.
          *
@@ -76,7 +76,7 @@ export default new Action({
         const status = input.status === undefined ? String(member.status) : String(input.status).trim().toLowerCase()
         if (!role)
           return response.json({ message: 'Choose a valid member role.' }, 422)
-        if (!['active', 'suspended'].includes(status))
+        if (status !== 'active' && status !== 'suspended')
           return response.json({ message: 'Choose a valid member status.' }, 422)
 
         // The owner predicate stays as a second line of defence; under the
@@ -93,6 +93,7 @@ export default new Action({
         before = { userId: Number(member.user_id), role: String(member.role), status: String(member.status) }
         const roleChanged = before.role !== role
         const statusChanged = before.status !== status
+
         if (roleChanged || statusChanged) {
           announceTeamEvent('team:member-updated', {
             teamId,
@@ -103,6 +104,7 @@ export default new Action({
             by: changedBy,
           })
         }
+
         if (roleChanged) {
           announceTeamEvent('team:member-role-changed', {
             teamId,
@@ -112,6 +114,7 @@ export default new Action({
             changedBy,
           })
         }
+
         return { member: { id: memberId, role, status } }
       })
       if (!(outcome instanceof Response) && before) {
@@ -121,6 +124,7 @@ export default new Action({
           changes.role = { from: was.role, to: outcome.member.role }
         if (was.status !== outcome.member.status)
           changes.status = { from: was.status, to: outcome.member.status }
+
         if (Object.keys(changes).length > 0) {
           await logActivity({
             type: 'team.member_updated',
@@ -132,6 +136,7 @@ export default new Action({
           })
         }
       }
+
       return outcome
     }
     catch (error) {
