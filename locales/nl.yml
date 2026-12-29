@@ -4359,3 +4359,13 @@ password_reset:
   mail_action: "Nieuw wachtwoord kiezen"
   mail_expires: "De link werkt één keer, de komende {minutes} minuten."
   mail_ignore: "Heb jij dit niet aangevraagd? Negeer deze mail dan. Je wachtwoord blijft hetzelfde."
+
+password_change:
+  title: "Kies een nieuw wachtwoord"
+  intro: "Kies een wachtwoord dat alleen jij kent voordat je verdergaat."
+  current_password: "Huidig wachtwoord"
+  same_as_current: "Kies een ander wachtwoord dan je huidige."
+  wrong_current: "Je huidige wachtwoord klopt niet."
+  saved: "Je nieuwe wachtwoord is opgeslagen. Andere apparaten zijn uitgelogd."
+  continue: "Doorgaan"
+  signed_in_as: "Ingelogd als {email}."

@@ -4359,3 +4359,13 @@ password_reset:
   mail_action: "Neues Passwort wählen"
   mail_expires: "Der Link gilt einmal, in den nächsten {minutes} Minuten."
   mail_ignore: "Das warst nicht du? Dann ignoriere diese Mail. Dein Passwort bleibt gleich."
+
+password_change:
+  title: "Neues Passwort wählen"
+  intro: "Wähle ein Passwort, das nur du kennst, bevor du fortfährst."
+  current_password: "Aktuelles Passwort"
+  same_as_current: "Wähle ein anderes Passwort als dein aktuelles."
+  wrong_current: "Dein aktuelles Passwort stimmt nicht."
+  saved: "Dein neues Passwort ist gespeichert. Andere Geräte wurden abgemeldet."
+  continue: "Weiter"
+  signed_in_as: "Angemeldet als {email}."

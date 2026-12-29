@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { refreshDatabase } from '../support/database'
 import { templatePage } from '../support/template-page'
 
@@ -114,6 +114,61 @@ describe('an account with two-factor sign-in', () => {
     press(/^Verify$/)
     await until(() => heading(/Ada/), 'the account')
     expect(button(/Sign out/)).toBeDefined()
+  })
+
+  test('routes to /password/change when an operator-provisioned password must be replaced', async () => {
+    const replaced: string[] = []
+    const spy = spyOn(window.location, 'replace').mockImplementation((url: string | URL) => { replaced.push(String(url)) })
+    try {
+      const calls = server(url => url === '/login'
+        ? Response.json({ access_token: 'temp-token', user: ada, password_change_required: true })
+        : undefined)
+      await page('account.stx', '/account?next=%2Fadmin')
+      await signIn()
+      await until(() => replaced.length === 1, 'the password change redirect')
+      expect(replaced).toEqual(['/password/change?next=%2Fadmin'])
+      expect(calls.some(call => call.url === '/api/account/link')).toBe(false)
+      expect(localStorage.getItem('tipami.auth')).toMatch(/^signed-in:/)
+    }
+    finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('password/change lets a signed-in user replace a temporary password and continue', async () => {
+    const replaced: string[] = []
+    const spy = spyOn(window.location, 'replace').mockImplementation((url: string | URL) => { replaced.push(String(url)) })
+    try {
+      const calls = answers((url, init) => {
+        if (url === '/me')
+          return Response.json({ id: 1, name: 'Ada', email: 'ada@example.test', password_change_required_at: '2026-12-29 10:00:00' })
+        if (url === '/me/password' && init?.method === 'PUT')
+          return Response.json({ message: 'Your password was changed.' })
+        if (url === '/api/account/link' && init?.method === 'POST')
+          return Response.json({ data: {} })
+        return undefined
+      })
+      await page('password/change.stx', '/password/change?next=%2Fadmin')
+      await until(() => all('main input[name="current_password"]').length === 1, 'the password change form')
+      type(all('main input[name="current_password"]')[0], 'temporary-pass-123')
+      type(all('main input[name="password"]')[0], 'permanent-pass-456')
+      type(all('main input[name="password_confirmation"]')[0], 'permanent-pass-456')
+      await settle()
+      all('main form button[type="submit"]')[0]!.click()
+      await until(() => shown(/Your new password is saved/), 'the saved confirmation')
+      expect(calls.find(call => call.url === '/me/password')?.body).toEqual({
+        current_password: 'temporary-pass-123',
+        password: 'permanent-pass-456',
+        password_confirmation: 'permanent-pass-456',
+      })
+      expect(calls.some(call => call.url === '/api/account/link')).toBe(true)
+      press(/^Continue$/)
+      await until(() => replaced.length === 1, 'continue navigation')
+      expect(replaced).toEqual(['/admin'])
+    }
+    finally {
+      spy.mockRestore()
+    }
   })
 })
 

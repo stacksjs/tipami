@@ -251,6 +251,7 @@ declare global {
   const send: typeof autoImports.send
   const upload: typeof autoImports.upload
   const patch: typeof autoImports.patch
+  const put: typeof autoImports.put
   const discard: typeof autoImports.discard
   const apiGet: typeof autoImports.apiGet
   const csrfToken: typeof autoImports.csrfToken

@@ -24,7 +24,9 @@ export function isDemoAccount(email: unknown): boolean {
 
 /** The refusal for a signed-in demo account, or null for everybody else. */
 export async function refuseDemoAccount(request: unknown): Promise<Response | null> {
+  const req = request as { user?: () => Promise<{ id?: unknown } | null | undefined> } | null | undefined
   const signedIn = await optionalRequestUser(request as never).catch(() => null)
+    ?? (typeof req?.user === 'function' ? await req.user().catch(() => null) : null)
   if (!signedIn?.id)
     return null
 

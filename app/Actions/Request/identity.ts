@@ -77,5 +77,10 @@ async function userIdFromAccessToken(plain: string): Promise<number | null> {
   if (scopes.length > 0 && !scopes.includes('*') && !scopes.includes('api'))
     return null
 
-  return Number(token.userId)
+  const userId = Number(token.userId)
+  const { passwordChangePending } = await import('@stacksjs/auth/password-change')
+  if (await passwordChangePending(userId).catch(() => false))
+    return null
+
+  return userId
 }

@@ -778,8 +778,20 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
             }
             await Promise.all([reviewInvitation(), loadPublicHandle(token)])
           }
-          else
+          else {
             publicHandle.set('')
+            if (token) {
+              const meRes = await apiGet('/me', 'no-store').catch(() => null)
+              const meBody = meRes?.ok ? await meRes.json().catch(() => null) : null
+              if (meBody?.password_change_required_at) {
+                const target = nextPath
+                  ? `${accountPrefix}/password/change?next=${encodeURIComponent(nextPath)}`
+                  : `${accountPrefix}/password/change`
+                navigate(target, { replace: true, reload: true })
+                return
+              }
+            }
+          }
         }
         catch {
           // The form is for somebody the server says is not signed in. This is not that answer.
@@ -873,6 +885,8 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
 
           if (askForTwoFactor(payload))
             return
+          if (await routePasswordChange(payload))
+            return
           const registeredNow = mode() === 'register'
           await establishAccount(payload.access_token)
           if (registeredNow && !nextPath)
@@ -929,6 +943,8 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
           const response = await send('/verify-two-factor-login', { challenge_token: twoFactorChallenge(), code })
           const payload = await response.json().catch(() => ({}))
           if (response.ok && payload.access_token) {
+            if (await routePasswordChange(payload))
+              return
             await establishAccount(payload.access_token)
             leaveTwoFactor()
             await enterAccount()
@@ -950,6 +966,21 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
         }
       }
 
+      /** An account whose password someone else set must choose its own before anything else. */
+      async function routePasswordChange(answer: { access_token?: string, password_change_required?: boolean }): Promise<boolean> {
+        if (!answer.password_change_required || !answer.access_token)
+          return false
+        await setAuthToken(answer.access_token)
+        forgetMe()
+        password.set('')
+        leaveTwoFactor()
+        const target = nextPath
+          ? `${accountPrefix}/password/change?next=${encodeURIComponent(nextPath)}`
+          : `${accountPrefix}/password/change`
+        navigate(target, { replace: true, reload: true })
+        return true
+      }
+
       async function establishAccount(token: string) {
         await setAuthToken(token)
         forgetMe()
@@ -966,6 +997,8 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
             const payload = await response.json().catch(() => ({}))
             if (!response.ok || !(payload.access_token || payload.challenge_token))
               throw new Error('Social sign-in handoff was refused')
+            if (await routePasswordChange(payload))
+              return
             if (!askForTwoFactor(payload))
               await establishAccount(payload.access_token)
           }

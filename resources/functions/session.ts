@@ -297,6 +297,18 @@ export async function patch(url: string, body?: unknown): Promise<Response> {
   })
 }
 
+/** PUT JSON, with the same tokens. */
+export async function put(url: string, body?: unknown): Promise<Response> {
+  const headers = await writeHeaders()
+  headers['Content-Type'] = 'application/json'
+  return fetch(url, {
+    method: 'PUT',
+    headers,
+    credentials: 'same-origin',
+    body: JSON.stringify(body ?? {}),
+  })
+}
+
 /** DELETE, with the same tokens. */
 export async function discard(url: string, body?: unknown): Promise<Response> {
   const headers = await writeHeaders()

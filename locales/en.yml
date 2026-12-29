@@ -4362,3 +4362,13 @@ password_reset:
   mail_action: "Choose a new password"
   mail_expires: "The link works once, for the next {minutes} minutes."
   mail_ignore: "You did not ask for this? Then ignore this mail. Your password stays the same."
+
+password_change:
+  title: "Choose a new password"
+  intro: "Pick a password only you know before continuing."
+  current_password: "Current password"
+  same_as_current: "Choose a password different from your current one."
+  wrong_current: "Your current password is not right."
+  saved: "Your new password is saved. Other devices were signed out."
+  continue: "Continue"
+  signed_in_as: "Signed in as {email}."
