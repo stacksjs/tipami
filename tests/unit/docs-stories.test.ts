@@ -259,4 +259,67 @@ describe('docs screenshot config routes', () => {
     expect(entry?.profiles).toEqual(['customer'])
     expect(entry?.waitFor).toBe('main form')
   })
+
+  test('authenticated screenshot profiles set the HttpOnly auth-token cookie and signed-in marker', async () => {
+    const cdpCalls: Array<{ method: string, params?: Record<string, unknown> }> = []
+    const evaluated: string[] = []
+    const navigated: string[] = []
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/api/csrf')) {
+        return new Response(null, {
+          status: 204,
+          headers: { 'set-cookie': 'X-CSRF-Token=fixture-csrf; Path=/' },
+        })
+      }
+      if (url.endsWith('/login')) {
+        return Response.json({ access_token: 'fixture-customer-token' })
+      }
+      throw new Error(`Unexpected fetch in screenshot profile test: ${url}`)
+    })
+
+    try {
+      const order: string[] = []
+      const fakeView = {
+        async cdp(method: string, params?: Record<string, unknown>) {
+          order.push(`cdp:${method}`)
+          cdpCalls.push({ method, params })
+        },
+        async navigate(url: string) {
+          order.push('navigate')
+          navigated.push(url)
+        },
+        async evaluate(code: string) {
+          evaluated.push(code)
+        },
+      }
+      await screenshotConfig.profiles?.customer?.prepare?.({
+        view: fakeView as never,
+        baseUrl: screenshotConfig.baseUrl,
+        profile: 'customer',
+        viewport: { name: 'desktop', width: 1280, height: 800 },
+        page: { id: 'password-change', title: 'Change password', path: '/password/change', description: '', waitFor: 'main form' },
+      })
+
+      expect(order.indexOf('navigate')).toBeGreaterThanOrEqual(0)
+      expect(order.indexOf('cdp:Network.setCookie')).toBeGreaterThan(order.indexOf('navigate'))
+
+      expect(cdpCalls).toContainEqual({
+        method: 'Network.setCookie',
+        params: {
+          name: 'auth-token',
+          value: 'fixture-customer-token',
+          url: screenshotConfig.baseUrl,
+          path: '/',
+          httpOnly: true,
+          sameSite: 'Lax',
+        },
+      })
+      expect(navigated.some(url => url.endsWith('/privacy'))).toBe(true)
+      expect(evaluated).toContain("localStorage.setItem('tipami.auth', \"signed-in:customer\")")
+    }
+    finally {
+      fetchSpy.mockRestore()
+    }
+  })
 })

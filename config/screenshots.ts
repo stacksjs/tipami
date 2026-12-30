@@ -62,17 +62,56 @@ async function accessToken(role: string): Promise<string> {
   throw new Error(`Demo ${role} sign-in exhausted rate-limit retries.`)
 }
 
+type CdpCapableView = ScreenshotContext['view'] & {
+  cdp?: (method: string, params?: Record<string, unknown>) => Promise<unknown>
+}
+
 function makeProfile(role: string | null) {
   let prepared = false
   return {
     async prepare({ view }: ScreenshotContext): Promise<void> {
       if (prepared)
         return
+
+      const cdpView = view as CdpCapableView
       await view.navigate(`${baseUrl}/privacy`)
       await view.evaluate('localStorage.clear()')
+
       if (role) {
         const token = await accessToken(role)
-        await view.evaluate(`localStorage.setItem('tipami.auth', ${JSON.stringify(token)})`)
+        if (typeof cdpView.cdp === 'function') {
+          await cdpView.cdp('Network.setCookie', {
+            name: 'auth-token',
+            value: token,
+            url: baseUrl,
+            path: '/',
+            httpOnly: true,
+            sameSite: 'Lax',
+          })
+        }
+        else {
+          await view.evaluate(`(async () => {
+            await fetch('/api/csrf', { credentials: 'same-origin' });
+            const m = document.cookie.match(/(?:^|;\\s*)X-CSRF-Token=([^;]+)/);
+            const csrf = m ? decodeURIComponent(m[1]) : '';
+            const res = await fetch('/login', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+              },
+              body: ${JSON.stringify(JSON.stringify({ email: ACCOUNTS[role], password: DEMO_PASSWORD }))},
+            });
+            if (!res.ok)
+              throw new Error('Browser sign-in failed: ' + res.status);
+          })()`)
+        }
+        await view.evaluate(`localStorage.setItem('tipami.auth', ${JSON.stringify(`signed-in:${role}`)})`)
+      }
+      else if (typeof cdpView.cdp === 'function') {
+        await cdpView.cdp('Network.clearBrowserCookies')
       }
       prepared = true
     },
