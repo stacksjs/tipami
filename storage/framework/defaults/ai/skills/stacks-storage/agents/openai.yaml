@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Storage"
-  short_description: "File storage - Storage facade, local/S3 disks, UploadedFile, checksums, MIME, signed URLs, zip/glob."

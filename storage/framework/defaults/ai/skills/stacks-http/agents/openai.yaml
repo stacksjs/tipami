@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks HTTP"
-  short_description: "HTTP status codes, bounded fetch, transfer diagnostics, outbound Httx requests, transport fakes."

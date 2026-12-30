@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Debugbar"
-  short_description: "Dev request inspection - debug messages, timeline measures, custom collectors, Sign-in-as."

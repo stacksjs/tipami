@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Browser Extension"
-  short_description: "Scaffolding, building, or packaging MV3 browser extensions or shipping rules/scripts to WKWebView."

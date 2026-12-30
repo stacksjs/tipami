@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Investigate"
-  short_description: "Debugging bugs, test failures, flakes, or slowness."

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { existsSync } from 'node:fs'
+import { defaultsPath } from '@stacksjs/path'
 import { makeHash, verifyHash } from '@stacksjs/security'
 import { isDemoAccount, withoutDemoAccounts } from '../../app/Actions/Account/demo-account-guard'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
@@ -72,7 +73,7 @@ describe('a shared demo account', () => {
     ]
     const demo = person('amma@tipami.test')
     for (const name of actions) {
-      expect(existsSync(`storage/framework/defaults/app/Actions/${name}Action.ts`), name).toBe(true)
+      expect(existsSync(defaultsPath(`app/Actions/${name}Action.ts`)), name).toBe(true)
       const { default: action } = await import(`../../app/Actions/${name}Action`)
       expect((await action.handle(requestAs(demo)) as Response).status, name).toBe(403)
     }

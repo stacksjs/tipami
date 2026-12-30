@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Build"
-  short_description: "Building component libraries, CLI binaries, server Docker images, docs, or framework core packages."

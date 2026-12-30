@@ -1,5 +1,0 @@
-interface:
-  display_name: "Stacks Marketing Schema"
-  short_description: "Add, fix, or optimize schema markup and structured data on their site."
-policy:
-  allow_implicit_invocation: false

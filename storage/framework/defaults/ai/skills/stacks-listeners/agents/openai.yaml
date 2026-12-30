@@ -1,5 +1,0 @@
-interface:
-  display_name: "Stacks Listeners"
-  short_description: "Event listeners in app/Listeners/."
-policy:
-  allow_implicit_invocation: false

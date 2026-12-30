@@ -1,6 +1,0 @@
-@extends('layouts/guest')
-
-@section('content')
-@title('Reset Password - Stacks Admin Panel')
-<ResetPasswordDashboard />
-@endsection

@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Payments"
-  short_description: "Payment drivers, charges, subscriptions, checkout, Stripe billing/metered/Connect, webhooks."

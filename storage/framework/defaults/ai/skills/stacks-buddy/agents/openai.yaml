@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Buddy"
-  short_description: "Buddy CLI commands, flags, make:* scaffolding, dev/build/deploy/env/DNS/mail workflows, and custom commands."

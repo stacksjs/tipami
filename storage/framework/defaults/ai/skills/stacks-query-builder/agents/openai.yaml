@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Query Builder"
-  short_description: "Fluent SQL query construction and query builder configuration."

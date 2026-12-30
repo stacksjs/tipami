@@ -1,6 +1,0 @@
-@extends('layouts/guest')
-
-@section('content')
-@title('Login - Stacks Admin Panel')
-<LoginDashboard dashboard="true" />
-@endsection

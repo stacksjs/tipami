@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Socials"
-  short_description: "Social sign-in (Apple/OAuth/PKCE/2FA handoff) and named social publishing drivers."

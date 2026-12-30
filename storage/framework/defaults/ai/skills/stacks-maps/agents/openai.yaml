@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Maps"
-  short_description: "Geocoding, address typeahead, reverse geocoding, and delivery verification (MapsHQ, Nominatim, Photon)."

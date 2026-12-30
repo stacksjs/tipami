@@ -177,3 +177,7 @@ storage/framework/core/defaults/*
 # Local test databases and incremental compiler state.
 /storage/framework/testing/*.sqlite*
 /tsconfig.tsbuildinfo
+
+# The framework defaults: a link to node_modules/@stacksjs/defaults, made on
+# boot. `buddy publish:defaults` replaces it with a copy you commit instead.
+/storage/framework/defaults

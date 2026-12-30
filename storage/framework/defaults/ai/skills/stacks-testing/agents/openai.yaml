@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Testing"
-  short_description: "Writing/running tests - disposable SQLite/Postgres DBs, isolated processes, headless Chrome audits."

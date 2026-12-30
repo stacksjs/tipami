@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Codebase Design"
-  short_description: "Shaping deep module interfaces, choosing seams or traits vs helpers, and applying codebase-design vocabulary."

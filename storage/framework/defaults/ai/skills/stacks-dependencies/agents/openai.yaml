@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Dependencies"
-  short_description: "System/JS dependencies - Pantry, Bun workspaces, buddy-bot, and better-dx tooling rules."

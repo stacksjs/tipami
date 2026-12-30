@@ -1,4 +1,4 @@
-@extends('../../../storage/framework/defaults/views/dashboard/layouts/default.stx')
+@extends('../../../node_modules/@stacksjs/defaults/views/dashboard/layouts/default.stx')
 
 <script server>
 import { buttonVariantClasses } from '@stacksjs/defaults/functions/dashboard-button'

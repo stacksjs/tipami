@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Features"
-  short_description: "Installing/disabling optional Stacks bundles, checking model/migration/view gates, or choosing route bundles."

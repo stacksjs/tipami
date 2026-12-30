@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Database"
-  short_description: "Database connections, raw/typed SQL queries, seeding, and SQLite/Turso/MySQL/Postgres/DynamoDB setup."

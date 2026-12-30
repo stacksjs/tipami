@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Types"
-  short_description: "Framework TypeScript definitions - model, request, env, event, billing, and auto-imported global types."

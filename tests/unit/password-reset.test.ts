@@ -19,7 +19,7 @@ const EMAIL = 'ada@mail-reader.com'
 const sent = () => CaptureEmailDriver.all().filter(message => message.text?.includes('/reset-password#')) as unknown as Array<{ to: string, subject: string, text: string, html: string }>
 
 beforeAll(async () => {
-  await import('../../storage/framework/defaults/routes/auth')
+  await import('@stacksjs/defaults/routes/auth.ts')
 })
 beforeEach(async () => {
   CaptureEmailDriver.clear()

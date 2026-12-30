@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Upstream"
-  short_description: "A bug lives in a dependency (stx, ts-css, router, query-builder, pantry)."

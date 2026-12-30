@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Pagination"
-  short_description: "Offset, simple, and cursor database pagination, pagination links, and UI controls."

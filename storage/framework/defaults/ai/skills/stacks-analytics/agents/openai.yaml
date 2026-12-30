@@ -1,3 +1,0 @@
-interface:
-  display_name: "Stacks Analytics"
-  short_description: "Web/product analytics - Fathom, Plausible, Google Analytics, self-hosted tracking scripts, and config."

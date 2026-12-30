@@ -13,7 +13,7 @@ const database = refreshDatabase()
 beforeAll(async () => {
   // The framework's email bundle, which the storefront API mounts
   // (STACKS_DEFAULT_ROUTES in config/cloud.ts): it holds the confirm link.
-  await import('../../storage/framework/defaults/routes/email')
+  await import('@stacksjs/defaults/routes/email.ts')
 })
 
 function seedPlaces(count: number, extra: Record<string, unknown> = {}) {
