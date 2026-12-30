@@ -3508,6 +3508,7 @@ dine_out:
   reservation_not_found: "Reservation not found."
   reservation_not_cancellable: "This reservation can no longer be cancelled."
   reservation_invalid_name: "Enter the name for the reservation."
+  reservation_invalid_phone: "Enter a valid phone number or leave it blank."
   reservation_invalid_party: "Choose between 1 and 20 guests."
   reservation_invalid_date: "Choose a day within the next 60 days."
   reservation_invalid_time: "Choose one of the times shown."
@@ -4084,6 +4085,8 @@ replies:
   photo_upload_only: "Upload the photo here. Links to photos on other sites are not shown."
 
 reservations:
+  filter_date: "Filter by date"
+  load_more: "Show more reservations"
   title: "Table bookings"
   hint: "Everybody booked from today on."
   empty: "No tables are booked yet."
@@ -4401,3 +4404,18 @@ impersonation:
   role_courier: "Courier"
   role_customer: "Customer"
   role_demo_operator: "Demo operator"
+
+discovery_status:
+  up_to: "Up to {fee}"
+  outside_window: "Outside serving hours"
+  pins_failed: "Could not update the map. Try again."
+
+purchase_history:
+  older: "Show older orders"
+  older_failed: "Could not load older orders."
+  invalid_page: "This order history page is unavailable."
+  sold_out: "This rescue bag is sold out for today."
+  last_bag: "Only 1 bag left."
+  low_stock: "Only {count} bags left."
+  pickup_expired: "The pickup window has closed."
+  bag_quantity: "Choose a whole number of bags between 1 and 100."

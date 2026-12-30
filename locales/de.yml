@@ -3505,6 +3505,7 @@ dine_out:
   reservation_not_found: "Reservierung nicht gefunden."
   reservation_not_cancellable: "Diese Reservierung kann nicht mehr storniert werden."
   reservation_invalid_name: "Gib den Namen für die Reservierung ein."
+  reservation_invalid_phone: "Gib eine gültige Telefonnummer ein oder lass das Feld leer."
   reservation_invalid_party: "Wähle zwischen 1 und 20 Gästen."
   reservation_invalid_date: "Wähle einen Tag in den nächsten 60 Tagen."
   reservation_invalid_time: "Wähle eine der angezeigten Zeiten."
@@ -4081,6 +4082,8 @@ replies:
   photo_upload_only: "Lade das Foto hier hoch. Links zu Fotos auf anderen Websites werden nicht gezeigt."
 
 reservations:
+  filter_date: "Nach Datum filtern"
+  load_more: "Mehr Reservierungen anzeigen"
   title: "Tischreservierungen"
   hint: "Alle Reservierungen ab heute."
   empty: "Es sind noch keine Tische reserviert."
@@ -4398,3 +4401,18 @@ impersonation:
   role_courier: "Kurier"
   role_customer: "Kunde"
   role_demo_operator: "Demo-Betrieb"
+
+discovery_status:
+  up_to: "Bis {fee}"
+  outside_window: "Zurzeit nicht im Angebot"
+  pins_failed: "Die Karte konnte nicht aktualisiert werden. Versuche es erneut."
+
+purchase_history:
+  older: "Ältere Bestellungen anzeigen"
+  older_failed: "Ältere Bestellungen konnten nicht geladen werden."
+  invalid_page: "Diese Seite der Bestellungen ist nicht verfügbar."
+  sold_out: "Diese Rettertüte ist für heute ausverkauft."
+  last_bag: "Nur noch 1 Tüte verfügbar."
+  low_stock: "Nur noch {count} Tüten verfügbar."
+  pickup_expired: "Die Abholzeit ist vorbei."
+  bag_quantity: "Wähle eine ganze Zahl zwischen 1 und 100 für die Anzahl der Tüten."

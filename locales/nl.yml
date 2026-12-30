@@ -3505,6 +3505,7 @@ dine_out:
   reservation_not_found: "Reservering niet gevonden."
   reservation_not_cancellable: "Deze reservering kan niet meer worden geannuleerd."
   reservation_invalid_name: "Vul de naam voor de reservering in."
+  reservation_invalid_phone: "Vul een geldig telefoonnummer in of laat het veld leeg."
   reservation_invalid_party: "Kies tussen 1 en 20 gasten."
   reservation_invalid_date: "Kies een dag binnen de komende 60 dagen."
   reservation_invalid_time: "Kies een van de getoonde tijden."
@@ -4081,6 +4082,8 @@ replies:
   photo_upload_only: "Upload de foto hier. Links naar foto's op andere sites worden niet getoond."
 
 reservations:
+  filter_date: "Filter op datum"
+  load_more: "Meer reserveringen tonen"
   title: "Tafelreserveringen"
   hint: "Alle reserveringen vanaf vandaag."
   empty: "Er zijn nog geen tafels gereserveerd."
@@ -4398,3 +4401,18 @@ impersonation:
   role_courier: "Koerier"
   role_customer: "Klant"
   role_demo_operator: "Demo-beheerder"
+
+discovery_status:
+  up_to: "Tot en met {fee}"
+  outside_window: "Nu niet verkrijgbaar"
+  pins_failed: "De kaart kon niet worden bijgewerkt. Probeer het opnieuw."
+
+purchase_history:
+  older: "Oudere bestellingen tonen"
+  older_failed: "Oudere bestellingen laden is mislukt."
+  invalid_page: "Deze pagina met bestellingen is niet beschikbaar."
+  sold_out: "Dit verrassingspakket is voor vandaag uitverkocht."
+  last_bag: "Nog maar 1 pakket beschikbaar."
+  low_stock: "Nog maar {count} pakketten beschikbaar."
+  pickup_expired: "De afhaaltijd is voorbij."
+  bag_quantity: "Kies een geheel aantal pakketten tussen 1 en 100."
