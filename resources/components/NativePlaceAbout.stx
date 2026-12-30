@@ -42,7 +42,7 @@ function t(key: string, values?: InterpolationValues): string {
         <Text :text="dining()?.priceRange || ''" :class="ui.caption" />
       </View>
     </View>
-    <View :class="ui.row" class="border-b border-line">
+    <View :show="!!dining()?.paymentOptions?.length" :class="ui.row" class="border-b border-line">
       <Icon symbol="creditcard" class="h-4 w-4 text-fg-muted" />
       <View class="flex-1">
         <Text :text="t('dine_out.payment_options')" :class="ui.titleStrong" />
@@ -56,21 +56,21 @@ function t(key: string, values?: InterpolationValues): string {
         <Text :text="dining()?.cuisine || ''" :class="ui.caption" />
       </View>
     </View>
-    <View :class="ui.row" class="border-b border-line">
+    <View :show="!!dining()?.dressCode" :class="ui.row" class="border-b border-line">
       <Icon symbol="tshirt" class="h-4 w-4 text-fg-muted" />
       <View class="flex-1">
         <Text :text="t('dine_out.dress_code')" :class="ui.titleStrong" />
         <Text :text="dining()?.dressCode || ''" :class="ui.caption" />
       </View>
     </View>
-    <View :class="ui.row" class="border-b border-line">
+    <View :show="!!dining()?.diningStyle" :class="ui.row" class="border-b border-line">
       <Icon symbol="bell.fill" class="h-4 w-4 text-fg-muted" />
       <View class="flex-1">
         <Text :text="t('dine_out.dining_style')" :class="ui.titleStrong" />
         <Text :text="dining()?.diningStyle || ''" :class="ui.caption" />
       </View>
     </View>
-    <View :class="ui.row">
+    <View :show="!!dining()?.parking" :class="ui.row">
       <Icon symbol="parkingsign.circle" class="h-4 w-4 text-fg-muted" />
       <View class="flex-1">
         <Text :text="t('dine_out.parking')" :class="ui.titleStrong" />

@@ -1,6 +1,6 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
-import { createNativeApi, nativeCurrencySymbol, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
 import { clearNativeCartAccessory } from '../functions/native-cart-accessory'
@@ -14,6 +14,7 @@ interface HydratedNativeCart {
   businessName: string
   photo: string
   currency: string
+  itemCount: number
   pending: boolean
   placed: boolean
   removable: boolean
@@ -141,11 +142,13 @@ async function load() {
     entries = new Map(snapshots.map(({ slug, entry }) => [slug, entry]))
     carts.set(valid.map((entry) => {
       const info = hydrated[entry.slug]
+      const currency = info?.currency || entries.get(entry.slug)?.currency || index.find(row => row.slug === entry.slug)?.currency || ''
       return {
         slug: entry.slug,
         businessName: info?.name || entry.slug,
         photo: info?.photo || '',
-        currency: info?.currency || 'usd',
+        currency: /^[a-z]{3}$/i.test(currency) ? currency : '',
+        itemCount: entry.itemCount,
         pending: entry.attemptPending,
         placed: Boolean(entries.get(entry.slug)?.placed),
         removable: Boolean(entries.get(entry.slug)?.remove),
@@ -232,7 +235,8 @@ onMount(() => {
             <View class="flex-1 gap-0.5">
               <Text :text="cart.businessName" class="font-semibold text-[18px] text-fg" numberOfLines="1" />
               <Text :if="cart.pending" :text="cart.placed ? copy.t('checkout.order_placed') : copy.t('carts_screen.pending')" :class="ui.body" />
-              <Text :if="!cart.pending" :text="copy.t('carts_screen.subtotal_prefix') + ' ' + nativeMoney(cart.subtotalCents, nativeCurrencySymbol(cart.currency), copy.locale)" :class="ui.body" />
+              <Text :if="!cart.pending && !cart.currency" :text="cart.itemCount + ' ' + copy.t(cart.itemCount === 1 ? 'carts_screen.item_one' : 'carts_screen.item_many')" :class="ui.body" />
+              <Text :if="!cart.pending && cart.currency" :text="copy.t('carts_screen.subtotal_prefix') + ' ' + nativeMoney(cart.subtotalCents, cart.currency, copy.locale)" :class="ui.body" />
               <Text :show="cart.lineSummary" :text="cart.lineSummary" :class="ui.caption" numberOfLines="1" />
               <Text :show="!cart.pending && cart.statusNote" :text="cart.statusNote" :class="ui.caption" />
             </View>

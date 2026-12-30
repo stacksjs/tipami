@@ -326,7 +326,7 @@ export function nativeGroupOrder(page: NativeGroupPage) {
     groupLastSent = theirs
     const lines = basketFromGroup(myGroupLines(current))
     cart.set(lines)
-    void checkout().saveBasket(lines).catch(() => {})
+    void checkout().saveBasket(lines, [], current.business.currency).catch(() => {})
   }
 
   /**

@@ -1,4 +1,5 @@
 <script client lang="ts">
+import { discoveryEta, laterDishes } from '../../app/Shared/discovery-search'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { BusinessResult, BusinessSearchPage } from '../../app/Actions/Business/search'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
@@ -6,9 +7,8 @@ import {
   NATIVE_CATEGORIES,
   createNativeApi,
   nativeCurrencySymbol,
-  nativeDeliveryFee,
+  nativeMoney,
   nativeDistance,
-  nativeEta,
   nativeImageUrl,
   nativeOpenLabel,
   nativePriceTier,
@@ -137,11 +137,15 @@ function deliveryLine(place: BusinessResult): string {
   if (!place.isPartner || place.ordersPaused)
     return ''
   const parts: string[] = []
-  const eta = nativeEta(place)
-  if (place.offersDelivery)
-    parts.push(eta ? [copy.t('tracking.minutes_range', eta), nativeDeliveryFee(place.distanceMeters, currencyFor(place), copy.locale)].join(' · ') : copy.t('order.delivery'))
+  const eta = discoveryEta(place)
+  if (place.offersDelivery) {
+    const fee = place.deliveryFeeCents
+    parts.push(eta && place.estimateMode === 'delivery' && fee != null
+      ? [copy.t('tracking.minutes_range', eta), nativeMoney(fee, currencyFor(place), copy.locale)].join(' · ')
+      : copy.t('order.delivery'))
+  }
   if (place.offersPickup)
-    parts.push(copy.t('order.pickup'))
+    parts.push(eta && place.estimateMode === 'pickup' ? copy.t('order.pickup') + ' ' + copy.t('tracking.minutes_range', eta) : copy.t('order.pickup'))
   if (place.offersDineIn)
     parts.push(copy.t('order.dine_in'))
   return parts.join(' · ')
@@ -662,6 +666,7 @@ onMount(() => {
               <Text :text="nativeOpenLabel(place, copy.t)" :class="place.openState === 'open' ? ui.openBadge : ui.closedBadge" />
               <Text :show="nativeDistance(place.distanceMeters, currencyFor(place), copy.locale)" :text="nativeDistance(place.distanceMeters, currencyFor(place), copy.locale)" :class="ui.caption" />
             </View>
+            <Text :show="laterDishes(place)" :text="laterDishes(place) + ' · ' + copy.t('discovery_status.outside_window')" :class="ui.caption" />
             <Text :show="deliveryLine(place)" :text="deliveryLine(place)" class="mt-0.5 font-medium text-[13px] text-fg" />
             <View :show="place.localsRecommended || Number(place.activeSurplusCount || 0) > 0" class="flex-row flex-wrap gap-1.5 mt-1">
               <LocalsSealBadge :show="place.localsRecommended" :label="copy.t('tipami_features.locals_seal')" />

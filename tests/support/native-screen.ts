@@ -1,5 +1,28 @@
-import type { NativeScreenOptions } from '@stacksjs/stx/native/testing'
+import type { NativeNode, NativeScreenOptions } from '@stacksjs/stx/native/testing'
+import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen as mount, status } from '@stacksjs/stx/native/testing'
+
+/**
+ * Compile each Tipami route once per suite. Only the code is shared, so
+ * every mount still gets a fresh JS context, storage and Craft bridge.
+ */
+export function createScreenLoader() {
+  const bundles = new Map<string, Promise<string>>()
+  return (name: string, minify = false) => {
+    const key = minify ? `${name}.min` : name
+    let code = bundles.get(key)
+    if (!code) {
+      code = compileNativeBundle({
+        screens: { [name]: `resources/native/${name}.stx` },
+        initialScreen: name,
+        root: process.cwd(),
+        minify,
+      }).then(bundle => bundle.code)
+      bundles.set(key, code)
+    }
+    return code
+  }
+}
 
 /** Supply the same double-submit cookie as Tipami's API to screens with a fixture backend. */
 export function mountNativeScreen(code: string, name: string, options: NativeScreenOptions = {}) {
@@ -23,7 +46,7 @@ export function isNativeVisible(screen: ReturnType<typeof mountNativeScreen>, id
   while (node) {
     if (node.style.display === 'none')
       return false
-    const child = node
+    const child: NativeNode = node
     node = nodes.find(parent => parent.children.includes(child))
   }
   return true

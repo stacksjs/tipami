@@ -81,6 +81,8 @@ let reviewSequence = 0
 const error = state('')
 const extras = state<NativeCheckoutExtras>({ ...NO_CHECKOUT_EXTRAS })
 const tipPercent = state(0)
+const deliveryPolicy = state<Menu['passConfig'] | null>(null)
+const tipLocked = derived(() => Boolean(extras().autonomousDelivery && deliveryPolicy()?.zeroTipWhenMatched !== false))
 const tipEditing = state(false)
 const tipDraft = state('')
 const tipError = state('')
@@ -150,6 +152,8 @@ const pinRegion = derived(() => {
   return point ? { center: point, span: { latitudeDelta: 0.003, longitudeDelta: 0.003 } } : undefined
 })
 const days = derived(() => times()?.days ?? [])
+const scheduleRequired = derived(() => fulfilment() !== 'dine_in' && !scheduledFor()
+  && (times()?.state === 'closed' || (!times() && Boolean(shop()?.kitchenPausedUntil))))
 const slots = derived(() => days().find(day => day.date === scheduleDay())?.slots ?? [])
 const scheduleScrollTarget = derived(() => {
   const saved = scheduledFor()
@@ -272,6 +276,11 @@ async function load() {
       useGroup(shared)
     const business: Menu['business'] = menu.body.data.business
     shop.set(business)
+    deliveryPolicy.set(menu.body.data.passConfig ?? null)
+    if (!deliveryPolicy()?.autonomousDeliveryEnabled)
+      setExtra('autonomousDelivery', false)
+    else if (tipLocked())
+      clearCourierTip()
     fulfilment.set(tableCode() && business.offersDineIn
       ? 'dine_in'
       : routedFulfilment === 'delivery' && business.offersDelivery
@@ -507,7 +516,7 @@ function setExtra<K extends keyof NativeCheckoutExtras>(field: K, value: NativeC
 /** The extras as the order sends them, for the draft being reviewed. */
 function extraFields(draft: Pick<NativeOrderDraft, 'fulfilment' | 'scheduledFor'>): Partial<NativeOrderDraft> {
   const typed = { deliveryInstructions: instructions(), contactPhone: contactPhone(), giftMessage: giftMessage(), giftRecipient: giftRecipient(), promoCode: promoCode() }
-  return checkoutExtraFields(draft.fulfilment, Boolean(draft.scheduledFor), { ...extras(), ...typed }, STORE_TIP_CENTS)
+  return checkoutExtraFields(draft.fulfilment, Boolean(draft.scheduledFor), { ...extras(), ...typed }, STORE_TIP_CENTS, deliveryPolicy()?.zeroTipWhenMatched !== false)
 }
 
 /** A tip or kitchen tip changed on the review: ask for the total again with it. */
@@ -533,8 +542,22 @@ async function requote() {
   }
 }
 
+function clearCourierTip() {
+  cancelTip()
+  tipPercent.set(0)
+  setExtra('tipCents', 0)
+}
+
+function toggleAutonomous() {
+  if (busy() || !deliveryPolicy()?.autonomousDeliveryEnabled)
+    return
+  setExtra('autonomousDelivery', !extras().autonomousDelivery)
+  if (tipLocked())
+    clearCourierTip()
+}
+
 function chooseTip(percent: number) {
-  if (reviewLocked())
+  if (reviewLocked() || tipLocked())
     return
   // Pressing the chosen one again takes the tip off, as on the site.
   const next = tipPercent() === percent ? 0 : percent
@@ -545,7 +568,7 @@ function chooseTip(percent: number) {
 }
 
 function editTip() {
-  if (reviewLocked())
+  if (reviewLocked() || tipLocked())
     return
   tipDraft.set(customTip() ? String((extras().tipCents / 100).toFixed(2)) : '')
   tipError.set('')
@@ -560,7 +583,7 @@ function cancelTip() {
 
 /** A tip in money rather than a share, checked the way the site checks it. */
 function saveTip() {
-  if (reviewLocked())
+  if (reviewLocked() || tipLocked())
     return
   const cents = parseMoneyTextToCents(tipDraft())
   if (cents === null || cents > 50_000) {
@@ -643,7 +666,7 @@ async function toggleLoyaltyReward() {
 }
 
 async function review() {
-  if (!shop() || busy() || scheduling() || editingPins())
+  if (!shop() || busy() || scheduling() || editingPins() || shop()?.marketPaused || scheduleRequired())
     return
   busy.set(true)
   error.set('')
@@ -692,7 +715,7 @@ async function review() {
       handoff = session.table.label
     }
     // A tip is a share of the food, so it is worked out again for this basket.
-    if (tipPercent() > 0 && draft.fulfilment === 'delivery')
+    if (!tipLocked() && tipPercent() > 0 && draft.fulfilment === 'delivery')
       setExtra('tipCents', tipForPercent(basket().reduce((sum, line) => sum + line.unitCents * line.quantity, 0), tipPercent()))
     promoError.set('')
     await quoteDraft(owner, { ...draft, ...extraFields(draft) }, handoff)
@@ -1023,6 +1046,7 @@ function resetCheckout() {
   checkout = nativeCheckout(api, craft, slug)
   paymentRecheckIndex = paymentRecheckDelays.length
   shop.set(null)
+  deliveryPolicy.set(null)
   basket.set([])
   reorderUnavailable.set([])
   times.set(null)
@@ -1299,13 +1323,13 @@ onMount(() => {
           <TextInput :class="ui.textarea" multiline="true" maxLength="500" :accessibilityLabel="copy.t('checkout.instructions_label')" :placeholder="copy.t('checkout.instructions_placeholder')" x-model="instructions" testID="native-checkout-instructions" />
           <TextInput :class="ui.input" keyboardType="phone-pad" maxLength="32" :accessibilityLabel="copy.t('checkout.phone_label')" :placeholder="copy.t('checkout.phone_add')" x-model="contactPhone" testID="native-checkout-phone" />
           <Text :class="ui.caption" :text="copy.t('checkout.phone_hint')" />
-          <Pressable :class="ui.row" class="bg-panel border border-line rounded-panel" :accessibilityState="{ checked: Boolean(extras().autonomousDelivery) }" testID="native-checkout-autonomous" @click="setExtra('autonomousDelivery', !extras().autonomousDelivery); if (extras().autonomousDelivery) { tipPercent.set(0); setExtra('tipCents', 0) }">
+          <Pressable :class="ui.row" class="bg-panel border border-line rounded-panel" :accessibilityState="{ checked: Boolean(extras().autonomousDelivery) }" testID="native-checkout-autonomous" :show="deliveryPolicy()?.autonomousDeliveryEnabled === true" :disabled="busy()" @click="toggleAutonomous()">
             <Icon symbol="car.fill" :class="ui.chevron" />
             <View class="flex-1 gap-0.5">
               <Text :class="ui.title" :text="copy.t('order_flow.autonomous_title')" />
-              <Text :class="ui.caption" :text="copy.t('order_flow.autonomous_sub')" />
+              <Text :show="deliveryPolicy()?.zeroTipWhenMatched !== false" :class="ui.caption" :text="copy.t('order_flow.autonomous_sub')" />
             </View>
-            <Text :text="extras().autonomousDelivery ? '✓' : 'Off'" class="font-semibold text-[14px]" :class="extras().autonomousDelivery ? 'text-success' : 'text-fg-soft'" />
+            <Text :text="extras().autonomousDelivery ? '✓' : copy.t('common.off')" class="font-semibold text-[14px]" :class="extras().autonomousDelivery ? 'text-success' : 'text-fg-soft'" />
           </Pressable>
         </View>
 
@@ -1340,7 +1364,10 @@ onMount(() => {
             <Text class="text-[15px] text-accent" :text="promoCode() === promo.code ? copy.t('checkout.promo_applied') : copy.t('checkout.promo_apply')" />
           </Pressable>
         </View>
-        <Button :class="ui.action" :disabled="busy() || scheduling() || editingPins()" :title="copy.t('native.checkout.review_total')" @click="review()" testID="native-quote-order" />
+        <Text :show="shop()?.marketPaused" :class="ui.caption" :text="copy.t('checkout.market_orders_paused')" />
+        <Text :show="!shop()?.marketPaused && shop()?.kitchenPausedUntil && scheduleRequired()" :class="ui.caption" :text="copy.t('checkout.kitchen_paused', { business: shop()?.name || '' })" />
+        <Text :show="scheduleRequired() && !times()" :class="ui.caption" :text="copy.t('checkout.no_order_times')" />
+        <Button :class="ui.action" :disabled="busy() || scheduling() || editingPins() || shop()?.marketPaused || scheduleRequired()" :title="copy.t('native.checkout.review_total')" @click="review()" testID="native-quote-order" />
       </View>
 
       <View :show="reviewing()" class="gap-3">
@@ -1377,9 +1404,9 @@ onMount(() => {
           </View>
         </View>
         <View :show="accepted()?.draft.fulfilment === 'delivery'" class="gap-2" testID="native-checkout-tip">
-          <Text :class="ui.titleStrong" :text="extras().autonomousDelivery ? copy.t('order_flow.tip_autonomous_zero', { amount: format(0) }) : copy.t('order_flow.tip_heading', { amount: format(extras().tipCents) })" />
-          <Text :class="ui.caption" :text="copy.t('checkout.tip_body')" />
-          <View class="flex-row flex-wrap gap-2">
+          <Text :class="ui.titleStrong" :text="tipLocked() ? copy.t('order_flow.tip_autonomous_zero', { amount: format(0) }) : copy.t('order_flow.tip_heading', { amount: format(extras().tipCents) })" />
+          <Text :show="!tipLocked()" :class="ui.caption" :text="copy.t('checkout.tip_body')" />
+          <View :show="!tipLocked()" class="flex-row flex-wrap gap-2">
             <Pressable
               :for="percent in tipPercents"
               :key="percent"
@@ -1395,7 +1422,7 @@ onMount(() => {
               <Text :class="customTip() ? ui.chipActiveText : ui.chipText" :text="customTip() ? format(extras().tipCents) + ' · ' + copy.t('checkout.tip_edit') : copy.t('checkout.tip_other')" />
             </Pressable>
           </View>
-          <View :show="tipEditing()" class="gap-2">
+          <View :show="!tipLocked() && tipEditing()" class="gap-2">
             <Text :class="ui.caption" :text="copy.t('checkout.tip_sheet_title')" />
             <TextInput :class="ui.input" keyboardType="decimal-pad" maxLength="8" :placeholder="currency() + '0.00'" :accessibilityLabel="copy.t('checkout.tip_sheet_title')" x-model="tipDraft" testID="native-checkout-tip-amount" />
             <Text accessibilityLiveRegion="polite" testID="native-checkout-tip-error" :show="tipError()" :text="tipError()" :class="ui.danger" />

@@ -19,7 +19,7 @@ const bundle = compileNativeBundle({
   root: process.cwd(),
 })
 
-async function openCart(value: typeof draft | typeof pending | Record<string, string>, refuseWrite = false) {
+async function openCart(value: (typeof draft & { currency?: string }) | typeof pending | Record<string, string>, refuseWrite = false, offline = false) {
   const screen = mountNativeScreen((await bundle).code, 'Carts', {
     platform: 'ios',
     appURL: origin,
@@ -37,13 +37,13 @@ async function openCart(value: typeof draft | typeof pending | Record<string, st
       if (refuseWrite && module === 'SecureStorage' && method === 'set' && args[0] === key)
         return false
     },
-    api: path => path.startsWith('/api/carts/hydrate')
+    api: path => !offline && path.startsWith('/api/carts/hydrate')
       ? { data: { 'a-shop': { name: 'Pizza House', currency: 'usd' } } }
       : { data: [] },
   })
   screen.appear()
   try {
-    await screen.waitFor(() => screen.texts().includes('Pizza House'), 'the merchant appears')
+    await screen.waitFor(() => screen.texts().includes(offline ? 'a-shop' : 'Pizza House'), 'the merchant appears')
   }
   catch (error) {
     screen.unmount()
@@ -51,6 +51,18 @@ async function openCart(value: typeof draft | typeof pending | Record<string, st
   }
   return screen
 }
+
+test.each(['eur', ''])('offline Carts keeps the saved currency or shows only the count (%s)', async (currency) => {
+  const screen = await openCart({ ...draft, currency }, false, true)
+  try {
+    const content = screen.texts().join(' ')
+    expect(content).not.toContain('$')
+    expect(content).toContain(currency ? '€16.00' : '2 items')
+  }
+  finally {
+    screen.unmount()
+  }
+}, 15_000)
 
 test('a pending native cart offers receipt recovery instead of removal', async () => {
   const screen = await openCart(pending)
@@ -142,12 +154,21 @@ test('a failed native cart read explains how to retry without discarding the sav
   }
 }, 15_000)
 
-test('Carts reopens a placed order after interruption until its tracking loads', async () => {
+test.each(['normal', 'false', 'throw'])('Carts reopens a placed order after interruption until its tracking loads (%s index write)', async (failure) => {
+  let refused = false
   const saved: Record<string, string> = {}
   const host = {
     secureStorage: {
       get: (name: string) => saved[name],
-      set(name: string, value: string) { saved[name] = value },
+      set(name: string, value: string) {
+        if (failure !== 'normal' && !refused && name === index && JSON.parse(saved[key]!).attempt) {
+          refused = true
+          if (failure === 'throw')
+            throw new Error('Index unavailable')
+          return false
+        }
+        saved[name] = value
+      },
     },
     crypto: { randomUUID: async () => '11111111-2222-4333-8444-555555555555' },
   }
@@ -165,11 +186,15 @@ test('Carts reopens a placed order after interruption until its tracking loads',
     },
   }
   const reopen = () => nativeCheckout({ origin, bindSession: async () => buyer }, host, 'a-shop')
-  await reopen().saveBasket([line])
+  await reopen().saveBasket([line], [], 'eur')
+  expect((await reopen().read()).currency).toBe('eur')
+  expect(JSON.parse(saved[index]!)[0].currency).toBe('eur')
   await reopen().place({ businessSlug: 'a-shop', fulfilment: 'pickup', lines: [line] }, 1600)
   expect((await reopen().read()).basket).toEqual([])
   expect(saved[index]).not.toContain(receipt.trackingToken)
   expect(await readNativeCartIndex(host.secureStorage, origin, buyer)).toMatchObject([{ slug: 'a-shop', itemCount: 0 }])
+  expect(refused).toBe(failure !== 'normal')
+  expect(JSON.parse(saved[index]!)[0]).toMatchObject({ itemCount: 0, recovery: true })
   const screen = await openCart(saved)
   try {
     expect(screen.bars.some(options => options.title === 'Carts')).toBe(true)

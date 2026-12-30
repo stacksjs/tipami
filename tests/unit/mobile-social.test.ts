@@ -1,14 +1,14 @@
 import type { NativeNode } from '@stacksjs/stx/native/testing'
 import { describe, expect, test } from 'bun:test'
-import { join } from 'node:path'
 import { loadMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
-import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
 import desktop from '../../config/desktop'
 import mobile from '../../config/mobile'
 import { SESSION_SNAPSHOT } from '../../resources/functions/native-api'
 import { expectReadableText } from '../support/native-contrast'
+import { createScreenLoader, mountNativeScreen } from '../support/native-screen'
+
+const loadScreen = createScreenLoader()
 
 describe('the native activity feed and profile', () => {
   const origin = 'https://tipami.example.invalid'
@@ -63,11 +63,7 @@ describe('the native activity feed and profile', () => {
   }
 
   test('Home shows who reviewed where and opens their profile', async () => {
-    const { code } = await compileNativeBundle({
-      screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
-      initialScreen: 'Home',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Home')
     const screen = mountNativeScreen(code, 'Home', {
       appURL: origin,
       apiBase: origin,
@@ -95,11 +91,7 @@ describe('the native activity feed and profile', () => {
   }, 75_000)
 
   test('a profile shows the person and their reviews, and following asks a guest to sign in', async () => {
-    const { code } = await compileNativeBundle({
-      screens: { Person: join(process.cwd(), 'resources/native/Person.stx') },
-      initialScreen: 'Person',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Person')
     const screen = mountNativeScreen(code, 'Person', {
       appURL: origin,
       apiBase: origin,
@@ -130,11 +122,7 @@ describe('the native activity feed and profile', () => {
   }, 75_000)
 
   test('a profile that is closed or missing says so', async () => {
-    const { code } = await compileNativeBundle({
-      screens: { Person: join(process.cwd(), 'resources/native/Person.stx') },
-      initialScreen: 'Person',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Person')
     const screen = mountNativeScreen(code, 'Person', {
       appURL: origin,
       apiBase: origin,
@@ -184,17 +172,9 @@ describe('the native community and own profile', () => {
     }
   }
 
-  async function placeBundle() {
-    return (await compileNativeBundle({
-      screens: { Place: join(process.cwd(), 'resources/native/Place.stx') },
-      initialScreen: 'Place',
-      root: process.cwd(),
-    })).code
-  }
-
   test('a place shows its questions and the business answer, and a guest is asked to sign in', async () => {
     const posted: Array<{ path: string, body: unknown }> = []
-    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'nonna-pia' },
@@ -236,7 +216,7 @@ describe('the native community and own profile', () => {
       joinedAt: '2026-03-02 10:00:00', isPublic: true, showsSaved: false, isMe: true, isFollowing: false,
       counts: { reviews: 0, photos: 0, followers: 0, following: 0, lists: 0 }, ratings: [0, 0, 0, 0, 0], lists: [], saved: [], photos: [], following: [], followers: [],
     }
-    const { code } = await compileNativeBundle({ screens: { Person: join(process.cwd(), 'resources/native/Person.stx') }, initialScreen: 'Person', root: process.cwd() })
+    const code = await loadScreen('Person')
     const screen = mountNativeScreen(code, 'Person', {
       appURL: origin,
       apiBase: origin,
@@ -283,7 +263,7 @@ describe('the native community and own profile', () => {
     let readingBasket = false
     const pendingBasket = Promise.withResolvers<null>()
     const pendingSaved = Promise.withResolvers<{ data: { slug: string }[] }>()
-    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
       appURL: origin,
       apiBase: origin,
       // Hold secure storage through the first menu render using the STX
@@ -390,7 +370,7 @@ describe('the native community and own profile', () => {
     const flagged: any[] = []
     const parse = (body: unknown) => typeof body === 'string' ? JSON.parse(body) : body
     const sessionKey = `tipami.session:${origin}`
-    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'nonna-pia' },
@@ -472,7 +452,7 @@ describe('the native community and own profile', () => {
       following: [{ name: 'Maya Okafor', initials: 'MO', hue: 20, handle: 'maya-okafor-abc123' }],
       followers: [{ name: 'Sam Whitlock', initials: 'SW', hue: 10, handle: 'sam-whitlock-abc123' }],
     }
-    const { code } = await compileNativeBundle({ screens: { Person: join(process.cwd(), 'resources/native/Person.stx') }, initialScreen: 'Person', root: process.cwd() })
+    const code = await loadScreen('Person')
     const screen = mountNativeScreen(code, 'Person', {
       appURL: origin,
       apiBase: origin,
@@ -498,7 +478,7 @@ describe('the native community and own profile', () => {
 
   test('a signed-in visitor asks a question', async () => {
     const posted: Array<{ path: string, body: unknown }> = []
-    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'nonna-pia' },
@@ -531,7 +511,7 @@ describe('the native community and own profile', () => {
     test(`confirms a withdrawn question and keeps the next question in ${locale}`, async () => {
       const fallback = placeApi([])
       const mine = { ...question, id: 5, mine: true, body: 'Is there a lift?', answers: [], answerCount: 0 }
-      const screen = mountNativeScreen(await placeBundle(), 'Place', {
+      const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
         appURL: origin,
         colorScheme,
         apiBase: origin,
@@ -574,7 +554,7 @@ describe('the native community and own profile', () => {
     const fallback = placeApi([])
     const published = Promise.withResolvers<{ data: { id: number } }>()
     const second = { ...question, id: 8, body: 'Is there a patio?' }
-    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'nonna-pia' },
@@ -656,7 +636,7 @@ describe('the native community and own profile', () => {
       fromBusiness: index === 0,
       mine: index === 1 || index === 3,
     }))
-    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place'), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'nonna-pia' },
@@ -760,11 +740,7 @@ describe('unified Craft desktop and native social screens', () => {
   })
 
   test('Community screen shows local tasters, curated lists, and switches between Everyone and Following', async () => {
-    const { code } = await compileNativeBundle({
-      screens: { Community: join(process.cwd(), 'resources/native/Community.stx') },
-      initialScreen: 'Community',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Community')
     const screen = mountNativeScreen(code, 'Community', {
       appURL: origin,
       apiBase: origin,
@@ -844,11 +820,7 @@ describe('unified Craft desktop and native social screens', () => {
   }, 75_000)
 
   test('List screen shares only after publication and discards an earlier buyer’s update', async () => {
-    const { code } = await compileNativeBundle({
-      screens: { List: join(process.cwd(), 'resources/native/List.stx') },
-      initialScreen: 'List',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('List')
     const list = {
       slug: 'secret-spots',
       title: 'Secret spots',
@@ -926,11 +898,7 @@ describe('unified Craft desktop and native social screens', () => {
   }, 75_000)
 
   test('List screen loads ranked places and opens a place on tap', async () => {
-    const { code } = await compileNativeBundle({
-      screens: { List: join(process.cwd(), 'resources/native/List.stx') },
-      initialScreen: 'List',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('List')
     const screen = mountNativeScreen(code, 'List', {
       appURL: origin,
       apiBase: origin,

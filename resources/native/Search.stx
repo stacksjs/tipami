@@ -222,6 +222,7 @@ onMount(() => {
             <View class="flex-1">
               <Text :text="dish.name" :class="ui.titleStrong" />
               <Text :text="dish.businessName" :class="ui.caption" />
+              <Text :show="dish.availableAtMenuTime === false" :text="copy.t('discovery_status.outside_window')" :class="ui.caption" />
             </View>
             <Icon symbol="chevron.right" :class="ui.chevron" />
           </Pressable>

@@ -57,6 +57,9 @@ const cancellingBookingId = state<number | null>(null)
 const bookingError = state('')
 const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
 const loading = state(true)
+const nextCursor = state<string | null>(null)
+const loadingOlder = state(false)
+const olderFailed = state(false)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 const error = state('')
 const paying = state<number | null>(null)
@@ -127,7 +130,7 @@ async function quickReorder(order: BuyerOrder) {
       modifierIds: Array.isArray(line.modifierIds) ? line.modifierIds : [],
       labels: Array.isArray(line.modifierNames) ? line.modifierNames : [],
       notes: String(line.notes || ''),
-    })), unavailable)
+    })), unavailable, cart.currency)
     if (active && version === sessionVersion) {
       const suffix = cart.fulfilment === 'delivery' || cart.fulfilment === 'pickup' ? '?fulfilment=' + cart.fulfilment : ''
       await craft.navigation.open('/checkout/' + encodeURIComponent(String(cart.businessSlug)) + suffix)
@@ -268,6 +271,7 @@ async function track(code: string) {
 
 function clearHistory() {
   historyBuyer = null
+  nextCursor.set(null)
   orders.set([])
   reservations.set([])
   tableBookings.set([])
@@ -317,9 +321,46 @@ function retryTableBookings() {
     void loadTableBookings(historyBuyer, loadVersion)
 }
 
+async function loadOlder() {
+  const cursor = nextCursor()
+  const buyer = historyBuyer
+  const version = loadVersion
+  if (!buyer || !active || !cursor || loadingOlder() || loading())
+    return
+  loadingOlder.set(true)
+  olderFailed.set(false)
+  try {
+    const res = await buyer.send(`/api/orders/mine?cursor=${encodeURIComponent(cursor)}`)
+    const current = await buyer.current()
+    if (!active || version !== loadVersion)
+      return
+    if (!current) {
+      clearHistory()
+      return
+    }
+    if (!res.ok || !Array.isArray(res.body?.data))
+      throw new Error('Order history is unavailable')
+    const combined = [...orders(), ...res.body.data]
+    orders.set(combined)
+    nextCursor.set(res.body.next_cursor ?? null)
+    updateDesktopDockBadge(craft, combined.filter(o => NATIVE_ACTIVE_ORDER_STATES.has(o.status)).length)
+  }
+  catch {
+    if (active && version === loadVersion)
+      olderFailed.set(true)
+  }
+  finally {
+    if (active && version === loadVersion)
+      loadingOlder.set(false)
+  }
+}
+
 async function load() {
   const version = ++loadVersion
   loading.set(true)
+  loadingOlder.set(false)
+  olderFailed.set(false)
+  nextCursor.set(null)
   error.set('')
   try {
     const buyer = await api.bindSession()
@@ -339,6 +380,7 @@ async function load() {
     const loadedOrders: BuyerOrder[] = Array.isArray(res.body?.data) ? res.body.data : []
     const loadedReservations: SurplusReservationView[] = Array.isArray(res.body?.surplusReservations) ? res.body.surplusReservations : []
     orders.set(loadedOrders)
+    nextCursor.set(res.body?.next_cursor ?? null)
     reservations.set(loadedReservations)
     void loadTableBookings(buyer, version)
     updateDesktopDockBadge(craft, loadedOrders.filter(o => NATIVE_ACTIVE_ORDER_STATES.has(o.status)).length)
@@ -600,6 +642,13 @@ onMount(() => {
       </View>
     </View>
 
+    <View :if="nextCursor() && (primaryTab() === 'reorder' || filterTab() !== 'rescue')" class="gap-3 m-4">
+      <Text :if="olderFailed()" :class="ui.danger" :text="copy.t('purchase_history.older_failed')" accessibilityLiveRegion="polite" />
+      <Pressable :class="ui.secondary" accessibilityRole="button" testID="native-orders-older"
+        :accessibilityLabel="copy.t('purchase_history.older')" :disabled="loadingOlder()" @click="loadOlder()">
+        <Text :class="ui.secondaryText" :text="copy.t('purchase_history.older')" />
+      </Pressable>
+    </View>
     <BuyerReferrals />
     </View>
   </ScrollView>

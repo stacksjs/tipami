@@ -1,4 +1,5 @@
 <script client lang="ts">
+import { discoveryEta } from '../../app/Shared/discovery-search'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { floatingActions, floatingSearchBar } from '@stacksjs/stx/native/floating-actions'
 import {
@@ -6,9 +7,7 @@ import {
   NATIVE_CATEGORIES,
   createNativeApi,
   nativeCurrencySymbol,
-  nativeDeliveryFee,
   nativeDistance,
-  nativeEta,
   nativeImageUrl,
   nativeMoney,
   nativeOpenLabel,
@@ -85,13 +84,13 @@ function subtitle(place: any): string {
 
 function serviceSummary(place: any): string {
   const parts: string[] = []
-  const eta = nativeEta(place)
+  const eta = discoveryEta(place)
   if (place.offersDelivery) {
-    const fee = nativeDeliveryFee(place.distanceMeters, currencyFor(place), copy.locale)
-    parts.push(eta ? [copy.t('tracking.minutes_range', eta), copy.t('native.browse.delivery_cost', { cost: fee })].join(' · ') : copy.t('order.delivery'))
+    const fee = place.deliveryFeeCents == null ? '' : nativeMoney(place.deliveryFeeCents, currencyFor(place), copy.locale)
+    parts.push(eta && fee && place.estimateMode === 'delivery' ? [copy.t('tracking.minutes_range', eta), copy.t('native.browse.delivery_cost', { cost: fee })].join(' · ') : copy.t('order.delivery'))
   }
   if (place.offersPickup)
-    parts.push(copy.t('order.pickup'))
+    parts.push(eta && place.estimateMode === 'pickup' ? copy.t('order.pickup') + ' ' + copy.t('tracking.minutes_range', eta) : copy.t('order.pickup'))
   if (place.offersDineIn)
     parts.push(copy.t('order.dine_in'))
   return parts.join(' · ')

@@ -5,7 +5,7 @@ import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-
 import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
 import { summarizeCartLines } from '../../app/Shared/commerce-extensions'
 import { forgetNativeBrowserCheckout, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
-import { nativeBuyerKeys, readNativeCartIndex } from './buyer-storage'
+import { nativeBuyerKeys, readNativeCartIndex, writeNativeCartIndex } from './buyer-storage'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
 
 export interface NativeBasketLine extends Required<OrderRequestLine> {
@@ -62,13 +62,14 @@ export function checkoutExtraFields(
   scheduled: boolean,
   extras: NativeCheckoutExtras,
   storeTipCents: number,
+  zeroTipWhenMatched = true,
 ): Partial<NativeOrderDraft> {
   const autonomous = fulfilment === 'delivery' && extras.autonomousDelivery === true
   const fields: Partial<NativeOrderDraft> = {
     promoCode: extras.promoCode.trim().toUpperCase(),
     giftMessage: extras.giftMessage.trim(),
     storeTipCents: extras.storeTip && fulfilment !== 'dine_in' ? storeTipCents : 0,
-    tipCents: fulfilment === 'delivery' && !autonomous ? Math.max(0, Math.round(extras.tipCents)) : 0,
+    tipCents: fulfilment === 'delivery' && (!autonomous || !zeroTipWhenMatched) ? Math.max(0, Math.round(extras.tipCents)) : 0,
   }
   if (fulfilment === 'delivery') {
     fields.dropoffOption = extras.dropoffOption === 'hand' ? 'hand' : 'door'
@@ -135,6 +136,7 @@ export function nativeTableCode(input: string, origin: string): string {
 }
 
 interface Storage {
+  currency?: string
   basket: NativeBasketLine[]
   /** Dishes left out by the server when rebuilding this buyer’s last order. */
   reorderUnavailable?: string[]
@@ -381,6 +383,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     // key to ask about, so it is let go: the order stays under Orders.
     const saved = JSON.parse(raw) as Partial<Storage>
     return {
+      ...(typeof saved.currency === 'string' ? { currency: saved.currency } : {}),
       basket: Array.isArray(saved.basket) ? saved.basket : [],
       ...(Array.isArray(saved.reorderUnavailable) ? { reorderUnavailable: saved.reorderUnavailable.filter(name => typeof name === 'string' && name.trim()) } : {}),
       placement: saved.placement ?? null,
@@ -435,10 +438,10 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
         return restored
       }
     }
-    return { pending, placed: Boolean(stored.attempt), basket: stored.basket, remove: editable ? remove : null }
+    return { pending, placed: Boolean(stored.attempt), currency: stored.currency, basket: stored.basket, remove: editable ? remove : null }
   }
 
-  async function syncCartIndex({ basket, placement, attempt }: Storage): Promise<void> {
+  async function syncCartIndex({ basket, placement, attempt, currency }: Storage): Promise<void> {
     try {
       const owner = await buyer()
       const indexKey = nativeBuyerKeys(api.origin, owner).cartIndex
@@ -452,21 +455,20 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
         // An interrupted checkout remains reachable until its tracking screen opens.
         // Only a flag belongs here. The receipt reference stays in the checkout record.
         if (placement || attempt)
-          filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary, recovery: true })
+          filtered.unshift({ slug, ...(currency ? { currency } : {}), savedAt: Date.now(), itemCount, subtotalCents, lineSummary, recovery: true })
         else if (itemCount > 0)
-          filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
-        await storage?.set?.(indexKey, JSON.stringify(filtered.filter((entry, i) => i < 20 || entry.recovery)))
-        await noteSecureKey(host, indexKey, SECURE_LIFETIMES.basket)
+          filtered.unshift({ slug, ...(currency ? { currency } : {}), savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
+        await writeNativeCartIndex(storage, api.origin, owner, filtered.filter((entry, i) => i < 20 || entry.recovery))
       })
     }
     catch {}
   }
 
-  async function saveBasket(basket: NativeBasketLine[], unavailable: string[] = []): Promise<void> {
+  async function saveBasket(basket: NativeBasketLine[], unavailable: string[] = [], currency?: string): Promise<void> {
     await update((stored) => {
       if (stored.placement)
         throw new Error('Check your submitted order before changing the basket.')
-      return { ...stored, basket, reorderUnavailable: basket.length && unavailable.length && !stored.group ? unavailable : undefined }
+      return { ...stored, ...(currency ? { currency } : {}), basket, reorderUnavailable: basket.length && unavailable.length && !stored.group ? unavailable : undefined }
     })
   }
 

@@ -1,12 +1,12 @@
 import type { NativeNode } from '@stacksjs/stx/native/testing'
 import { describe, expect, test } from 'bun:test'
-import { join } from 'node:path'
-import { compileNativeBundle } from '@stacksjs/stx/native'
-import { isNativeVisible, mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
 import { createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { GROUP_LOAD_HEADER, parseGroupLoad } from '../../resources/lib/native-group-resume'
+import { createScreenLoader, isNativeVisible, mountNativeScreen } from '../support/native-screen'
+
+const loadScreen = createScreenLoader()
 
 /** Whether `node` is `target` or holds it somewhere below. */
 function contains(node: NativeNode | string, target: NativeNode): boolean {
@@ -16,24 +16,26 @@ function contains(node: NativeNode | string, target: NativeNode): boolean {
 }
 
 describe('native group orders', () => {
-  function groupClock(schedule: (callback?: () => void) => void) {
+  // Intercept only the next group poll. Keep request deadlines on the
+  // screen's clock so unmount cancels them along with the rest of its work.
+  function controlGroupPoll(screen: ReturnType<typeof mountNativeScreen>, schedule: (callback?: () => void) => void) {
+    const clock = screen.context
+    const { setTimeout, clearTimeout } = clock
     const groupTimerId = -1
-    return {
-      setTimeout(callback: () => void, delay: number) {
-        if (delay !== 5_000)
-          return setTimeout(callback, delay)
-        schedule(() => {
-          schedule()
-          callback()
-        })
-        return groupTimerId
-      },
-      clearTimeout(timer: ReturnType<typeof setTimeout> | typeof groupTimerId) {
-        if (timer === groupTimerId)
-          schedule()
-        else
-          clearTimeout(timer)
-      },
+    clock.setTimeout = (callback: () => void, delay: number, ...args: unknown[]) => {
+      if (delay !== 5_000)
+        return setTimeout(callback, delay, ...args)
+      schedule(() => {
+        schedule()
+        callback()
+      })
+      return groupTimerId
+    }
+    clock.clearTimeout = (timer: unknown) => {
+      if (timer === groupTimerId)
+        schedule()
+      else
+        clearTimeout(timer)
     }
   }
 
@@ -41,21 +43,6 @@ describe('native group orders', () => {
   const slug = 'fixture-kitchen'
   const code = 'groupfixture0000000000ab'
   const sessionKey = `tipami.session:${origin}`
-  let bundle: ReturnType<typeof compileNativeBundle> | undefined
-
-  async function screens() {
-    bundle ??= compileNativeBundle({
-      screens: {
-        Place: join(process.cwd(), 'resources/native/Place.stx'),
-        Checkout: join(process.cwd(), 'resources/native/Checkout.stx'),
-      },
-      initialScreen: 'Place',
-      root: process.cwd(),
-      minify: true,
-    })
-    return (await bundle).code
-  }
-
   const pizza = { id: 1, name: 'Pizza Margherita', description: '', priceCents: 900, groups: [], allergens: [] }
   const menu = { data: { business: { name: 'Fixture Kitchen', currency: 'eur', offersPickup: true, offersDelivery: true }, sections: [{ name: 'Pizza', items: [pizza] }] } }
   const detail = { data: { business: { name: 'Fixture Kitchen', is_partner: true } } }
@@ -116,12 +103,11 @@ describe('native group orders', () => {
     let started: unknown
     let ada = 0
     let groupStatus = 'open'
-    const screen = mountNativeScreen(await screens(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place', true), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug },
       capabilities: ['share'],
-      globals: groupClock(callback => pollGroup = callback),
       sessionTokenKey: sessionKey,
       secureStorage: { [sessionKey]: 'group-host-fixture', 'tipami.visitor': 'grouphostfixture' },
       native(module, method, args) {
@@ -165,6 +151,7 @@ describe('native group orders', () => {
         return { data: [] }
       },
     })
+    controlGroupPoll(screen, callback => pollGroup = callback)
     try {
       await screen.waitFor(() => screen.texts().includes(pizza.name) && shown(screen, 'native-place-group'), 'the group button sits beside the handoff toggle')
       const handoff = screen.byTestID('native-place-handoff')!
@@ -268,7 +255,7 @@ describe('native group orders', () => {
     const quotes: any[] = []
     const splits: any[] = []
     let groupResponse: 'unavailable' | 'guest' | 'expired' | 'locked' = 'unavailable'
-    const checkout = mountNativeScreen(await screens(), 'Checkout', {
+    const checkout = mountNativeScreen(await loadScreen('Checkout', true), 'Checkout', {
       appURL: origin,
       apiBase: origin,
       params: { slug, fulfilment: 'pickup' },
@@ -339,9 +326,8 @@ describe('native group orders', () => {
     let reads = 0
     const held = Promise.withResolvers<void>()
     const base = '/api/groups/' + code
-    const screen = mountNativeScreen(await screens(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place', true), 'Place', {
       appURL: origin, apiBase: origin, params: { slug, group: code },
-      globals: groupClock(callback => poll = callback),
       sessionTokenKey: sessionKey,
       secureStorage: { 'tipami.visitor': 'groupslowbillfixture' },
       async api(path) {
@@ -362,6 +348,7 @@ describe('native group orders', () => {
         return { data: [] }
       },
     })
+    controlGroupPoll(screen, callback => poll = callback)
     try {
       await screen.waitFor(() => reads === 1 && Boolean(poll), 'the private bill is in flight')
       poll!()
@@ -391,7 +378,7 @@ describe('native group orders', () => {
       let placed = false
       let opened = ''
       const base = '/api/groups/' + code
-      const screen = mountNativeScreen(await screens(), 'Place', {
+      const screen = mountNativeScreen(await loadScreen('Place', true), 'Place', {
         appURL: origin, apiBase: origin, params: { slug, group: code }, sessionTokenKey: sessionKey, capabilities: ['browser', 'crypto'],
         snapshots: { 'tipami-language': locale },
         secureStorage: { [sessionKey]: 'group-share-fixture', 'tipami.visitor': 'groupsharefixture' },
@@ -489,7 +476,7 @@ describe('native group orders', () => {
     const favorites = Promise.withResolvers<{ data: never[] }>()
     const sentLines: any[] = []
     let ben = 0
-    const screen = mountNativeScreen(await screens(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place', true), 'Place', {
       appURL: origin,
       apiBase: origin,
       // What the shell routes tipami://places/fixture-kitchen?group=… to.
@@ -550,7 +537,7 @@ describe('native group orders', () => {
   }, 45_000)
 
   async function invitationScreen(read: (path: string, headers: Headers) => unknown, appOrigin = origin) {
-    return mountNativeScreen(await screens(), 'Place', {
+    return mountNativeScreen(await loadScreen('Place', true), 'Place', {
       appURL: appOrigin,
       apiBase: appOrigin,
       params: { slug, group: code },
@@ -749,7 +736,7 @@ describe('native group orders', () => {
       const invite = Promise.withResolvers<void>()
       let cancelling = false
       let opening = false
-      const screen = mountNativeScreen(await screens(), 'Place', {
+      const screen = mountNativeScreen(await loadScreen('Place', true), 'Place', {
         appURL: origin,
         apiBase: origin,
         params: { slug, group: code },
@@ -808,7 +795,7 @@ describe('native group orders', () => {
     let oldReadPending = false
     let reads = 0
     let joined: unknown
-    const screen = mountNativeScreen(await screens(), 'Place', {
+    const screen = mountNativeScreen(await loadScreen('Place', true), 'Place', {
       appURL: origin,
       apiBase: origin,
       params: { slug, group: code },
@@ -885,8 +872,8 @@ describe('native group orders', () => {
       const api = createNativeApi({ snapshots: { get: () => 'de' } }, 'https://tipami.test')
       await api.browseBusinesses('lat=34.0195&lng=-118.4912&limit=80')
       expect(seen).toHaveLength(1)
-      expect(seen[0].cache).toBe('no-store')
-      expect((seen[0].headers as Record<string, string>)['Accept-Language']).toBe('de')
+      expect(seen[0]!.cache).toBe('no-store')
+      expect((seen[0]!.headers as Record<string, string>)['Accept-Language']).toBe('de')
     }
     finally {
       globalThis.fetch = originalFetch
@@ -894,11 +881,7 @@ describe('native group orders', () => {
 
     // A Retry inside the catalog's ScrollView scrolls away with the empty
     // catalog it is offered for; it stays above it, where it can be reached.
-    const { code: home } = await compileNativeBundle({
-      screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
-      initialScreen: 'Home',
-      root: process.cwd(),
-    })
+    const home = await loadScreen('Home')
     const screen = mountNativeScreen(home, 'Home', { platform: 'ios', api: () => status(503, {}) })
     try {
       await screen.waitFor(() => Boolean(screen.byTestID('native-home-retry')), 'a failed catalog offers Retry')
@@ -912,11 +895,7 @@ describe('native group orders', () => {
   }, 30_000)
 
   test('a new pickup replaces the previously tracked receipt when the same checkout screen returns', async () => {
-    const compiled = await compileNativeBundle({
-      screens: { Checkout: join(process.cwd(), 'resources/native/Checkout.stx') },
-      initialScreen: 'Checkout',
-      root: process.cwd(),
-    })
+    const checkoutCode = await loadScreen('Checkout')
     const origin = 'https://tipami.test'
     let stored: Record<string, string> = { 'tipami.visitor': 'mobilecheckoutfixture1' }
     const secureStorage = {
@@ -931,7 +910,7 @@ describe('native group orders', () => {
       basket: [], placement: null, attempt: { placementKey, orderId: 21, trackingToken: receipt.trackingToken },
     })
     const requests: string[] = []
-    const screen = mountNativeScreen(compiled.code, 'Checkout', {
+    const screen = mountNativeScreen(checkoutCode, 'Checkout', {
       appURL: origin, apiBase: origin, params: { slug: 'a-shop' }, secureStorage: stored,
       api(path) {
         requests.push(path)
@@ -964,11 +943,7 @@ describe('native group orders', () => {
   }, 30_000)
 
   test('a Dutch pickup receipt can retry tracking after a session error or leaving the receipt', async () => {
-    const compiled = await compileNativeBundle({
-      screens: { Checkout: join(process.cwd(), 'resources/native/Checkout.stx') },
-      initialScreen: 'Checkout',
-      root: process.cwd(),
-    })
+    const checkoutCode = await loadScreen('Checkout')
     const origin = 'https://tipami.test'
     const stored: Record<string, string> = { 'tipami.visitor': 'mobilecheckoutfixture1' }
     const secureStorage = {
@@ -992,7 +967,7 @@ describe('native group orders', () => {
     const abandoned = holdSessionRead()
     const retry = holdSessionRead()
     let nextSessionRead: ReturnType<typeof holdSessionRead> | undefined
-    const screen = mountNativeScreen(compiled.code, 'Checkout', {
+    const screen = mountNativeScreen(checkoutCode, 'Checkout', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'a-shop' },

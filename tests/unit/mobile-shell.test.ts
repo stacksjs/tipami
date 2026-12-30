@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { androidIconTable } from '@stacksjs/actions/build/android-icons'
 import { toCraftIosConfig } from '@stacksjs/actions/build/ios-config'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
 import mobile from '../../config/mobile'
 import site from '../../config/site'
@@ -14,6 +13,9 @@ import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { rememberNativePaymentReturn, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
 import launchTipami from '../../resources/mobile-app'
 import { browserFallbackPage, mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
+import { createScreenLoader, mountNativeScreen } from '../support/native-screen'
+
+const loadScreen = createScreenLoader()
 
 test('both Craft shells render native STX screens with shared tabs and offline assets', () => {
   for (const shell of [mobile.ios, mobile.android]) {
@@ -69,13 +71,9 @@ test('the app entrypoint leaves registered deep links with the native shell', as
 })
 
 test('the native claim review says whether the claimant confirmed their address', async () => {
-  const compiled = await compileNativeBundle({
-    screens: { Admin: join(process.cwd(), 'resources/native/Admin.stx') },
-    initialScreen: 'Admin',
-    root: process.cwd(),
-  })
+  const code = await loadScreen('Admin')
   const claim = { businessSlug: 'a-shop', businessName: 'A Shop', claimantName: 'Ada', claimantEmail: 'ada@a-shop.test', role: 'owner', status: 'pending', domainMatch: false }
-  const screen = mountNativeScreen(compiled.code, 'Admin', {
+  const screen = mountNativeScreen(code, 'Admin', {
     appURL: 'https://tipami.invalid',
     apiBase: 'https://tipami.invalid',
     sessionTokenKey: 'tipami.session:https://tipami.invalid',
@@ -146,7 +144,7 @@ test('Android restores the current buyer’s verified browser payment after a co
     crypto: { randomUUID: async () => '60be8a2e-d2bf-4b2a-a409-2bb088c81116' },
     secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value), delete: key => values.delete(key) },
     navigation: { open: (path: string) => { opened.push(path); return path } },
-  } as NativeCraft
+  } satisfies Parameters<typeof restoreNativeBrowserCheckout>[0]
   const api = { origin, bindExistingSession: async () => buyer, bindSession: async () => buyer }
   await rememberNativePaymentReturn(origin, host, buyer, '/checkout/a-shop?receipt=7')
 
@@ -202,7 +200,7 @@ test('Android restores only the current guest’s confirmed split receipt after 
     crypto: { randomUUID: async () => '60be8a2e-d2bf-4b2a-a409-2bb088c81116' },
     secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value), delete: key => values.delete(key) },
     navigation: { open: (route: string) => { opened.push(route); return route } },
-  } as NativeCraft
+  } satisfies Parameters<typeof restoreNativeBrowserCheckout>[0]
   const api = { origin, bindExistingSession: async () => buyer, bindSession: async () => buyer }
   const checkout = nativeCheckout(api, host, 'a-shop')
   async function launch() {
@@ -291,14 +289,10 @@ test('all Tipami native STX screens compile into valid Craft bundles', async () 
 }, 75_000)
 
 test('native Search only shows suggestions for the current query in the selected market', async () => {
-  const compiled = await compileNativeBundle({
-    screens: { Search: join(process.cwd(), 'resources/native/Search.stx') },
-    initialScreen: 'Search',
-    root: process.cwd(),
-  })
+  const code = await loadScreen('Search')
   const searches: string[] = []
   let complete: ((data: object) => void) | undefined
-  const screen = mountNativeScreen(compiled.code, 'Search', {
+  const screen = mountNativeScreen(code, 'Search', {
     params: { region: 'wuppertal' },
     api(path) {
       const url = new URL(path, 'https://tipami.test')
@@ -334,13 +328,9 @@ test('native Search only shows suggestions for the current query in the selected
 })
 
 test('native Search distinguishes unavailable suggestions from an empty result', async () => {
-  const compiled = await compileNativeBundle({
-    screens: { Search: join(process.cwd(), 'resources/native/Search.stx') },
-    initialScreen: 'Search',
-    root: process.cwd(),
-  })
+  const code = await loadScreen('Search')
   const queries: string[] = []
-  const screen = mountNativeScreen(compiled.code, 'Search', {
+  const screen = mountNativeScreen(code, 'Search', {
     params: { region: 'wuppertal' },
     snapshots: { 'tipami-language': 'de' },
     api(path) {
@@ -376,13 +366,9 @@ test('native Search distinguishes unavailable suggestions from an empty result',
 
 describe('prepared native tabs', () => {
   test('Discover puts the cart above Android tabs and beside iOS tabs', async () => {
-    const compiled = await compileNativeBundle({
-      screens: { Discover: join(process.cwd(), 'resources/native/Discover.stx') },
-      initialScreen: 'Discover',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Discover')
     for (const [platform, layout] of [['android', 'horizontal'], ['ios', 'beside']] as const) {
-      const screen = mountNativeScreen(compiled.code, 'Discover', { platform, api: () => ({ data: [] }) })
+      const screen = mountNativeScreen(code, 'Discover', { platform, api: () => ({ data: [] }) })
       try {
         await screen.waitFor(() => screen.bars.some(options => options.tabAccessory?.path === '/carts'), 'Discover shows its cart action')
         expect(screen.bars.find(options => options.tabAccessory)?.tabAccessory).toMatchObject({
@@ -398,15 +384,11 @@ describe('prepared native tabs', () => {
   }, 30_000)
 
   test('Home keeps one menu and one catalog load per visit, even if the last visit is still loading', async () => {
-    const compiled = await compileNativeBundle({
-      screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
-      initialScreen: 'Home',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Home')
     for (const platform of ['ios', 'android'] as const) {
       const first = Promise.withResolvers<{ data: unknown[] }>()
       let loads = 0
-      const screen = mountNativeScreen(compiled.code, 'Home', {
+      const screen = mountNativeScreen(code, 'Home', {
         platform,
         appURL: 'https://tipami.org',
         apiBase: 'https://tipami.org',
@@ -456,16 +438,12 @@ describe('prepared native tabs', () => {
   }, 30_000)
 
   test.each(['Home', 'Discover', 'Saved', 'Orders'] as const)('%s ignores a late cart count after switching buyers', async (name) => {
-    const compiled = await compileNativeBundle({
-      screens: { [name]: join(process.cwd(), `resources/native/${name}.stx`) },
-      initialScreen: name,
-      root: process.cwd(),
-    })
+    const code = await loadScreen(name)
     const origin = 'https://tipami.org'
     const sessionTokenKey = `tipami.session:${origin}`
     const oldCart = Promise.withResolvers<string>()
     let reading = false
-    const screen = mountNativeScreen(compiled.code, name, {
+    const screen = mountNativeScreen(code, name, {
       platform: 'ios',
       appURL: origin,
       apiBase: origin,
@@ -510,13 +488,9 @@ describe('prepared native tabs', () => {
   }, 30_000)
 
   test('Home gives Android tabs the full dock width and keeps the iOS search dock', async () => {
-    const compiled = await compileNativeBundle({
-      screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
-      initialScreen: 'Home',
-      root: process.cwd(),
-    })
+    const code = await loadScreen('Home')
     for (const platform of ['android', 'ios'] as const) {
-      const screen = mountNativeScreen(compiled.code, 'Home', { platform, api: () => ({ data: [] }) })
+      const screen = mountNativeScreen(code, 'Home', { platform, api: () => ({ data: [] }) })
       try {
         await screen.waitFor(() => screen.bars.some(options => options.tabAccessory?.path === '/carts'), 'Home shows its cart action')
         expect(screen.bars.find(options => options.tabAccessory?.path === '/carts')?.tabAccessory).toMatchObject(platform === 'android'
@@ -625,11 +599,7 @@ describe('prepared native tabs', () => {
 
 test('Home displays the public directory without creating a guest session', async () => {
   const origin = 'https://tipami.example.invalid'
-  const { code } = await compileNativeBundle({
-    screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
-    initialScreen: 'Home',
-    root: process.cwd(),
-  })
+  const code = await loadScreen('Home')
   const visitorWrites: unknown[] = []
   const { promise: placesReady, resolve: finishLoading } = Promise.withResolvers<void>()
   const { promise: surplusReady, resolve: finishSurplus } = Promise.withResolvers<{ data: unknown[] }>()
@@ -677,11 +647,7 @@ test('Home displays the public directory without creating a guest session', asyn
 }, 30_000)
 
 test('Home switches the catalog and dock shortcuts to the selected market', async () => {
-  const { code } = await compileNativeBundle({
-    screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
-    initialScreen: 'Home',
-    root: process.cwd(),
-  })
+  const code = await loadScreen('Home')
   let wuppertalReads = 0
   const screen = mountNativeScreen(code, 'Home', {
     platform: 'ios',
@@ -710,8 +676,9 @@ test('Home switches the catalog and dock shortcuts to the selected market', asyn
     expect(screen.texts()).not.toContain('Los Angeles Fixture Kitchen')
     expect(screen.texts()).not.toContain('Los Angeles Fixture Dining Room')
     const accessory = screen.floatingAction()
-    expect(accessory?.leading?.path).toBe('/discover?region=wuppertal')
-    expect(accessory?.leading?.menu?.map(item => item.path).slice(0, 3)).toEqual([
+    const leading = accessory?.layout === 'searchBar' ? accessory.leading : undefined
+    expect(leading?.path).toBe('/discover?region=wuppertal')
+    expect(leading?.menu?.map(item => item.path).slice(0, 3)).toEqual([
       '/discover?region=wuppertal',
       '/discover?region=wuppertal&rescue=1',
       '/community?region=wuppertal',
@@ -727,11 +694,7 @@ test('Home switches the catalog and dock shortcuts to the selected market', asyn
 
 for (const [name, retryId] of [['Home', 'native-home-retry'], ['Discover', 'native-discover-retry']] as const) {
   test(`${name} lets a buyer retry a failed catalog request in the app language`, async () => {
-    const { code } = await compileNativeBundle({
-      screens: { [name]: join(process.cwd(), 'resources/native', `${name}.stx`) },
-      initialScreen: name,
-      root: process.cwd(),
-    })
+    const code = await loadScreen(name)
     const localizedLabels = [
       ['en-US', 'Try again', 'Pickup', "Locals' Choice"],
       ['de-DE', 'Erneut versuchen', 'Abholung', 'Von Einheimischen empfohlen'],
@@ -765,7 +728,7 @@ for (const [name, retryId] of [['Home', 'native-home-retry'], ['Discover', 'nati
         expect(catalogRequests).toHaveLength(1)
         screen.press(screen.byTestID(retryId)!)
         await screen.waitFor(() => catalogRequests.length === 2
-          && screen.byTestID(retryId) && !screen.byTestID(retryId)?.props.disabled, `${locale} restores Retry after another failure`)
+          && Boolean(screen.byTestID(retryId)) && !screen.byTestID(retryId)?.props.disabled, `${locale} restores Retry after another failure`)
         expect(screen.texts()).toContain(label)
         const retry = screen.byTestID(retryId)!
         screen.press(retry)
@@ -840,7 +803,7 @@ test('iOS asks for each permission in German and Dutch as well as English', () =
 
 test('the offline fallback contains its stylesheet and each language without external files', async () => {
   const rendered = await renderMobileFallback()
-  const retryLabels = { en: 'Try again', de: 'Erneut versuchen', nl: 'Opnieuw proberen' }
+  const retryLabels: Record<string, string> = { en: 'Try again', de: 'Erneut versuchen', nl: 'Opnieuw proberen' }
 
   for (const locale of site.i18n.locales) {
     expect(rendered).toContain(`<section id="${locale}" lang="${locale}"`)

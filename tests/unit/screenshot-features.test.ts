@@ -45,9 +45,11 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
 
     const meta = resolveDiningMetadata({ priceTier: 3, cuisine: 'Mexican', phone: '+13106488231' })
     expect(meta.priceRange).toBe('$31 to $50')
-    expect(meta.dressCode).toBe('Business Casual')
-    expect(meta.diningStyle).toBe('Upscale Casual')
-    expect(meta.paymentOptions).toContain('AMEX')
+    expect(meta).toMatchObject({ parking: '', paymentOptions: [], diningStyle: '', dressCode: '' })
+    expect(resolveDiningMetadata({ currency: 'gbp', priceTier: 2, parking: 'Street', paymentOptions: [' Visa '] })).toMatchObject({
+      priceRange: '£16 to £30', parking: 'Street', paymentOptions: ['Visa'],
+    })
+    expect(resolveDiningMetadata({ currency: 'jpy', priceTier: 1 }).priceRange).toBe('¥15 and under')
 
     const profile = diningProfileFor({ is_partner: 1, offers_dine_in: 1, price_tier: 3, cuisine: 'Mexican', type: 'restaurant' }, 'usd')
     expect(profile.reservationOffer).toEqual({ enabled: true })

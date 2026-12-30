@@ -11,6 +11,13 @@ describe('native checkout extras', () => {
     })
   })
 
+  test('autonomous tips match the policy shown during review', () => {
+    const extras = { ...all, autonomousDelivery: true }
+    expect(checkoutExtraFields('delivery', false, extras, 200)).toMatchObject({ autonomousDelivery: true, tipCents: 0 })
+    expect(checkoutExtraFields('delivery', false, extras, 200, false)).toMatchObject({ autonomousDelivery: true, tipCents: 300 })
+    expect(checkoutExtraFields('pickup', false, extras, 200)).not.toHaveProperty('autonomousDelivery')
+  })
+
   test('a scheduled delivery is never priority', () => {
     expect(checkoutExtraFields('delivery', true, all, 200).deliverySpeed).toBe('standard')
   })

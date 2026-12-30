@@ -302,7 +302,7 @@ const basketAction = derived(() => pendingOrder()
   : copy.t('native.basket.view', { count: orderCount() }))
 const currency = derived(() => nativeCurrencySymbol(menu()?.business.currency ?? place()?.currency))
 const menuUnavailable = derived(() => Boolean(place()?.isPartner && !menu() && !error()))
-const canOrder = derived(() => Boolean(place()?.isPartner && !place()?.ordersPaused && menu()
+const canOrder = derived(() => Boolean(place()?.isPartner && !(menu()?.business.marketPaused ?? place()?.ordersPaused) && menu()
   && (place()?.offersDelivery || place()?.offersPickup || place()?.offersDineIn)))
 // A table's round is its own bill, so a group order starts only for delivery or pickup.
 const canStartGroup = derived(() => Boolean(canOrder() && checkoutReady() && !pendingOrder() && !craft.route.params?.table
@@ -316,7 +316,7 @@ const facts = derived(() => {
     offersDelivery: flag(p.offers_delivery),
     offersPickup: flag(p.offers_pickup),
     offersDineIn: flag(p.offers_dine_in),
-    ordersOnline: Boolean(p.isPartner && menu()?.sections.length),
+    ordersOnline: Boolean(canOrder() && menu()?.sections.length),
     acceptsWaitlist: extras().acceptsWaitlist,
     hasLoyalty: extras().hasLoyalty,
     dietaryTags: extras().dietaryTags,
@@ -537,7 +537,7 @@ async function changeBasket(lines: NativeBasketLine[], keepDishOpen = false) {
   savingBasket.set(true)
   orderError.set('')
   try {
-    await buyer.saveBasket(lines)
+    await buyer.saveBasket(lines, [], menu()?.business.currency ?? place()?.currency)
     if (await buyer.current() && active && buyer === checkout) {
       cart.set(lines)
       if (!keepDishOpen)
@@ -1135,6 +1135,13 @@ onMount(() => {
         </View>
         <Text :show="checkinError()" :text="checkinError()" :class="ui.danger" class="mt-2" accessibilityRole="alert" testID="native-place-checkin-error" />
 
+        <Text
+          :show="menu()?.business.ordersPaused"
+          :text="menu()?.business.marketPaused ? copy.t('checkout.market_orders_paused') : copy.t('checkout.kitchen_paused', { business: place()?.name || '' })"
+          :class="ui.caption"
+          class="mt-2"
+          testID="native-place-pause"
+        />
         <NativePlaceOffers
           :show="Boolean(menu())"
           :copy="copy"
