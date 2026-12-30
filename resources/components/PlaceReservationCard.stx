@@ -2,6 +2,14 @@
 import { t } from '../../app/Actions/Locale/translate'
 
 export const slug = String($props.slug || '')
+const resDetailsCopied = t('user_stories.res_details_copied')
+const resNotePresets = [
+  t('user_stories.res_note_birthday'),
+  t('user_stories.res_note_anniversary'),
+  t('user_stories.res_note_patio'),
+  t('user_stories.res_note_highchair'),
+  t('user_stories.res_note_allergy'),
+]
 
 defineClientPayload({
   resSlug: slug,
@@ -13,6 +21,8 @@ defineClientPayload({
   resConfirmedLabel: t('dine_out.confirmed_title'),
   resCancelledLabel: t('dine_out.reservation_cancelled'),
   resCancelFailed: t('dine_out.reservation_cancel_failed'),
+  resDetailsCopied,
+  resNotePresets,
 })
 </script>
 
@@ -21,6 +31,7 @@ import type { ReservationSlot } from '../../app/Shared/commerce-extensions'
 import { parseReservationQuery } from '../../app/Shared/commerce-extensions'
 import { reservationTimeLabel } from '../../app/Shared/order-time'
 import { addDays } from '../../app/Shared/reservation-days'
+import { copyPlainText } from '../functions/browser-actions'
 import { apiGet, authToken, discard, me, send } from '../functions/session'
 import { pageLocale } from '../functions/i18n'
 import { showToast } from '../functions/toast'
@@ -141,6 +152,22 @@ function changeDay(offset: number): void {
   void loadSlots()
 }
 
+function appendResNote(phrase: string): void {
+  const existing = notes().trim()
+  if (existing.toLowerCase().includes(phrase.toLowerCase()))
+    return
+  notes.set((existing ? `${existing}, ${phrase}` : phrase).slice(0, 200))
+}
+
+async function copyConfirmedDetails(): Promise<void> {
+  const current = confirmed()
+  if (!current)
+    return
+  const summary = `${current.confirmationCode} · ${current.partySize} · ${reservationTimeLabel(current.reservedDate, current.timeSlot)}`
+  if (await copyPlainText(summary))
+    showToast(resDetailsCopied, 'success')
+}
+
 async function confirmReservation(): Promise<void> {
   if (submitting())
     return
@@ -244,14 +271,25 @@ void loadSlots()
             {{ confirmed()?.partySize }} {{ t('dine_out.guests') }} · {{ reservationTimeLabel(confirmed()?.reservedDate, confirmed()?.timeSlot) }}
           </p>
         </div>
-        <button
-          :if="(confirmed()?.id ?? 0) > 0"
-          type="button"
-          class="!px-3.5 !min-h-11 font-semibold text-[12.5px] pill"
-          :disabled="cancelling()"
-          :aria-expanded="askingToCancel() ? 'true' : 'false'"
-          @click="askingToCancel.set(true)"
-        >{{ t('dine_out.cancel_reservation') }}</button>
+        <div class="flex flex-wrap gap-2 items-center">
+          <button
+            type="button"
+            class="!px-3.5 !min-h-11 font-semibold text-[12.5px] pill"
+            data-testid="reservation-copy-code"
+            @click="copyConfirmedDetails()"
+          >
+            <i class="h-3.5 w-3.5 i-hugeicons-copy-01" aria-hidden="true"></i>
+            <span>{{ t('user_stories.res_copy_details') }}</span>
+          </button>
+          <button
+            :if="(confirmed()?.id ?? 0) > 0"
+            type="button"
+            class="!px-3.5 !min-h-11 font-semibold text-[12.5px] pill"
+            :disabled="cancelling()"
+            :aria-expanded="askingToCancel() ? 'true' : 'false'"
+            @click="askingToCancel.set(true)"
+          >{{ t('dine_out.cancel_reservation') }}</button>
+        </div>
         <ConfirmStep
           :open="askingToCancel()"
           :busy="cancelling()"
@@ -331,6 +369,18 @@ void loadSlots()
           @input="notes.set($event.target.value)"
           class="px-3.5 py-2.5 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
         >
+        <div data-testid="reservation-note-chips">
+          <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.res_notes_quick_label') }}</p>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button
+              :for="chip in resNotePresets"
+              :key="chip"
+              type="button"
+              class="!px-3 !min-h-9 text-[12px] pill"
+              @click="appendResNote(chip)"
+            >{{ chip }}</button>
+          </div>
+        </div>
 
         <p :if="bookingError()" role="alert" class="font-medium text-[13px] web-text-accent">{{ bookingError() }}</p>
 
