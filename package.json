@@ -89,7 +89,7 @@
     "bun-plugin-stx": "^0.2.1100",
     "stacks": "0.76.34",
     "ts-images": "^0.2.41",
-    "ts-maps": "^0.7.6",
+    "ts-maps": "^0.7.7",
     "ts-qr-codes": "^0.1.10"
   },
   "git-hooks": {
