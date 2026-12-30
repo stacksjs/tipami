@@ -3,6 +3,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { hidesAddress } from '../Business/privacy'
 import { t } from '../Locale/translate'
 import { KITCHEN_ACTIVE_STATUSES } from '../Order/merchant-delivery'
+import { queueSearchHqDishSync } from '../Search/searchhq'
 import { merchantHourDay, merchantHourRows } from './hours'
 import { optionPricesFit } from './menu-options'
 
@@ -200,9 +201,9 @@ export async function updateItem(
   if (Object.keys(update).length === 0)
     return { ok: false, reason: 'Nothing to change.' }
 
-  return await db.transaction(async () => {
+  const result = await db.transaction(async () => {
     if (nextPrice !== undefined && !await optionPricesFit(Number(itemId), nextPrice))
-      return { ok: false, reason: t('menu_options.invalid_price') }
+      return { ok: false as const, reason: t('menu_options.invalid_price') }
 
     const write = db.updateTable('products')
       .set(update as never)
@@ -216,7 +217,7 @@ export async function updateItem(
       : write
     const saved = await guardedWrite.returning(['id', 'price', 'description', 'is_available']).executeTakeFirst()
     if (saved)
-      return { ok: true, item: savedMenuItem(saved) }
+      return { ok: true as const, item: savedMenuItem(saved) }
 
     if (expectedPriceCents !== undefined) {
       const current = await db.selectFrom('products')
@@ -225,11 +226,15 @@ export async function updateItem(
         .where('archived_at', 'is', null)
         .select(['id', 'price', 'description', 'is_available']).executeTakeFirst()
       if (current)
-        return { ok: false, reason: t('manage.price_conflict'), conflict: savedMenuItem(current) }
+        return { ok: false as const, reason: t('manage.price_conflict'), conflict: savedMenuItem(current) }
     }
 
-    return { ok: false, reason: t('menu_item.restore_first') }
+    return { ok: false as const, reason: t('menu_item.restore_first') }
   }, sqliteWriteOptions())
+
+  if (result.ok)
+    queueSearchHqDishSync(result.item.id)
+  return result
 }
 
 /** Which ways this business will take an order. */

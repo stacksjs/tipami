@@ -1,6 +1,6 @@
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
-import { indexableDishes, indexablePlaces } from '../../Queries/Search/searchhq'
+import { indexableDishById, indexableDishes, indexableDishesForBusiness, indexablePlaces } from '../../Queries/Search/searchhq'
 import { visualFor } from '../Business/identity'
 
 /**
@@ -16,8 +16,27 @@ import { visualFor } from '../Business/identity'
 export const PLACES_COLLECTION = 'tipami_places'
 export const DISHES_COLLECTION = 'tipami_dishes'
 
+/** Multilingual EN / DE / NL culinary synonyms synced to SearchHQ collections. */
+export const CULINARY_SYNONYMS: ReadonlyArray<{ id: string, synonyms: string[] }> = [
+  { id: 'fries', synonyms: ['fries', 'pommes', 'friet', 'frietjes', 'chips'] },
+  { id: 'doner', synonyms: ['doner', 'doener', 'döner', 'kebab', 'kebap', 'shawarma', 'shoarma'] },
+  { id: 'sandwich', synonyms: ['sandwich', 'broodje', 'belegtes brot', 'sub', 'panini'] },
+  { id: 'burger', synonyms: ['burger', 'hamburger', 'cheeseburger'] },
+  { id: 'vegetarian', synonyms: ['vegetarian', 'veggie', 'vegetarisch', 'meatless'] },
+  { id: 'vegan', synonyms: ['vegan', 'plant-based', 'plant based', 'pflanzlich', 'plantaardig'] },
+  { id: 'gluten-free', synonyms: ['gluten-free', 'gluten free', 'gf', 'glutenfrei', 'glutenvrij'] },
+  { id: 'coffee', synonyms: ['coffee', 'kaffee', 'koffie', 'espresso', 'cafe'] },
+  { id: 'bakery', synonyms: ['bakery', 'bäckerei', 'baeckerei', 'bakkerij', 'bread', 'brot', 'brood'] },
+  { id: 'ice-cream', synonyms: ['ice cream', 'gelato', 'eis', 'ijs', 'eisdiele'] },
+  { id: 'boba', synonyms: ['boba', 'bubble tea', 'milk tea'] },
+  { id: 'noodles', synonyms: ['noodles', 'ramen', 'udon', 'pho', 'nudeln', 'noedels'] },
+  { id: 'salad', synonyms: ['salad', 'salat', 'salade', 'bowl'] },
+  { id: 'breakfast', synonyms: ['breakfast', 'brunch', 'frühstück', 'fruehstueck', 'ontbijt'] },
+]
+
 const SEARCH_TIMEOUT_MS = 800
 const SYNC_TIMEOUT_MS = 15_000
+const INCREMENTAL_TIMEOUT_MS = 3_000
 const SYNC_BATCH_SIZE = 400
 const SAFE_MARKET_SLUG = /^[a-z0-9-]{1,64}$/
 
@@ -124,20 +143,75 @@ async function upsertBatch(apiKey: string, collection: string, docs: Array<Recor
   return put
 }
 
+function dishDocFromRow(row: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: String(row.id),
+    product_id: Number(row.id),
+    business_id: Number(row.business_id),
+    category_id: Number(row.category_id ?? 0),
+    name: String(row.name ?? ''),
+    description: String(row.description ?? ''),
+    dietary_tags: String(row.dietary_tags ?? ''),
+    business_slug: String(row.business_slug ?? ''),
+    business_name: String(row.business_name ?? ''),
+    market_slug: String(row.market_slug ?? ''),
+    price_cents: Number(row.price_cents ?? 0),
+    currency: String(row.currency || 'usd'),
+  }
+}
+
+async function syncCollectionSynonyms(apiKey: string, collection: string): Promise<number> {
+  const part = encodeURIComponent(collection)
+  const putRes = await poolRequest(`/synonym_sets/${part}`, {
+    method: 'PUT',
+    apiKey,
+    timeoutMs: SYNC_TIMEOUT_MS,
+    body: JSON.stringify({ items: CULINARY_SYNONYMS }),
+  })
+  if (!putRes.ok) {
+    const body = await putRes.text().catch(() => '')
+    throw new Error(`SearchHQ synonym set "${collection}" failed (${putRes.status}): ${body}`)
+  }
+
+  const descRes = await poolRequest(`/collections/${part}`, {
+    method: 'GET',
+    apiKey,
+    timeoutMs: SYNC_TIMEOUT_MS,
+  })
+  if (descRes.ok) {
+    const described = await descRes.json().catch(() => ({})) as { synonym_sets?: unknown[] }
+    const existing = Array.isArray(described.synonym_sets) ? described.synonym_sets.map(String) : []
+    if (!existing.includes(collection)) {
+      const patchRes = await poolRequest(`/collections/${part}`, {
+        method: 'PATCH',
+        apiKey,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        body: JSON.stringify({ synonym_sets: [...existing, collection] }),
+      })
+      if (!patchRes.ok) {
+        const body = await patchRes.text().catch(() => '')
+        throw new Error(`SearchHQ attach synonyms "${collection}" failed (${patchRes.status}): ${body}`)
+      }
+    }
+  }
+  return CULINARY_SYNONYMS.length
+}
+
 export interface SearchHqSyncSummary {
   skipped: boolean
   places: number
   dishes: number
+  synonyms: number
 }
 
 /**
- * Push all live businesses and active partner dishes from Tipami's database
- * into SearchHQ's `tipami_places` and `tipami_dishes` collections.
+ * Push all live businesses, active partner dishes, and EN/DE/NL culinary
+ * synonyms from Tipami's database into SearchHQ's collections.
  */
 export async function syncSearchHqIndexes(): Promise<SearchHqSyncSummary> {
   const { ingestKey } = getSearchHqRuntime()
   if (!isSearchHqWritable())
-    return { skipped: true, places: 0, dishes: 0 }
+    return { skipped: true, places: 0, dishes: 0, synonyms: 0 }
 
   await ensureCollection(ingestKey, PLACES_COLLECTION, {
     id: 'id',
@@ -192,27 +266,81 @@ export async function syncSearchHqIndexes(): Promise<SearchHqSyncSummary> {
     }
   })
 
-  const dishDocs = dishRows.map(row => ({
-    id: String(row.id),
-    product_id: Number(row.id),
-    business_id: Number(row.business_id),
-    category_id: Number(row.category_id ?? 0),
-    name: String(row.name ?? ''),
-    description: String(row.description ?? ''),
-    dietary_tags: String(row.dietary_tags ?? ''),
-    business_slug: String(row.business_slug ?? ''),
-    business_name: String(row.business_name ?? ''),
-    market_slug: String(row.market_slug ?? ''),
-    price_cents: Number(row.price_cents ?? 0),
-    currency: String(row.currency || 'usd'),
-  }))
+  const dishDocs = dishRows.map(row => dishDocFromRow(row))
 
-  const [places, dishes] = await Promise.all([
+  const [places, dishes, placeSynonyms, dishSynonyms] = await Promise.all([
     upsertBatch(ingestKey, PLACES_COLLECTION, placeDocs),
     upsertBatch(ingestKey, DISHES_COLLECTION, dishDocs),
+    syncCollectionSynonyms(ingestKey, PLACES_COLLECTION),
+    syncCollectionSynonyms(ingestKey, DISHES_COLLECTION),
   ])
 
-  return { skipped: false, places, dishes }
+  return { skipped: false, places, dishes, synonyms: Math.max(placeSynonyms, dishSynonyms) }
+}
+
+/**
+ * Incrementally upsert or remove a single dish in SearchHQ right after a
+ * merchant creates, updates, toggles availability, or archives it.
+ */
+export async function syncSearchHqDish(productId: number): Promise<'skipped' | 'upserted' | 'deleted' | 'failed'> {
+  const { ingestKey } = getSearchHqRuntime()
+  if (!isSearchHqWritable())
+    return 'skipped'
+  try {
+    const rows = await indexableDishById(productId)
+    if (rows.length > 0) {
+      const body = `${JSON.stringify(dishDocFromRow(rows[0]!))}\n`
+      const res = await poolRequest(`/v1/collections/${encodeURIComponent(DISHES_COLLECTION)}/documents`, {
+        method: 'POST',
+        apiKey: ingestKey,
+        timeoutMs: INCREMENTAL_TIMEOUT_MS,
+        headers: { 'Content-Type': 'application/x-ndjson' },
+        body,
+      })
+      return res.ok ? 'upserted' : 'failed'
+    }
+    const delRes = await poolRequest(`/v1/collections/${encodeURIComponent(DISHES_COLLECTION)}/documents/${encodeURIComponent(String(productId))}`, {
+      method: 'DELETE',
+      apiKey: ingestKey,
+      timeoutMs: INCREMENTAL_TIMEOUT_MS,
+    })
+    return delRes.ok || delRes.status === 404 ? 'deleted' : 'failed'
+  }
+  catch (error) {
+    log.debug(`[searchhq] incremental dish sync failed for product ${productId}`, error)
+    return 'failed'
+  }
+}
+
+/** Incrementally upsert all active dishes for a business after a bulk menu import. */
+export async function syncSearchHqBusinessDishes(businessId: number): Promise<number> {
+  const { ingestKey } = getSearchHqRuntime()
+  if (!isSearchHqWritable())
+    return 0
+  try {
+    const rows = await indexableDishesForBusiness(businessId)
+    if (rows.length === 0)
+      return 0
+    return await upsertBatch(ingestKey, DISHES_COLLECTION, rows.map(row => dishDocFromRow(row)))
+  }
+  catch (error) {
+    log.debug(`[searchhq] incremental business dish sync failed for business ${businessId}`, error)
+    return 0
+  }
+}
+
+/** Fire-and-forget wrapper so merchant writes never stall on SearchHQ network latency. */
+export function queueSearchHqDishSync(productId: number): void {
+  if (!isSearchHqWritable())
+    return
+  void syncSearchHqDish(productId)
+}
+
+/** Fire-and-forget wrapper for bulk menu imports. */
+export function queueSearchHqBusinessDishesSync(businessId: number): void {
+  if (!isSearchHqWritable())
+    return
+  void syncSearchHqBusinessDishes(businessId)
 }
 
 interface SearchCollectionHit {

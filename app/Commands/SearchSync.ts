@@ -15,6 +15,6 @@ export default defineCommand((cli) => {
         return
       }
       const summary = await syncSearchHqIndexes()
-      log.success(`Synced ${summary.places} places and ${summary.dishes} dishes to SearchHQ.`)
+      log.success(`Synced ${summary.places} places, ${summary.dishes} dishes, and ${summary.synonyms} synonym groups to SearchHQ.`)
     })
 })

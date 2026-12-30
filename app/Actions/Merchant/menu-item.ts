@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { menuSectionsFor } from '../../Queries/Merchant/menu-item'
+import { queueSearchHqDishSync } from '../Search/searchhq'
 import { optionPricesFit } from './menu-options'
 
 type MenuItemFailure = 'invalid' | 'missing' | 'section' | 'invalid_price' | 'conflict' | 'archived'
@@ -99,30 +100,30 @@ export async function saveMenuItem(slug: string, value: unknown, target: { id: n
   if (!input || ('requestId' in target && !requestId))
     return { reason: 'invalid' }
 
-  return await db.transaction(async () => {
+  const result = await db.transaction(async () => {
     const business = await partner(slug)
     if (!business)
-      return { reason: 'missing' }
+      return { reason: 'missing' as const }
 
     const businessId = Number(business.id)
     const item = 'id' in target ? await itemFor(businessId, target.id) : undefined
     if ('id' in target && !item)
-      return { reason: 'missing' }
+      return { reason: 'missing' as const }
     if (item?.archived_at != null)
-      return { reason: 'archived' }
+      return { reason: 'archived' as const }
 
     if (requestId) {
       const saved = await db.selectFrom('products').where('uuid', '=', requestId).select(['id', 'business_id']).executeTakeFirst()
       if (saved)
-        return Number(saved.business_id) === businessId ? { id: Number(saved.id) } : { reason: 'conflict' }
+        return Number(saved.business_id) === businessId ? { id: Number(saved.id) } : { reason: 'conflict' as const }
     }
 
     if (item && Number(item.price) !== input.priceCents && !await optionPricesFit(Number(item.id), input.priceCents))
-      return { reason: 'invalid_price' }
+      return { reason: 'invalid_price' as const }
 
     const categoryId = await sectionForDraft(businessId, input)
     if (categoryId === undefined)
-      return { reason: 'section' }
+      return { reason: 'section' as const }
 
     const values = {
       name: input.name, description: input.description, price: input.priceCents,
@@ -146,21 +147,25 @@ export async function saveMenuItem(slug: string, value: unknown, target: { id: n
       .returning('id').executeTakeFirstOrThrow()
     return { id: Number(created.id) }
   }, sqliteWriteOptions())
+
+  if ('id' in result && typeof result.id === 'number')
+    queueSearchHqDishSync(result.id)
+  return result
 }
 
 export async function archiveMenuItem(slug: string, itemId: number, archived: unknown): Promise<MenuItemChange> {
   if (typeof archived !== 'boolean')
     return { reason: 'invalid' }
 
-  return await db.transaction(async () => {
+  const result = await db.transaction(async () => {
     const business = await partner(slug)
     if (!business)
-      return { reason: 'missing' }
+      return { reason: 'missing' as const }
 
     const businessId = Number(business.id)
     const item = await itemFor(businessId, itemId)
     if (!item)
-      return { reason: 'missing' }
+      return { reason: 'missing' as const }
     if ((item.archived_at != null) === archived)
       return { id: itemId }
 
@@ -169,4 +174,8 @@ export async function archiveMenuItem(slug: string, itemId: number, archived: un
       .where('id', '=', itemId).where('business_id', '=', businessId).execute()
     return { id: itemId }
   }, sqliteWriteOptions())
+
+  if ('id' in result && typeof result.id === 'number')
+    queueSearchHqDishSync(result.id)
+  return result
 }

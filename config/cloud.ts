@@ -153,6 +153,7 @@ export const tsCloud: TsCloudConfig = {
         `find ${BACKUPS_DIR} -maxdepth 1 -name 'pre-release-*.sqlite' -mtime +30 -delete`,
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate --no-generate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js seed:demo --if-empty',
+        'bun node_modules/@stacksjs/buddy/dist/cli.js search:sync || true',
         /*
          * No static build here, deliberately.
          *

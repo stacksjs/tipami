@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { queueSearchHqBusinessDishesSync } from '../Search/searchhq'
 
 /**
  * Paste-text / structured menu importer for instant merchant onboarding.
@@ -179,7 +180,7 @@ export async function applyMenuImport(
   if (!biz)
     return { ok: false, status: 404, reason: 'Business not found.' }
 
-  return await db.transaction(async () => {
+  const result = await db.transaction(async () => {
     const existingCategories = await db.selectFrom('categories')
       .where('business_id', '=', Number(biz.id))
       .select(['id', 'name', 'display_order'])
@@ -224,4 +225,8 @@ export async function applyMenuImport(
 
     return { ok: true as const, categoriesCreated, itemsCreated }
   }, sqliteWriteOptions())
+
+  if (result.ok && result.itemsCreated > 0)
+    queueSearchHqBusinessDishesSync(Number(biz.id))
+  return result
 }

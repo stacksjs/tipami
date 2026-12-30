@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import {
   configureSearchHqRuntime,
+  CULINARY_SYNONYMS,
   DISHES_COLLECTION,
   isSearchHqConfigured,
   PLACES_COLLECTION,
   searchBusinessIdsViaSearchHq,
   searchTypeaheadViaSearchHq,
+  syncSearchHqDish,
 } from '../../app/Actions/Search/searchhq'
 
 describe('SearchHQ pool integration', () => {
@@ -106,5 +108,35 @@ describe('SearchHQ pool integration', () => {
 
     expect(await searchTypeaheadViaSearchHq('pizza')).toBeNull()
     expect(await searchBusinessIdsViaSearchHq('pizza')).toBeNull()
+  })
+
+  test('exports multilingual EN/DE/NL culinary synonym groups and skips incremental sync when unwritable', async () => {
+    expect(CULINARY_SYNONYMS.length).toBeGreaterThanOrEqual(10)
+    expect(CULINARY_SYNONYMS.some(rule => rule.synonyms.includes('pommes') && rule.synonyms.includes('fries'))).toBe(true)
+    expect(CULINARY_SYNONYMS.some(rule => rule.synonyms.includes('bakkerij') && rule.synonyms.includes('bakery'))).toBe(true)
+
+    configureSearchHqRuntime({ poolUrl: '', ingestKey: '', readKey: '' })
+    expect(await syncSearchHqDish(999999)).toBe('skipped')
+  })
+
+  test('incremental dish sync deletes a hidden or archived dish from SearchHQ', async () => {
+    configureSearchHqRuntime({
+      poolUrl: 'https://pool.searchhq.test',
+      ingestKey: 'shq_ingest_test',
+      readKey: 'shq_read_test',
+    })
+
+    const requests: Array<{ method: string, url: string }> = []
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request, init?: RequestInit) => {
+      requests.push({ method: init?.method ?? 'GET', url: String(input) })
+      return Response.json({ deleted: true }, { status: 200 })
+    }) as unknown as typeof fetch)
+
+    // Non-existent product ID simulates an archived/unavailable dish.
+    const outcome = await syncSearchHqDish(999999999)
+    expect(outcome).toBe('deleted')
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.method).toBe('DELETE')
+    expect(requests[0]?.url).toContain(`/v1/collections/${DISHES_COLLECTION}/documents/999999999`)
   })
 })
