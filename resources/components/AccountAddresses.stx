@@ -8,6 +8,14 @@
  * again) asks for the list afresh; null clears it.
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const addressLabelPresets = [
+  t('user_stories.address_label_home'),
+  t('user_stories.address_label_work'),
+  t('user_stories.address_label_partner'),
+  t('user_stories.address_label_gym'),
+]
+defineClientPayload({ addressLabelPresets })
 </script>
 
 <script client>
@@ -142,12 +150,24 @@ effect(() => {
   <form @submit="addAddress($event)" class="mt-4 space-y-3">
     <label class="block">
       <span class="text-[13px]">{{ t('checkout.street_number') }}</span>
-      <input required minlength="5" maxlength="255" autocomplete="street-address" :value="addressLine()" @input="addressLine.set($event.target.value)" class="mt-1.5 px-4 py-2.5 w-full text-[14px] rounded-[1rem] web-bg-paper-raised web-bordered-panel">
+      <input required minlength="5" maxlength="255" autocomplete="street-address" placeholder="{{ t('user_stories.address_street_placeholder') }}" :value="addressLine()" @input="addressLine.set($event.target.value)" class="mt-1.5 px-4 py-2.5 w-full text-[14px] rounded-[1rem] web-bg-paper-raised web-bordered-panel">
     </label>
-    <label class="block">
-      <span class="text-[13px]">{{ t('checkout.label_it') }}</span>
-      <input maxlength="40" :value="addressLabel()" @input="addressLabel.set($event.target.value)" class="mt-1.5 px-4 py-2.5 w-full text-[14px] rounded-[1rem] web-bg-paper-raised web-bordered-panel">
-    </label>
+    <div>
+      <label class="block">
+        <span class="text-[13px]">{{ t('checkout.label_it') }}</span>
+        <input maxlength="40" :value="addressLabel()" @input="addressLabel.set($event.target.value)" class="mt-1.5 px-4 py-2.5 w-full text-[14px] rounded-[1rem] web-bg-paper-raised web-bordered-panel">
+      </label>
+      <div class="flex flex-wrap gap-1.5 items-center mt-2" role="group" aria-label="{{ t('user_stories.address_label_quick') }}" data-testid="address-label-presets">
+        <button
+          :for="preset in addressLabelPresets"
+          :key="preset"
+          type="button"
+          class="!px-3 !min-h-9 text-[12.5px] pill"
+          :aria-pressed="addressLabel() === preset ? 'true' : 'false'"
+          @click="addressLabel.set(preset)"
+        >{{ preset }}</button>
+      </div>
+    </div>
     <p :if="addressSaveFailed()" role="alert" class="text-[14px] web-text-accent">{{ t('common.error') }}</p>
     <button type="submit" :disabled="addressBusy()" class="storefront-cta storefront-cta-small">{{ t('checkout.save_it') }}</button>
   </form>

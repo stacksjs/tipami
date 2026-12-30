@@ -18,6 +18,9 @@ import { t } from '../../app/Actions/Locale/translate'
 
 export const isPartner = $props.isPartner === true || $props.isPartner === 'true'
 export const reviewsClosed = String($props.reviewsClosed || '')
+const reviewCharsNeeded = t('user_stories.review_chars_needed', { count: '{count}' })
+const reviewCharsReady = t('user_stories.review_chars_ready', { count: '{count}' })
+defineClientPayload({ reviewCharsNeeded, reviewCharsReady })
 </script>
 
 <script client>
@@ -57,6 +60,11 @@ const canReview = useReactiveProp('canReview', false)
 const wroteOne = useReactiveProp('wroteOne', false)
 const statCount = derived(() => stats()?.count ?? 0)
 const composer = useReactiveProp('composer', { posting: false, ratePath: '', rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
+const reviewBodyLength = derived(() => String(composer().body ?? '').trim().length)
+const reviewLengthHint = derived(() => {
+  const len = reviewBodyLength()
+  return (len >= 20 ? reviewCharsReady : reviewCharsNeeded).replace('{count}', String(len))
+})
 </script>
 
 <div class="flex flex-wrap gap-4 items-baseline justify-between">
@@ -250,6 +258,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
       @input="emit('field', { name: 'body', value: $event.target.value })"
       class="mt-1 px-4 py-3 w-full text-base rounded-[1rem] web-bg-paper web-bordered-panel"
     ></textarea>
+    <p class="mt-1.5 tabular-nums text-[12px]" :class="reviewBodyLength() >= 20 ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'" data-testid="review-length-hint">{{ reviewLengthHint() }}</p>
     <label for="review-dishes" class="block mt-4 font-medium text-sm">{{ t('review.dishes_placeholder') }}</label>
     <input
       id="review-dishes"
