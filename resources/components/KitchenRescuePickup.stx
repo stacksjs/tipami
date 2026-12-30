@@ -87,6 +87,7 @@ async function submitPickup(operation: 'verify' | 'collect') {
 <template>
   <details class="mt-5 console-stat-card">
     <summary class="font-semibold cursor-pointer">{{ t('tipami_features.rescue_kitchen_title') }}</summary>
+    <p class="mt-2 text-[13px] web-text-ink-soft">{{ t('simple_ops.rescue_kitchen_hint') }}</p>
     <form @submit.prevent="submitPickup('verify')" class="grid gap-2 mt-3">
       <label for="kitchen-rescue-code" class="font-medium text-sm">{{ pickupTitle }}</label>
       <div class="flex flex-wrap gap-2 items-center">
@@ -95,6 +96,7 @@ async function submitPickup(operation: 'verify' | 'collect') {
           x-model="code"
           @input="resetPickup()"
           :disabled="busy()"
+          placeholder="A7K2M9"
           class="px-3 min-h-11 w-44 font-mono border border-current rounded-lg"
           autocomplete="off"
           autocapitalize="characters"

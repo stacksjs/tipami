@@ -8,6 +8,18 @@
  * (the dashboard's labels).
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const rescueStarterCopy = {
+  eveningTitle: t('simple_ops.rescue_tpl_evening_title'),
+  eveningDesc: t('simple_ops.rescue_tpl_evening_desc'),
+  bakeryTitle: t('simple_ops.rescue_tpl_bakery_title'),
+  bakeryDesc: t('simple_ops.rescue_tpl_bakery_desc'),
+  lunchTitle: t('simple_ops.rescue_tpl_lunch_title'),
+  lunchDesc: t('simple_ops.rescue_tpl_lunch_desc'),
+  savingsPreview: t('simple_ops.rescue_savings_preview', { percent: '{percent}' }),
+  savingsInvalid: t('simple_ops.rescue_savings_invalid'),
+}
+defineClientPayload({ rescueStarterCopy })
 </script>
 
 <script client>
@@ -35,6 +47,55 @@ const bagRecurring = state(false)
 const bagSaving = state(false)
 const redeemCodeInput = state('')
 const redeemingCode = state(false)
+
+const savingsSummary = derived(() => {
+  const orig = Number(bagOrigPrice().replace(',', '.'))
+  const rescue = Number(bagRescuePrice().replace(',', '.'))
+  if (!Number.isFinite(orig) || !Number.isFinite(rescue) || orig <= 0 || rescue <= 0)
+    return { valid: false, text: '' }
+  if (rescue >= orig)
+    return { valid: false, text: rescueStarterCopy.savingsInvalid }
+  const percent = Math.round(((orig - rescue) / orig) * 100)
+  return { valid: true, text: rescueStarterCopy.savingsPreview.replace('{percent}', String(percent)) }
+})
+
+function applyBagTemplate(kind: 'evening' | 'bakery' | 'lunch') {
+  if (kind === 'evening') {
+    bagTitle.set(rescueStarterCopy.eveningTitle)
+    bagDesc.set(rescueStarterCopy.eveningDesc)
+    bagOrigPrice.set('18.00')
+    bagRescuePrice.set('5.90')
+    bagQty.set('5')
+    bagPickupStart.set('19:30')
+    bagPickupEnd.set('21:00')
+    bagRecurring.set(true)
+  }
+  else if (kind === 'bakery') {
+    bagTitle.set(rescueStarterCopy.bakeryTitle)
+    bagDesc.set(rescueStarterCopy.bakeryDesc)
+    bagOrigPrice.set('15.00')
+    bagRescuePrice.set('4.90')
+    bagQty.set('6')
+    bagPickupStart.set('17:30')
+    bagPickupEnd.set('19:00')
+    bagRecurring.set(true)
+  }
+  else {
+    bagTitle.set(rescueStarterCopy.lunchTitle)
+    bagDesc.set(rescueStarterCopy.lunchDesc)
+    bagOrigPrice.set('14.00')
+    bagRescuePrice.set('4.90')
+    bagQty.set('4')
+    bagPickupStart.set('14:00')
+    bagPickupEnd.set('15:30')
+    bagRecurring.set(true)
+  }
+}
+
+function setPickupWindow(start: string, end: string) {
+  bagPickupStart.set(start)
+  bagPickupEnd.set(end)
+}
 
 async function loadBags() {
   const wanted = slug()
@@ -152,6 +213,9 @@ effect(() => {
 <template>
   <div class="mt-6 space-y-6">
     <form @submit.prevent="redeemPickupCode()" class="flex flex-wrap gap-3 items-end p-4 rounded-2xl web-bg-mint-soft">
+      <div class="w-full">
+        <p class="text-[13px] web-text-mint-ink">{{ t('simple_ops.rescue_redeem_hint') }}</p>
+      </div>
       <label class="flex-1 min-w-[200px]">
         <span class="block mb-1 font-semibold text-[13px] web-text-mint-ink">{{ t('tipami_features.rescue_history_code') }}</span>
         <input type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" :value="redeemCodeInput()" @input="redeemCodeInput.set($event.target.value)" class="font-mono account-input" placeholder="{{ ui().redeemCodePlaceholder }}">
@@ -162,6 +226,14 @@ effect(() => {
     <form @submit.prevent="createBag()" class="grid gap-4 sm:grid-cols-3 p-4 rounded-2xl web-bg-paper">
       <div class="sm:col-span-3">
         <h3 class="font-semibold text-[15px]">{{ ui().rescueCreateTitle }}</h3>
+        <div class="mt-2.5" data-testid="rescue-bag-templates">
+          <p class="font-semibold text-[11.5px] tracking-[0.06em] uppercase web-text-ink-soft">{{ t('simple_ops.rescue_templates_label') }}</p>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="applyBagTemplate('evening')">{{ t('simple_ops.rescue_tpl_evening') }}</button>
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="applyBagTemplate('bakery')">{{ t('simple_ops.rescue_tpl_bakery') }}</button>
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="applyBagTemplate('lunch')">{{ t('simple_ops.rescue_tpl_lunch') }}</button>
+          </div>
+        </div>
       </div>
       <label class="block sm:col-span-2">
         <span class="block mb-1 font-medium text-[13px]">{{ ui().bagTitle }}</span>
@@ -173,21 +245,30 @@ effect(() => {
       </label>
       <label class="block">
         <span class="block mb-1 font-medium text-[13px]">{{ ui().originalValue }}</span>
-        <input type="text" required :value="bagOrigPrice()" @input="bagOrigPrice.set($event.target.value)" class="account-input">
+        <input type="text" inputmode="decimal" required :value="bagOrigPrice()" @input="bagOrigPrice.set($event.target.value)" class="account-input">
       </label>
       <label class="block">
         <span class="block mb-1 font-medium text-[13px]">{{ ui().rescuePrice }}</span>
-        <input type="text" required :value="bagRescuePrice()" @input="bagRescuePrice.set($event.target.value)" class="account-input">
+        <input type="text" inputmode="decimal" required :value="bagRescuePrice()" @input="bagRescuePrice.set($event.target.value)" class="account-input">
       </label>
       <div class="grid gap-2 grid-cols-2">
         <label class="block">
           <span class="block mb-1 font-medium text-[13px]">{{ ui().pickupFrom }}</span>
-          <input type="text" :value="bagPickupStart()" @input="bagPickupStart.set($event.target.value)" class="account-input">
+          <input type="time" :value="bagPickupStart()" @input="bagPickupStart.set($event.target.value)" class="account-input">
         </label>
         <label class="block">
           <span class="block mb-1 font-medium text-[13px]">{{ ui().pickupUntil }}</span>
-          <input type="text" :value="bagPickupEnd()" @input="bagPickupEnd.set($event.target.value)" class="account-input">
+          <input type="time" :value="bagPickupEnd()" @input="bagPickupEnd.set($event.target.value)" class="account-input">
         </label>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center justify-between sm:col-span-3">
+        <p :if="savingsSummary().text" class="px-3 py-1.5 font-medium text-[13px] rounded-xl" :class="savingsSummary().valid ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-accent-soft web-text-accent'" data-testid="rescue-savings-preview">{{ savingsSummary().text }}</p>
+        <div class="flex flex-wrap gap-1.5 items-center" role="group" aria-label="{{ t('simple_ops.rescue_window_quick_label') }}">
+          <button type="button" class="!px-2.5 !min-h-8 text-[12px] pill" :aria-pressed="bagPickupStart() === '14:00' && bagPickupEnd() === '15:30' ? 'true' : 'false'" @click="setPickupWindow('14:00', '15:30')">14:00-15:30</button>
+          <button type="button" class="!px-2.5 !min-h-8 text-[12px] pill" :aria-pressed="bagPickupStart() === '17:30' && bagPickupEnd() === '19:00' ? 'true' : 'false'" @click="setPickupWindow('17:30', '19:00')">17:30-19:00</button>
+          <button type="button" class="!px-2.5 !min-h-8 text-[12px] pill" :aria-pressed="bagPickupStart() === '19:30' && bagPickupEnd() === '21:00' ? 'true' : 'false'" @click="setPickupWindow('19:30', '21:00')">19:30-21:00</button>
+          <button type="button" class="!px-2.5 !min-h-8 text-[12px] pill" :aria-pressed="bagPickupStart() === '20:30' && bagPickupEnd() === '21:30' ? 'true' : 'false'" @click="setPickupWindow('20:30', '21:30')">20:30-21:30</button>
+        </div>
       </div>
       <label class="block sm:col-span-3">
         <span class="block mb-1 font-medium text-[13px]">{{ ui().bagContents }}</span>

@@ -12,6 +12,7 @@ const menuHoursCopy = {
   period: t('menu_availability.window', { number: '{number}' }),
   access: t('operator.sign_in_first'),
   forbidden: t('operator.not_yours'),
+  statusScheduled: t('simple_ops.avail_status_scheduled', { count: '{count}' }),
 }
 defineClientPayload({ menuHoursLocale, menuHoursCopy })
 </script>
@@ -58,7 +59,25 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
 
         <form @submit.prevent="save()" class="mt-5">
           <fieldset :disabled="active()?.working" class="m-0 p-0 min-w-0 border-0">
-            <p :if="!activeWindows().length" class="mb-3 text-sm web-text-ink-soft">{{ t('menu_availability.unrestricted') }}</p>
+            <div class="mb-4 p-3.5 rounded-2xl web-bg-paper web-bordered-panel" data-testid="menu-availability-presets">
+              <p class="font-semibold text-[12px] tracking-[0.06em] uppercase web-text-ink-soft">{{ t('simple_ops.avail_presets_label') }}</p>
+              <div class="flex flex-wrap gap-2 mt-2.5">
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPreset('breakfast')">{{ t('simple_ops.avail_preset_breakfast') }}</button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPreset('lunch')">{{ t('simple_ops.avail_preset_lunch') }}</button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPreset('dinner')">{{ t('simple_ops.avail_preset_dinner') }}</button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPreset('brunch')">{{ t('simple_ops.avail_preset_brunch') }}</button>
+                <button :if="activeWindows().length > 0" type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="clearAllWindows()">{{ t('simple_ops.avail_clear_all') }}</button>
+              </div>
+            </div>
+
+            <p :if="!activeWindows().length" class="mb-3 px-3.5 py-2.5 text-sm rounded-xl web-bg-mint-soft web-text-mint-ink">
+              {{ t('simple_ops.avail_status_always') }}
+              <span class="sr-only">{{ t('menu_availability.unrestricted') }}</span>
+            </p>
+            <p :if="activeWindows().length > 0" x-cloak class="mb-3 px-3.5 py-2.5 font-medium text-sm rounded-xl web-bg-accent-soft web-text-ink">
+              {{ scheduledSummary() }}
+            </p>
+
             <fieldset :for="(period, index) in activeWindows()" :key="period.key" x-cloak
               class="mb-3 p-3 sm:p-4 min-w-0 rounded-2xl web-bg-paper-raised web-bordered-panel"
               :aria-label="windowName(index)">
@@ -83,12 +102,14 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
                 </label>
               </div>
               <p :if="overnight(period)" class="mt-2 text-sm web-text-ink-soft">{{ t('manage.hours_next_day') }}</p>
-              <div class="flex flex-wrap gap-4 items-center mt-1">
+              <div class="flex flex-wrap gap-3 items-center mt-2">
                 <label class="inline-flex gap-2 items-center min-h-11 text-sm cursor-pointer">
                   <input type="checkbox" :checked="allDay(period)" @change="setAllDay(period.key, $event.target.checked)"
                     class="size-4 web-accent-ink">
                   {{ t('manage.hours_all_day') }}
                 </label>
+                <button :if="period.opensAt !== null && period.closesAt !== null" type="button" @click="copyWindowToDays(period, [1, 2, 3, 4, 5])" class="!px-3 !min-h-9 text-[12.5px] pill">{{ t('simple_ops.avail_copy_weekdays') }}</button>
+                <button :if="period.opensAt !== null && period.closesAt !== null" type="button" @click="copyWindowToDays(period, weekdays)" class="!px-3 !min-h-9 text-[12.5px] pill">{{ t('simple_ops.avail_copy_all') }}</button>
                 <button type="button" @click="remove(period.key)" class="min-h-11 text-sm underline underline-offset-4">{{ t('menu_availability.remove') }}</button>
               </div>
             </fieldset>
@@ -218,6 +239,42 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
         edit(activeWindows().map(period => period.key === key
           ? { ...period, opensAt: checked ? 0 : null, closesAt: checked ? 1440 : null }
           : period))
+      }
+
+      function scheduledSummary() {
+        return menuHoursCopy.statusScheduled.replace('{count}', String(activeWindows().length))
+      }
+
+      function applyPreset(kind: 'breakfast' | 'lunch' | 'dinner' | 'brunch') {
+        const spec = kind === 'breakfast'
+          ? { days: weekdays, opensAt: 7 * 60, closesAt: 11 * 60 }
+          : kind === 'lunch'
+            ? { days: [1, 2, 3, 4, 5], opensAt: 11 * 60, closesAt: 15 * 60 }
+            : kind === 'dinner'
+              ? { days: weekdays, opensAt: 17 * 60, closesAt: 22 * 60 }
+              : { days: [6, 0], opensAt: 9 * 60, closesAt: 14 * 60 }
+        const built: EditedWindow[] = spec.days.map((dayOfWeek) => {
+          nextKey++
+          return { key: 'preset-' + nextKey, dayOfWeek, opensAt: spec.opensAt, closesAt: spec.closesAt }
+        })
+        edit(built)
+      }
+
+      function clearAllWindows() {
+        edit([])
+      }
+
+      function copyWindowToDays(source: EditedWindow, targetDays: number[]) {
+        if (source.opensAt === null || source.closesAt === null)
+          return
+        const targetSet = new Set(targetDays)
+        const kept = activeWindows().filter(period => !targetSet.has(period.dayOfWeek))
+        const copied: EditedWindow[] = targetDays.map((dayOfWeek) => {
+          nextKey++
+          return { key: 'copy-' + nextKey, dayOfWeek, opensAt: source.opensAt, closesAt: source.closesAt }
+        })
+        const order = (day: number) => weekdays.indexOf(day)
+        edit([...kept, ...copied].sort((a, b) => order(a.dayOfWeek) - order(b.dayOfWeek)))
       }
 
       /* The sentence for a refusal the API names, or the general one. */
