@@ -23,8 +23,11 @@ declare global {
   const LIGHT: typeof autoImports.LIGHT
   const copyBrowserLink: typeof autoImports.copyBrowserLink
   const printCurrentPage: typeof autoImports.printCurrentPage
+  const readKitchenLargeText: typeof autoImports.readKitchenLargeText
+  const writeKitchenLargeText: typeof autoImports.writeKitchenLargeText
   const isPageVisible: typeof autoImports.isPageVisible
   const toggleFullscreenById: typeof autoImports.toggleFullscreenById
+  const printKitchenSlip: typeof autoImports.printKitchenSlip
   const readRecentSearches: typeof autoImports.readRecentSearches
   const saveRecentSearch: typeof autoImports.saveRecentSearch
   const removeRecentSearch: typeof autoImports.removeRecentSearch

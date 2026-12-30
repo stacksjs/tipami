@@ -129,10 +129,10 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `openTerminalSession`, `optionPriceLabel`, `orderChangeHandlers`, `othersInGroup`, `pageControls`, `pageLocale` |
 | `auto-imports/functions.ts` | `palettePresetFor`, `parseDashboardDate`, `parseInboxSender`, `parseStored`, `patch`, `pauseToast`, `payoutFor`, `personPath` |
 | `auto-imports/functions.ts` | `placeFacts`, `placeHandlers`, `placePath`, `planRecoveryRestore`, `pollDelay`, `popularDishIds`, `post` |
-| `auto-imports/functions.ts` | `prefersReducedSplashMotion`, `previewDeploymentRollback`, `printCurrentPage`, `projectLocation`, `protectRecoveryPoint` |
-| `auto-imports/functions.ts` | `publicApplicationUrl`, `pushBuilderHistory`, `pushToast`, `put`, `qrDataUri`, `rateHandlers`, `ratingBars` |
-| `auto-imports/functions.ts` | `readActiveCartBadge`, `readAllActiveCarts`, `readEveryPage`, `readNativeCartCount`, `readNativeRegions` |
-| `auto-imports/functions.ts` | `readNativeSessionAnswer`, `readRecentSearches`, `readResetLink`, `readTabSecret`, `readThemePreference` |
+| `auto-imports/functions.ts` | `prefersReducedSplashMotion`, `previewDeploymentRollback`, `printCurrentPage`, `printKitchenSlip`, `projectLocation` |
+| `auto-imports/functions.ts` | `protectRecoveryPoint`, `publicApplicationUrl`, `pushBuilderHistory`, `pushToast`, `put`, `qrDataUri`, `rateHandlers` |
+| `auto-imports/functions.ts` | `ratingBars`, `readActiveCartBadge`, `readAllActiveCarts`, `readEveryPage`, `readKitchenLargeText`, `readNativeCartCount` |
+| `auto-imports/functions.ts` | `readNativeRegions`, `readNativeSessionAnswer`, `readRecentSearches`, `readResetLink`, `readTabSecret`, `readThemePreference` |
 | `auto-imports/functions.ts` | `readTotalCartItemCount`, `reconcileMigrationLedger`, `recordAnalyticsEvent`, `redoBuilderHistory`, `refreshCsrfCookie` |
 | `auto-imports/functions.ts` | `refreshNativeRegions`, `regionBySlug`, `registerRemoteTerminal`, `rememberSocialInvitation`, `removeRecentSearch` |
 | `auto-imports/functions.ts` | `removeStoredCart`, `reorderBuilderBlocks`, `requestLines`, `requestMacPermission`, `requestRemoteCommand` |
@@ -160,6 +160,7 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `useWaitlistRestaurants`, `useWindowControls`, `userInviteHref`, `verifyNativeTwoFactor`, `verifyRecoveryPoint` |
 | `auto-imports/functions.ts` | `visitorToken`, `waitingOrders`, `walletChanged`, `wasDismissed`, `watchNativeCartAccessory`, `watchNativeCartCount` |
 | `auto-imports/functions.ts` | `watchNativeRegions`, `whenNear`, `wipeSecureStorage`, `wipeSecureStorageAfterReinstall`, `withAuthReturn` |
+| `auto-imports/functions.ts` | `writeKitchenLargeText` |
 | `auto-imports/models.ts` + ORM proxies | `Activity`, `Address`, `AnalyticsEvent`, `ApiKey`, `Auction`, `AuctionItem`, `Author`, `Automation` |
 | `auto-imports/models.ts` + ORM proxies | `AutomationRun`, `Bid`, `Board`, `BoardColumn`, `Business`, `BusinessConnectAccount`, `BusinessHour` |
 | `auto-imports/models.ts` + ORM proxies | `BusinessPhoto`, `BusinessReview`, `Campaign`, `CampaignSend`, `CampaignVariant`, `Card`, `CardAttachment` |

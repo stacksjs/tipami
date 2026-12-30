@@ -8,7 +8,7 @@ import { templatePage } from '../support/template-page'
  */
 
 refreshDatabase()
-const { all, answers, button, page, press, settle, shown, signedIn, type, until, words } = await templatePage()
+const { all, answers, button, page, press, render, settle, shown, signedIn, type, until, words } = await templatePage()
 
 const restaurant = { id: 9, slug: 'bella-roma', name: 'Bella Roma', type: 'restaurant', city: 'Austin', offersDineIn: true, role: 'owner' }
 const emptyHours = [1, 2, 3, 4, 5, 6, 0].map(dayOfWeek => ({
@@ -252,5 +252,177 @@ describe('menu item and options 1-tap presets', () => {
     press(/Optional add-ons/)
     await settle()
     expect(words()).toContain('Optional: customer can pick up to 5 choices.')
+  })
+})
+
+describe('round 2 simple operator flows', () => {
+  test('serving hours offers 1-tap meal presets, weekday/daily copy, and always-available reset', async () => {
+    answers((url) => {
+      if (url === '/api/manage/bella-roma/menu-availability') {
+        return Response.json({
+          data: {
+            business: { slug: 'bella-roma', name: 'Bella Roma' },
+            targets: [{ scope: 'section', id: 4, name: 'Lunch Specials', revision: 'rev-1', windows: [] }],
+          },
+        })
+      }
+      return undefined
+    })
+
+    await page('menu-availability.stx', '/menu-availability?business=bella-roma&scope=section&target=4')
+    await until(() => Boolean(document.querySelector('[data-testid="menu-availability-presets"]')), 'availability presets')
+    expect(words()).toContain('Always shown whenever your restaurant is open.')
+
+    press(/Lunch Mon-Fri \(11:00-15:00\)/)
+    await settle()
+    expect(all('form fieldset fieldset').length).toBe(5)
+    expect(words()).toContain('Only shown during the 5 time windows below.')
+
+    const copyEveryDay = all('button').find(btn => /Copy to every day/.test(btn.textContent ?? ''))!
+    copyEveryDay.click()
+    await settle()
+    expect(all('form fieldset fieldset').length).toBe(7)
+
+    press(/^Always available$/)
+    await settle()
+    expect(all('form fieldset fieldset').length).toBe(0)
+    expect(words()).toContain('Always shown whenever your restaurant is open.')
+  })
+
+  test('rescue bags provides 1-tap starter templates, pickup window chips, and live savings preview', async () => {
+    answers(() => Response.json({ data: [] }))
+    await render('<main><OwnerRescueBags slug="bella-roma" currency="usd" :ui="{ rescueCreateTitle: \'Publish bag\', rescueCreateBtn: \'Publish\', redeemCodeBtn: \'Collect\', bagTitle: \'Title\', quantity: \'Qty\', originalValue: \'Original\', rescuePrice: \'Rescue\', pickupFrom: \'From\', pickupUntil: \'Until\', bagContents: \'Contents\', repeatDaily: \'Repeat daily\', bagFailed: \'Failed\', pickupFailed: \'Failed\', bagLeft: \'\', pickupWindow: \'\', duplicate: \'Duplicate\' }" /></main>')
+    await until(() => Boolean(document.querySelector('[data-testid="rescue-bag-templates"]')), 'rescue templates')
+
+    press(/Evening surprise bag/)
+    await settle()
+    const createForm = all('main form')[1]!
+    const titleInput = createForm.querySelector('input') as HTMLInputElement
+    expect(titleInput.value).toBe('Evening Surprise Bag')
+    expect(document.querySelector('[data-testid="rescue-savings-preview"]')?.textContent).toContain('67%')
+
+    press(/^14:00-15:30$/)
+    await settle()
+    const timeInputs = Array.from(createForm.querySelectorAll<HTMLInputElement>('input[type="time"]'))
+    expect(timeInputs.map(input => input.value)).toEqual(['14:00', '15:30'])
+  })
+
+  test('table reservations offers 1-tap Today/Tomorrow pills and shows booking and guest totals', async () => {
+    const calls = answers((url) => {
+      if (url.startsWith('/api/merchant/bella-roma/reservations')) {
+        return Response.json({
+          data: {
+            accepting: true,
+            today: '2026-06-10',
+            nextCursor: '',
+            reservations: [
+              { uuid: 'r1', guestName: 'Sam', partySize: 4, reservedDate: '2026-06-10', timeLabel: '19:00', confirmationCode: 'A1B2', status: 'confirmed' },
+              { uuid: 'r2', guestName: 'Mina', partySize: 2, reservedDate: '2026-06-10', timeLabel: '20:00', confirmationCode: 'C3D4', status: 'confirmed' },
+            ],
+          },
+        })
+      }
+      return undefined
+    })
+
+    await render('<main><MerchantReservations slug="bella-roma" /></main>')
+    await until(() => Boolean(document.querySelector('[data-testid="reservations-summary"]')), 'reservation summary')
+    expect(document.querySelector('[data-testid="reservations-summary"]')?.textContent).toContain('2 bookings · 6 guests')
+
+    press(/^Today$/)
+    await until(() => calls.some(call => call.url.includes('date=2026-06-10')), 'today query')
+    press(/^Tomorrow$/)
+    await until(() => calls.some(call => call.url.includes('date=2026-06-11')), 'tomorrow query')
+    press(/^All upcoming$/)
+    await settle()
+    expect(button(/^All upcoming$/).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  test('earnings statement links back to kitchen, manage, and payout settings with plain balance hints', async () => {
+    const account = signedIn({
+      businesses: [restaurant],
+      surfaces: [{ key: 'earnings', href: '/earnings?party=business:9', businessSlug: 'bella-roma' }],
+    })
+    answers((url) => {
+      if (url === '/api/me')
+        return Response.json({ data: account })
+      if (url.startsWith('/api/money/business/9')) {
+        return Response.json({
+          data: {
+            party: { partyType: 'business', partyId: 9, name: 'Bella Roma' },
+            currency: 'usd',
+            currencies: ['usd'],
+            byKind: { order_net: 12500 },
+            paidOutCents: 8000,
+            outstandingCents: 4500,
+            pendingCents: 0,
+            lines: [],
+          },
+        })
+      }
+      return undefined
+    })
+
+    await page('earnings.stx', '/earnings?party=business:9')
+    await until(() => Boolean(document.querySelector('[data-testid="earnings-workspace-nav"]')), 'earnings nav')
+    const nav = document.querySelector('[data-testid="earnings-workspace-nav"]')!
+    expect(nav.querySelector('a[href="/kitchen?business=bella-roma"]')).not.toBeNull()
+    expect(nav.querySelector('a[href="/manage?business=bella-roma"]')).not.toBeNull()
+    expect(nav.querySelector('a[href="/manage?business=bella-roma#stripe-connect"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="earnings-print-button"]')).not.toBeNull()
+    expect(words()).toContain('Total your place earned from completed orders.')
+    expect(words()).toContain('Balance still waiting to be paid out.')
+  })
+
+  test('kitchen board displays live auto-update badge, toggles large text mode, and prints single tickets', async () => {
+    const account = signedIn({ businesses: [restaurant] })
+    answers((url) => {
+      if (url === '/api/me')
+        return Response.json({ data: account })
+      if (url === '/api/merchant/bella-roma/board') {
+        return Response.json({
+          data: {
+            business: { id: 9, slug: 'bella-roma', name: 'Bella Roma', currency: 'usd', timeZone: 'America/Chicago', isHomeKitchen: false, isFarm: false },
+            today: { orders: 1, grossCents: 1800, netCents: 1700 },
+            active: [
+              { id: 204, status: 'PENDING', orderType: 'PICKUP', minutesAgo: 2, totalCents: 1800, note: 'No basil', items: [{ id: 1, name: 'Margherita', quantity: 2, modifiers: ['Large'] }] },
+            ],
+            completed: [],
+          },
+        })
+      }
+      if (url === '/api/merchant/bella-roma/kitchen-status')
+        return Response.json({ data: { basePrepMinutes: 20, busyPrepBumpMinutes: 0, effectivePrepMinutes: 20, ordersPaused: false, ordersPausedUntil: null, printerHost: '', printerPort: 9100 } })
+      if (url === '/api/businesses/bella-roma/reviews')
+        return Response.json({ data: { reviews: [] } })
+      return undefined
+    })
+
+    await page('kitchen.stx', '/kitchen?business=bella-roma')
+    await until(() => Boolean(document.querySelector('[data-testid="kitchen-live-status"]')), 'live status pill')
+    expect(document.querySelector('[data-testid="kitchen-live-status"]')?.textContent).toContain('Live · auto-updates')
+
+    const largeBtn = document.querySelector<HTMLButtonElement>('[data-testid="kitchen-large-text"]')!
+    expect(largeBtn.getAttribute('aria-pressed')).toBe('false')
+    largeBtn.click()
+    await settle()
+    expect(largeBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(localStorage.getItem('tipami.kitchen.largeText')).toBe('1')
+
+    const printBtn = document.querySelector<HTMLButtonElement>('[data-testid="kitchen-print-ticket"]')!
+    expect(printBtn).not.toBeNull()
+    expect(() => printBtn.click()).not.toThrow()
+  })
+
+  test('signed-out account screen reassures restaurant owners and staff where to sign in', async () => {
+    answers((url) => {
+      if (url === '/api/account')
+        return Response.json({ data: { user: null, providers: [], carries: { saved: 0, orders: 0, reviews: 0, shares: 0 } } })
+      return undefined
+    })
+
+    await page('account.stx')
+    await until(() => Boolean(document.querySelector('[data-testid="account-staff-hint"]')), 'staff sign-in hint')
+    expect(document.querySelector('[data-testid="account-staff-hint"]')?.textContent).toContain('Kitchen Board')
   })
 })
