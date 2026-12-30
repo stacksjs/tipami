@@ -197,6 +197,7 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
             @dietary="toggleDietary($event)"
             @allergen="toggleAllergen($event)"
             @cuisine="toggleFavoriteCuisine($event)"
+            @clear="clearFoodProfile()"
             @retry="loadPublicHandle()"
           />
 
@@ -701,6 +702,10 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
         const current = favoriteCuisines()
         const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
         void persistDietary({ favoriteCuisines: next })
+      }
+
+      function clearFoodProfile() {
+        void persistDietary({ dietaryTags: [], allergenExclusions: [], favoriteCuisines: [] })
       }
 
       const accountPrefix = pathLocalePrefix(useRoute().path)

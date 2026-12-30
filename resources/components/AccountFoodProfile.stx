@@ -10,6 +10,9 @@
  * with the tapped value, and `retry`.
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const foodProfileSelectedTemplate = t('user_stories.food_profile_selected', { count: '{count}' })
+defineClientPayload({ foodProfileSelectedTemplate })
 </script>
 
 <script client>
@@ -23,18 +26,35 @@ const status = useReactiveProp<'loading' | 'ready' | 'unavailable'>('status', 'l
 const busy = useReactiveProp('busy', false)
 const saved = useReactiveProp('saved', false)
 const saveFailed = useReactiveProp('saveFailed', false)
-const emit = defineEmits(['dietary', 'allergen', 'cuisine', 'retry'])
+const emit = defineEmits(['dietary', 'allergen', 'cuisine', 'clear', 'retry'])
 
 const DIETARY_OPTIONS = foodPreferences.dietaryTags
 const ALLERGEN_OPTIONS = foodPreferences.allergens
 const CUISINE_OPTIONS = foodPreferences.favoriteCuisines
+
+const selectedCount = derived(() => dietaryTags().length + allergens().length + cuisines().length)
+const selectedCountLabel = derived(() => foodProfileSelectedTemplate.replace('{count}', String(selectedCount())))
 </script>
 
 <section aria-labelledby="dietary-profile-heading" class="mt-10 p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
   <div class="flex flex-wrap gap-2 items-center justify-between">
-    <h2 id="dietary-profile-heading" class="font-semibold text-[17px]">{{ t('social.dietary_title') }}</h2>
-    <span :if="busy()" x-cloak role="status" class="font-semibold text-[12.5px]">{{ t('common.saving') }}</span>
-    <span :if="saved()" x-cloak role="status" class="font-semibold text-[12.5px] web-text-mint-ink">{{ t('common.saved') }}</span>
+    <div class="flex flex-wrap gap-2 items-center">
+      <h2 id="dietary-profile-heading" class="font-semibold text-[17px]">{{ t('social.dietary_title') }}</h2>
+      <span :if="selectedCount() > 0" x-cloak class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-paper web-bordered-panel web-text-ink-soft" data-testid="food-profile-count">{{ selectedCountLabel() }}</span>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <button
+        :if="status() === 'ready' && selectedCount() > 0"
+        x-cloak
+        type="button"
+        class="!px-3 !min-h-8 text-[12px] pill"
+        :disabled="busy()"
+        @click="emit('clear')"
+        data-testid="food-profile-clear"
+      >{{ t('user_stories.food_profile_clear') }}</button>
+      <span :if="busy()" x-cloak role="status" class="font-semibold text-[12.5px]">{{ t('common.saving') }}</span>
+      <span :if="saved()" x-cloak role="status" class="font-semibold text-[12.5px] web-text-mint-ink">{{ t('common.saved') }}</span>
+    </div>
   </div>
   <p class="mt-1 text-[13.5px] web-text-ink-soft">{{ t('social.dietary_hint') }}</p>
   <p :if="status() === 'loading'" role="status" class="mt-2 text-sm">{{ t('common.loading') }}</p>

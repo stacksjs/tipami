@@ -7,11 +7,18 @@ const referralLabels = Object.fromEntries(SITE_LOCALES.map(locale => [locale, Ob
   'title', 'invite', 'invite_description', 'create', 'copy', 'copied', 'copy_failed', 'redeem', 'code_label',
   'apply', 'order', 'wait_order', 'wallet', 'redeemed', 'load_failed', 'save_failed', 'order_number',
   'currency', 'session_required', 'request_verification', 'loading', 'retry',
+  'buyer_ref_copy_msg', 'buyer_ref_msg_copied', 'buyer_ref_msg_body',
 ].map(key => [
   key,
-  translateFor(key === 'loading' || key === 'retry' ? 'common.' + key : 'referrals.' + key, locale, {
-    amount: '{amount}', minimum: '{minimum}', id: '{id}', business: '{business}',
-  }),
+  translateFor(
+    key === 'loading' || key === 'retry'
+      ? `common.${key}`
+      : key.startsWith('buyer_ref_')
+        ? `user_stories.${key}`
+        : `referrals.${key}`,
+    locale,
+    { amount: '{amount}', minimum: '{minimum}', id: '{id}', business: '{business}', code: '{code}' },
+  ),
 ]))]))
 defineClientPayload({ referralLocale, referralLabels })
 </script>
@@ -216,6 +223,31 @@ async function copyCode() {
   }
 }
 
+async function copyInviteMessage() {
+  const code = selected()?.code
+  if (!code)
+    return
+  const message = label('buyer_ref_msg_body', { code })
+  const version = revision
+  feedback.set('')
+  error.set('')
+  try {
+    if (host && nativeApi)
+      await host.clipboard.write(message)
+    else
+      await navigator.clipboard.writeText(message)
+    if (version === revision) {
+      feedback.set(label('buyer_ref_msg_copied'))
+      if (host && nativeApi)
+        announceNativeCopy(host, feedback())
+    }
+  }
+  catch {
+    if (version === revision)
+      error.set(label('copy_failed'))
+  }
+}
+
 onMount(() => {
   function changeBuyer() {
     reset()
@@ -310,6 +342,8 @@ onMount(() => {
             <code class="font-mono font-semibold text-sm" data-referral-code :text="selected()?.code"></code>
             <button type="button" class="px-2 min-h-11 font-semibold text-sm underline underline-offset-4 rounded-lg"
               @click="copyCode()" :text="label('copy')"></button>
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill"
+              @click="copyInviteMessage()" :text="label('buyer_ref_copy_msg')" data-testid="buyer-ref-copy-msg"></button>
           </div>
           <button :if="!selected()?.code" type="button" class="min-h-11 storefront-cta storefront-cta-small"
             :disabled="Boolean(activity())" @click="perform('create')" :text="label('create')"></button>

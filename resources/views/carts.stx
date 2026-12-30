@@ -8,6 +8,7 @@ const canonicalPath = '/carts'
 const pageLocale = currentLocale()
 const cartsPrefix = localePrefixFor(pageLocale)
 const removedNoticeTemplate = t('carts_screen.removed_notice', { name: '{name}' })
+const clearedAllTemplate = t('user_stories.carts_cleared_all', { count: '{count}' })
 const optionsForTemplate = t('carts_screen.options_for', { name: '{name}' })
 const cartLabels = {
   store: t('carts_screen.store_one'),
@@ -17,7 +18,7 @@ const cartLabels = {
   check: t('checkout.attempt_heading'),
   view: t('carts_screen.view_cart'),
 }
-defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, cartLabels })
+defineClientPayload({ cartsPrefix, removedNoticeTemplate, clearedAllTemplate, optionsForTemplate, cartLabels })
 </script>
 
 @nolayout
@@ -42,11 +43,24 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
         </a>
       </div>
 
-      <div class="mt-5">
-        <h1 class="font-bold text-[34px] tracking-[-0.03em]">{{ t('carts_screen.title') }}</h1>
-        <p :if="!loading() && carts().length > 0" x-cloak class="mt-1 tabular-nums text-[14px] web-text-ink-soft">
-          {{ storeCount() }} {{ storeCount() === 1 ? cartLabels.store : cartLabels.stores }} · {{ totalCartItems() }} {{ totalCartItems() === 1 ? cartLabels.item : cartLabels.items }}
-        </p>
+      <div class="flex flex-wrap gap-3 items-end justify-between mt-5">
+        <div>
+          <h1 class="font-bold text-[34px] tracking-[-0.03em]">{{ t('carts_screen.title') }}</h1>
+          <p :if="!loading() && carts().length > 0" x-cloak class="mt-1 tabular-nums text-[14px] web-text-ink-soft">
+            {{ storeCount() }} {{ storeCount() === 1 ? cartLabels.store : cartLabels.stores }} · {{ totalCartItems() }} {{ totalCartItems() === 1 ? cartLabels.item : cartLabels.items }}
+          </p>
+        </div>
+        <button
+          :if="!loading() && clearableCartCount() > 1"
+          x-cloak
+          type="button"
+          class="!px-3.5 !min-h-9 text-[12.5px] pill"
+          @click="clearAllCarts()"
+          data-testid="carts-clear-all"
+        >
+          <i class="h-3.5 w-3.5 i-hugeicons-delete-02" aria-hidden="true"></i>
+          <span>{{ t('user_stories.carts_clear_all') }}</span>
+        </button>
       </div>
 
       <p
@@ -57,7 +71,7 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
       >{{ t('carts_screen.changed') }}</p>
 
       <div
-        :if="removedCart()"
+        :if="removedCarts().length > 0"
         x-cloak
         class="flex gap-3 items-center justify-between mt-4 px-4 py-3 rounded-2xl web-bg-paper-raised web-bordered-panel"
         data-testid="cart-undo-bar"
@@ -212,11 +226,16 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
       const storeCount = derived(() => new Set(carts().map(c => c.slug)).size)
       const menuSlug = state('')
       const cartChanged = state(false)
-      const removedCart = state<{ slug: string, businessName: string, rawJson: string } | null>(null)
+      const removedCarts = state<Array<{ slug: string, businessName: string, rawJson: string }>>([])
       const totalCartItems = derived(() => carts().reduce((sum, c) => sum + c.itemCount, 0))
+      const clearableCartCount = derived(() => carts().filter(c => !c.attemptPending).length)
       const removedNoticeText = derived(() => {
-        const current = removedCart()
-        return current ? removedNoticeTemplate.replace('{name}', current.businessName) : ''
+        const list = removedCarts()
+        if (list.length === 0)
+          return ''
+        if (list.length === 1)
+          return removedNoticeTemplate.replace('{name}', list[0]!.businessName)
+        return clearedAllTemplate.replace('{count}', String(list.length))
       })
 
       function viewCartHref(cart: HydratedCart): string {
@@ -245,19 +264,38 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
           return
         const rawJson = removeStoredCart(slug)
         cartChanged.set(!rawJson)
-        removedCart.set(rawJson ? { slug, businessName: target.businessName, rawJson } : null)
+        removedCarts.set(rawJson ? [{ slug, businessName: target.businessName, rawJson }] : [])
         if (!rawJson)
           void load()
       }
 
+      function clearAllCarts(): void {
+        menuSlug.set('')
+        const cleared: Array<{ slug: string, businessName: string, rawJson: string }> = []
+        for (const cart of carts()) {
+          if (cart.attemptPending)
+            continue
+          const rawJson = removeStoredCart(cart.storageKey)
+          if (rawJson)
+            cleared.push({ slug: cart.storageKey, businessName: cart.businessName, rawJson })
+        }
+        removedCarts.set(cleared)
+        cartChanged.set(cleared.length === 0)
+        void load()
+      }
+
       function undoRemoveCart(): void {
-        const prev = removedCart()
-        if (!prev)
+        const prev = removedCarts()
+        if (prev.length === 0)
           return
-        removedCart.set(null)
-        const restored = restoreStoredCartRaw(prev.slug, prev.rawJson)
-        cartChanged.set(!restored)
-        if (!restored)
+        removedCarts.set([])
+        let allRestored = true
+        for (const entry of prev) {
+          if (!restoreStoredCartRaw(entry.slug, entry.rawJson))
+            allRestored = false
+        }
+        cartChanged.set(!allRestored)
+        if (!allRestored)
           void load()
       }
 
