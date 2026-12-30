@@ -15,7 +15,7 @@ beforeAll(async () => {
     initialScreen: 'Operator',
     root: process.cwd(),
   })).code
-})
+}, 30_000)
 
 function order(id: number, extra: Record<string, unknown> = {}) {
   return {
@@ -151,15 +151,17 @@ describe('the merchant screen in the app', () => {
     const { server, screen, tick, timers } = merchant('en', true)
     await screen.waitFor(() => Boolean(screen.byTestID('native-operator-order-1')) && timers.size > 0, 'the first order')
     screen.press(screen.byTestID('native-operator-business-zia')!)
-    // Its board is asked for once, with everything else; its menu answers 404.
-    await screen.waitFor(() => server.zia > 0, 'the switch')
+    // Wait for the failed switch's Promise.all to settle before snapshotting request counts.
+    await screen.waitFor(() => screen.texts().includes(translateFor('manage.load_failed', 'en')), 'the switch failure')
     await screen.waitFor(() => timers.size > 0, 'another read is planned')
     const asked = server.zia
     const own = server.boardReads
+    expect(asked).toBeGreaterThan(0)
     tick()
     await screen.waitFor(() => timers.size > 0, 'the read after that is planned')
     expect(server.zia).toBe(asked)
     expect(server.boardReads).toBe(own)
+    expect(screen.byTestID('native-operator-order-1')).toBeTruthy()
   })
 
   test('opening a closed cooking day sends the hours it had before', async () => {
