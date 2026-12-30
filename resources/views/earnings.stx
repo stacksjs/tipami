@@ -51,6 +51,9 @@ const clientStrings = JSON.stringify({
   'earnings.type_courier': t('earnings.type_courier'),
   'earnings.type_platform': t('earnings.type_platform'),
   'earnings.type_tax': t('earnings.type_tax'),
+  'simple_ops.earnings_earned_hint': t('simple_ops.earnings_earned_hint'),
+  'simple_ops.earnings_paid_hint': t('simple_ops.earnings_paid_hint'),
+  'simple_ops.earnings_outstanding_hint': t('simple_ops.earnings_outstanding_hint'),
 })
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
@@ -133,10 +136,34 @@ const canonicalPath = '/earnings'
         {{-- One party's statement. --}}
         <div :if="!loading() && party() && statement()">
           <div class="console-hero">
-            {{-- Only operations has a list of every balance to go back to. --}}
-            <StxLink :if="canSeeAll()" to="/earnings" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-70 duration-500 transition-opacity web-text-ink-soft"><i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i><span>{{ t('earnings.all_balances') }}</span></StxLink>
+            <div class="flex flex-wrap gap-2 items-center justify-between no-print" data-testid="earnings-workspace-nav">
+              <div class="flex flex-wrap gap-2 items-center">
+                {{-- Only operations has a list of every balance to go back to. --}}
+                <StxLink :if="canSeeAll()" to="/earnings" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-70 duration-500 transition-opacity web-text-ink-soft"><i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i><span>{{ t('earnings.all_balances') }}</span></StxLink>
+                <a :if="statementBusiness()" x-cloak :href="earningsLocalePrefix() + '/kitchen?business=' + encodeURIComponent(statementBusiness()?.slug || '')" class="storefront-cta-small storefront-secondary">
+                  <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+                  <span>{{ t('simple_ops.earnings_back_kitchen') }}</span>
+                </a>
+                <a :if="statementBusiness()" x-cloak :href="earningsLocalePrefix() + '/manage?business=' + encodeURIComponent(statementBusiness()?.slug || '')" class="storefront-cta-small storefront-secondary">
+                  <i class="h-4 w-4 i-hugeicons-menu-restaurant" aria-hidden="true"></i>
+                  <span>{{ t('simple_ops.earnings_back_manage') }}</span>
+                </a>
+                <a :if="statementBusiness()" x-cloak :href="earningsLocalePrefix() + '/manage?business=' + encodeURIComponent(statementBusiness()?.slug || '') + '#stripe-connect'" class="storefront-cta-small storefront-secondary">
+                  <i class="h-4 w-4 i-hugeicons-bank" aria-hidden="true"></i>
+                  <span>{{ t('simple_ops.earnings_payout_setup') }}</span>
+                </a>
+                <a :if="statement()?.party.partyType === 'courier' && isCourier()" x-cloak :href="earningsLocalePrefix() + '/courier'" class="storefront-cta-small storefront-secondary">
+                  <i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
+                  <span>{{ t('simple_ops.earnings_back_courier') }}</span>
+                </a>
+              </div>
+              <button type="button" @click="printCurrentPage()" class="storefront-cta-small storefront-secondary" data-testid="earnings-print-button">
+                <i class="h-4 w-4 i-hugeicons-printer" aria-hidden="true"></i>
+                <span>{{ t('simple_ops.earnings_print') }}</span>
+              </button>
+            </div>
 
-            <div class="flex flex-wrap gap-4 items-end justify-between mt-2">
+            <div class="flex flex-wrap gap-4 items-end justify-between mt-3">
               <div>
                 <p class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ partyKind(statement()?.party.partyType) }} · {{ statementCurrency().toUpperCase() }}</p>
                 <h1 class="mt-1 font-semibold text-[clamp(1.9rem,4vw,2.75rem)] tracking-[-0.03em]">{{ partyName(statement()?.party) }}</h1>
@@ -157,6 +184,7 @@ const canonicalPath = '/earnings'
               <div :for="tile in statementTiles()" :key="tile.key" x-cloak class="console-stat-card">
                 <p class="font-medium text-[12px] web-text-ink-soft">{{ tile.label }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[26px] tracking-[-0.02em]">{{ statementAmount(tile.cents) }}</p>
+                <p :if="tile.hint" class="mt-1 leading-snug text-[12px] web-text-ink-soft">{{ tile.hint }}</p>
               </div>
             </div>
           </div>
@@ -240,6 +268,8 @@ const canonicalPath = '/earnings'
 
     <script client>
       import type { Balance, Statement, StatementLine } from '../../app/Actions/Money/statements'
+      import type { MeState } from '../functions/session'
+      import { printCurrentPage } from '../functions/browser-actions'
       import { say } from '../functions/i18n'
       import { balancesByCurrency, isLedgerPayee, isPayableStatement, ledgerAmount, loadOlderStatement, payoutFor, statementPagePath } from '../functions/ledger'
       import { apiGet, may, me, send } from '../functions/session'
@@ -272,6 +302,8 @@ const canonicalPath = '/earnings'
       const signedIn = state(false)
       const canSeeAll = state(false)
       const canRecordPayouts = state(false)
+      const myBusinesses = state<MeState['businesses']>([])
+      const isCourier = state(false)
       const denied = state(false)
 
       /* What this page resolved; see partials/operator-empty.stx. */
@@ -373,10 +405,32 @@ const canonicalPath = '/earnings'
           return []
 
         return [
-          { key: 'earned', label: say('earnings.earned', 'Earned'), cents: earned().reduce((total, row) => total + row.cents, 0) },
-          { key: 'paid', label: current.party.partyType === 'courier' ? say('earnings.courier_transfers_recorded', 'Transfers recorded') : say('earnings.paid_out', 'Paid out'), cents: current.paidOutCents },
-          { key: 'outstanding', label: say('earnings.outstanding', 'Outstanding'), cents: current.outstandingCents },
+          {
+            key: 'earned',
+            label: say('earnings.earned', 'Earned'),
+            cents: earned().reduce((total, row) => total + row.cents, 0),
+            hint: say('simple_ops.earnings_earned_hint', 'Total your place earned from completed orders.'),
+          },
+          {
+            key: 'paid',
+            label: current.party.partyType === 'courier' ? say('earnings.courier_transfers_recorded', 'Transfers recorded') : say('earnings.paid_out', 'Paid out'),
+            cents: current.paidOutCents,
+            hint: say('simple_ops.earnings_paid_hint', 'Amount already transferred to your bank.'),
+          },
+          {
+            key: 'outstanding',
+            label: say('earnings.outstanding', 'Outstanding'),
+            cents: current.outstandingCents,
+            hint: say('simple_ops.earnings_outstanding_hint', 'Balance still waiting to be paid out.'),
+          },
         ]
+      })
+
+      const statementBusiness = derived(() => {
+        const current = statement()
+        if (!current || current.party.partyType !== 'business')
+          return null
+        return myBusinesses().find(place => Number(place.id) === Number(current.party.partyId)) ?? null
       })
 
       const eligibleForPayout = derived(() => canRecordPayouts() && isPayableStatement(statement()))
@@ -402,6 +456,8 @@ const canonicalPath = '/earnings'
           signedIn.set(Boolean(account))
           canSeeAll.set(may(account, 'earnings.read.all'))
           canRecordPayouts.set(may(account, 'payouts.record'))
+          myBusinesses.set(account?.businesses ?? [])
+          isCourier.set(Boolean(account?.courier))
 
           const own = account?.surfaces.find(surface => surface.key === 'earnings')?.href ?? ''
           const url = new URLSearchParams(useRoute().query)

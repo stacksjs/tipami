@@ -55,8 +55,14 @@ const canonicalPath = '/review-code'
               <i class="h-4 w-4 i-hugeicons-printer" aria-hidden="true"></i>
               <span>{{ t('table.print') }}</span>
             </button>
+            <button type="button" @click="copyReviewLink()" data-testid="review-copy-link" class="storefront-cta-small storefront-secondary">
+              <i class="h-4 w-4 i-hugeicons-link-01" aria-hidden="true"></i>
+              <span :if="!copiedLink()">{{ t('simple_ops.review_copy_link') }}</span>
+              <span :if="copiedLink()">{{ t('simple_ops.review_copied') }}</span>
+            </button>
             <a :href="card()?.url" class="storefront-cta-small storefront-secondary">{{ t('review_code.open') }}</a>
           </div>
+          <p class="mt-4 px-3.5 py-2.5 leading-relaxed text-[13px] rounded-xl web-bg-paper web-bordered-panel web-text-ink-soft">{{ t('simple_ops.review_tip') }}</p>
         </section>
 
         <article class="grid gap-3 justify-items-center p-6 sm:p-8 text-center rounded-[1.5rem] review-code-card">
@@ -73,7 +79,7 @@ const canonicalPath = '/review-code'
 </html>
 
 <script client>
-import { printCurrentPage } from '../functions/browser-actions'
+import { copyBrowserLink, printCurrentPage } from '../functions/browser-actions'
 import { localPath } from '../functions/local-path'
 import { apiGet } from '../functions/session'
 
@@ -90,6 +96,17 @@ interface ReviewCard {
 const card = state<ReviewCard | null>(null)
 const loading = state(true)
 const failure = state('')
+const copiedLink = state(false)
+
+async function copyReviewLink() {
+  const url = card()?.url
+  if (!url)
+    return
+  if (await copyBrowserLink(url)) {
+    copiedLink.set(true)
+    setTimeout(() => copiedLink.set(false), 2500)
+  }
+}
 
 async function load() {
   loading.set(true)

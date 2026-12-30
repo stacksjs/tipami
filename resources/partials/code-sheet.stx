@@ -36,6 +36,11 @@ const operatorNothing = t('operator.nothing_to_manage')
             <p class="mt-1 max-w-xl leading-relaxed text-[14px] web-text-ink-soft">
               {{ t('table.codes_lede') }}
             </p>
+            <div class="flex flex-wrap gap-2 mt-3" data-testid="code-sheet-steps">
+              <span class="px-3 py-1 font-medium text-[12.5px] rounded-full web-bg-paper web-bordered-panel">{{ t('simple_ops.codes_step_1') }}</span>
+              <span class="px-3 py-1 font-medium text-[12.5px] rounded-full web-bg-paper web-bordered-panel">{{ t('simple_ops.codes_step_2') }}</span>
+              <span class="px-3 py-1 font-medium text-[12.5px] rounded-full web-bg-paper web-bordered-panel">{{ t('simple_ops.codes_step_3') }}</span>
+            </div>
           </div>
           <button type="button" @click="printCurrentPage()" class="storefront-cta storefront-cta-small">
             <i class="h-4 w-4 i-hugeicons-printer" aria-hidden="true"></i>
