@@ -6,7 +6,7 @@
 export { personPath, listPath, communityPath, placePath, parseStored, agoLabel, monthLabel } from '../../../resources/functions/activity'
 export { deliveryBasemapStyle, basemapStyle, DARK, LIGHT } from '../../../resources/functions/basemap-style'
 export type { Palette } from '../../../resources/functions/basemap-style'
-export { copyBrowserLink, printCurrentPage, readKitchenLargeText, writeKitchenLargeText, isPageVisible, toggleFullscreenById, printKitchenSlip } from '../../../resources/functions/browser-actions'
+export { copyBrowserLink, copyPlainText, printCurrentPage, readKitchenLargeText, writeKitchenLargeText, isPageVisible, toggleFullscreenById, printKitchenSlip } from '../../../resources/functions/browser-actions'
 export type { PrintableKitchenSlip } from '../../../resources/functions/browser-actions'
 export { readRecentSearches, saveRecentSearch, removeRecentSearch, clearRecentSearches, navigateClient, readAllActiveCarts, restoreStoredCartRaw, removeStoredCart, openReorderBasket, readActiveCartBadge, readTotalCartItemCount, bindSearchShortcut, focusHeaderSearch, bindEscapeOrOutsideClose, CART_CHANGED } from '../../../resources/functions/cart-badge'
 export type { ActiveCartBadge, ActiveCart } from '../../../resources/functions/cart-badge'

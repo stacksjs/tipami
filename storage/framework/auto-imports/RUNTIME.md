@@ -74,28 +74,28 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `checkedGuardReport`, `chooseKitchenSound`, `clearAllToasts`, `clearAuthToken`, `clearBuddyChat`, `clearDashboardClientCaches` |
 | `auto-imports/functions.ts` | `clearNativeCartAccessory`, `clearRecentSearches`, `cloneBuilderDocument`, `closeTerminalSession`, `coalesceFixes` |
 | `auto-imports/functions.ts` | `codeSheet`, `communityPath`, `compareTableValues`, `compileClientStxPreview`, `configuredCents`, `confirmShareAddress` |
-| `auto-imports/functions.ts` | `consumeFreshSplashIntro`, `coopPassReturnPath`, `copyBrowserLink`, `copyToClipboard`, `courierInvitationChallenge` |
-| `auto-imports/functions.ts` | `courierPing`, `courierRecordingPower`, `createArrivalWatch`, `createBuilderHistory`, `createChime`, `createClientBlock` |
-| `auto-imports/functions.ts` | `createCommerceResource`, `createCourierClock`, `createDashboardResource`, `createDashboardShortcutHandler` |
-| `auto-imports/functions.ts` | `createDashboardSidebarOrder`, `createDefaultClientBlockProps`, `createHoneypot`, `createLivePings`, `createModelRecord` |
-| `auto-imports/functions.ts` | `createNativeApi`, `createNativeHandoffPkce`, `createPoller`, `createRecoveryDestination`, `createRecoveryPolicy` |
-| `auto-imports/functions.ts` | `createResource`, `createTableManager`, `createTableSession`, `createViewerDietary`, `csrfToken`, `cycleThemePreference` |
-| `auto-imports/functions.ts` | `dashboardApi`, `dashboardDownload`, `dashboardLoaderTimer`, `dashboardReloadingClass`, `dashboardStream`, `decideRelease` |
-| `auto-imports/functions.ts` | `defaultChoices`, `defaultMacPermissionsSnapshot`, `del`, `deleteBlogPost`, `deleteInboxEmail`, `deleteModelRecord` |
-| `auto-imports/functions.ts` | `deleteModelRecords`, `deliveryBasemapStyle`, `describeAuthError`, `detectBrowserLocation`, `dietLabelKey`, `discard` |
-| `auto-imports/functions.ts` | `dishAvoidsAllergens`, `dishSuitsDiet`, `dishSuitsDiets`, `dismiss`, `dismissToast`, `distanceMeters` |
-| `auto-imports/functions.ts` | `downloadDashboardInboxAttachment`, `ensureCraftNativeSidebarMarker`, `ensureMapStyles`, `errorGroupParams` |
-| `auto-imports/functions.ts` | `escapeDashboardCsvCell`, `extractReadableText`, `failureReason`, `fetchAuditOperations`, `fetchBillingOverview` |
-| `auto-imports/functions.ts` | `fetchBlogPost`, `fetchBlogPosts`, `fetchBuddyChat`, `fetchCampaignAnalytics`, `fetchCapturedMail`, `fetchCapturedMailMessage` |
-| `auto-imports/functions.ts` | `fetchChangeOperations`, `fetchDashboardData`, `fetchDashboardHome`, `fetchDashboardInbox`, `fetchDashboardInboxBody` |
-| `auto-imports/functions.ts` | `fetchDashboardQueries`, `fetchDashboardQuery`, `fetchDashboardStats`, `fetchDeployScript`, `fetchDeployment` |
-| `auto-imports/functions.ts` | `fetchDeploymentTerminal`, `fetchDeployments`, `fetchErrorGroupPage`, `fetchEventAnalytics`, `fetchGlobalSearch` |
-| `auto-imports/functions.ts` | `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob`, `fetchJobDefinitions`, `fetchJobStats`, `fetchJobs` |
-| `auto-imports/functions.ts` | `fetchLocations`, `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations`, `fetchModelCapabilities` |
-| `auto-imports/functions.ts` | `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord`, `fetchModelRelated` |
-| `auto-imports/functions.ts` | `fetchNotificationDeliveries`, `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview`, `fetchProjects` |
-| `auto-imports/functions.ts` | `fetchQueueStats`, `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations`, `fetchRemoteRegistry` |
-| `auto-imports/functions.ts` | `fetchSalesAnalytics`, `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics` |
+| `auto-imports/functions.ts` | `consumeFreshSplashIntro`, `coopPassReturnPath`, `copyBrowserLink`, `copyPlainText`, `copyToClipboard` |
+| `auto-imports/functions.ts` | `courierInvitationChallenge`, `courierPing`, `courierRecordingPower`, `createArrivalWatch`, `createBuilderHistory` |
+| `auto-imports/functions.ts` | `createChime`, `createClientBlock`, `createCommerceResource`, `createCourierClock`, `createDashboardResource` |
+| `auto-imports/functions.ts` | `createDashboardShortcutHandler`, `createDashboardSidebarOrder`, `createDefaultClientBlockProps`, `createHoneypot` |
+| `auto-imports/functions.ts` | `createLivePings`, `createModelRecord`, `createNativeApi`, `createNativeHandoffPkce`, `createPoller` |
+| `auto-imports/functions.ts` | `createRecoveryDestination`, `createRecoveryPolicy`, `createResource`, `createTableManager`, `createTableSession` |
+| `auto-imports/functions.ts` | `createViewerDietary`, `csrfToken`, `cycleThemePreference`, `dashboardApi`, `dashboardDownload`, `dashboardLoaderTimer` |
+| `auto-imports/functions.ts` | `dashboardReloadingClass`, `dashboardStream`, `decideRelease`, `defaultChoices`, `defaultMacPermissionsSnapshot`, `del` |
+| `auto-imports/functions.ts` | `deleteBlogPost`, `deleteInboxEmail`, `deleteModelRecord`, `deleteModelRecords`, `deliveryBasemapStyle`, `describeAuthError` |
+| `auto-imports/functions.ts` | `detectBrowserLocation`, `dietLabelKey`, `discard`, `dishAvoidsAllergens`, `dishSuitsDiet`, `dishSuitsDiets`, `dismiss` |
+| `auto-imports/functions.ts` | `dismissToast`, `distanceMeters`, `downloadDashboardInboxAttachment`, `ensureCraftNativeSidebarMarker`, `ensureMapStyles` |
+| `auto-imports/functions.ts` | `errorGroupParams`, `escapeDashboardCsvCell`, `extractReadableText`, `failureReason`, `fetchAuditOperations` |
+| `auto-imports/functions.ts` | `fetchBillingOverview`, `fetchBlogPost`, `fetchBlogPosts`, `fetchBuddyChat`, `fetchCampaignAnalytics`, `fetchCapturedMail` |
+| `auto-imports/functions.ts` | `fetchCapturedMailMessage`, `fetchChangeOperations`, `fetchDashboardData`, `fetchDashboardHome`, `fetchDashboardInbox` |
+| `auto-imports/functions.ts` | `fetchDashboardInboxBody`, `fetchDashboardQueries`, `fetchDashboardQuery`, `fetchDashboardStats`, `fetchDeployScript` |
+| `auto-imports/functions.ts` | `fetchDeployment`, `fetchDeploymentTerminal`, `fetchDeployments`, `fetchErrorGroupPage`, `fetchEventAnalytics` |
+| `auto-imports/functions.ts` | `fetchGlobalSearch`, `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob`, `fetchJobDefinitions`, `fetchJobStats` |
+| `auto-imports/functions.ts` | `fetchJobs`, `fetchLocations`, `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations` |
+| `auto-imports/functions.ts` | `fetchModelCapabilities`, `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord` |
+| `auto-imports/functions.ts` | `fetchModelRelated`, `fetchNotificationDeliveries`, `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview` |
+| `auto-imports/functions.ts` | `fetchProjects`, `fetchQueueStats`, `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations` |
+| `auto-imports/functions.ts` | `fetchRemoteRegistry`, `fetchSalesAnalytics`, `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics` |
 | `auto-imports/functions.ts` | `filterDashboardShortcutGroups`, `filterProjects`, `focusHeaderSearch`, `fontClassFor`, `fontStyleFor`, `forgetBrowserBuyer` |
 | `auto-imports/functions.ts` | `forgetMe`, `forgetResetLink`, `forgetSecureKey`, `formErrorMessages`, `formatTableCsvValue`, `get`, `goToProject` |
 | `auto-imports/functions.ts` | `groupHandlers`, `groupRuleLabel`, `insertBuilderBlockAfter`, `inviteUser`, `isCraftNative`, `isEditableKeyboardTarget` |

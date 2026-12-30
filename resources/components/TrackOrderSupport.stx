@@ -5,7 +5,13 @@ const supportLocale = currentLocale()
 const supportReorderError = t('buyer_loyalty.reorder_error')
 const supportReorderPending = t('checkout.attempt_pending')
 const supportMessageFailed = t('track_support.message_failed')
-defineClientPayload({ supportLocale, supportReorderError, supportReorderPending, supportMessageFailed })
+const supportQuickMessages = [
+  t('user_stories.track_kitchen_utensils'),
+  t('user_stories.track_kitchen_sauce'),
+  t('user_stories.track_kitchen_outside'),
+  t('user_stories.track_kitchen_late'),
+]
+defineClientPayload({ supportLocale, supportReorderError, supportReorderPending, supportMessageFailed, supportQuickMessages })
 </script>
 
 <script client lang="ts">
@@ -356,6 +362,19 @@ effect(() => {
           class="px-3.5 py-2 max-w-[85%] text-[13px] rounded-2xl"
           :class="msg.mine ? 'ml-auto web-bg-accent-soft web-text-ink' : 'web-bg-paper web-bordered-panel'"
         >{{ msg.body }}</div>
+      </div>
+
+      <div class="mt-3" data-testid="track-kitchen-quick-messages">
+        <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.track_kitchen_quick_label') }}</p>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <button
+            :for="phrase in supportQuickMessages"
+            :key="phrase"
+            type="button"
+            class="!px-3 !min-h-9 text-[12.5px] pill"
+            @click="draftMessage.set(phrase)"
+          >{{ phrase }}</button>
+        </div>
       </div>
 
       <form class="flex gap-2 mt-3" @submit.prevent="sendKitchenMessage()">

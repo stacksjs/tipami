@@ -32,6 +32,10 @@ const clientStrings = JSON.stringify({
   'tracking.could_not_save': t('tracking.could_not_save'),
   'checkout.dropoff_door': t('checkout.dropoff_door'),
   'checkout.dropoff_hand': t('checkout.dropoff_hand'),
+  'user_stories.track_note_bell': t('user_stories.track_note_bell'),
+  'user_stories.track_note_knock': t('user_stories.track_note_knock'),
+  'user_stories.track_note_call': t('user_stories.track_note_call'),
+  'user_stories.track_note_gate': t('user_stories.track_note_gate'),
 })
 
 const includeMapStyles = true
@@ -102,6 +106,14 @@ defineClientPayload({ supportHref })
               <span class="sr-only">{{ step.label }}</span>
             </li>
           </ol>
+          <div :if="!cancelled() && progress().stages.length > 0" class="flex flex-wrap gap-x-4 gap-y-1 justify-between mt-2 text-[12px]" data-testid="tracking-stage-labels">
+            <span
+              :for="step in progress().stages"
+              :key="'lbl-' + step.status"
+              x-cloak
+              :class="step.current ? 'font-semibold web-text-action' : step.done ? 'font-medium web-text-ink' : 'web-text-ink-soft'"
+            >{{ step.label }}</span>
+          </div>
 
           <p :if="order().deliveryIssue === 'pickup'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.pickup_failed') }}</p>
           <p :if="order().deliveryIssue === 'dropoff'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.dropoff_failed') }}</p>
@@ -179,6 +191,11 @@ defineClientPayload({ supportHref })
             <div class="order-actions" data-testid="tracking-quick-actions">
               <OrderChanges :code="code()" :order="order()" @changed="refreshTracking()" />
               <button :if="order().delivery && order().delivery.editable" type="button" @click="openDelivery()" class="pill"><i class="h-4 w-4 i-hugeicons-pencil-edit-02" aria-hidden="true"></i>{{ t('order_flow.tracking_delivery_instructions') }}</button>
+              <button type="button" @click="shareTrackingLink()" class="pill" data-testid="tracking-share-link">
+                <i class="h-4 w-4 i-hugeicons-link-01" aria-hidden="true"></i>
+                <span :if="!shareCopied()">{{ t('user_stories.track_share_link') }}</span>
+                <span :if="shareCopied()">{{ t('user_stories.track_link_copied') }}</span>
+              </button>
               <a :href="helpHref()" class="pill"><i class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></i>{{ t('tracking.help') }}</a>
             </div>
           </section>
@@ -292,6 +309,15 @@ defineClientPayload({ supportHref })
         <label class="block mt-4 text-[13px]" for="tracked-instructions">{{ t('checkout.instructions_label') }}
           <textarea id="tracked-instructions" rows="4" maxlength="500" placeholder="{{ t('checkout.instructions_placeholder') }}" :value="deliveryDraft().instructions" @input="setDeliveryDraft('instructions', $event.target.value)" class="mt-1 resize-none checkout-input"></textarea>
         </label>
+        <div class="mt-2.5" data-testid="tracking-quick-notes">
+          <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.track_quick_note_label') }}</p>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="appendDeliveryNote('user_stories.track_note_bell', 'Ring the bell')">{{ t('user_stories.track_note_bell') }}</button>
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="appendDeliveryNote('user_stories.track_note_knock', 'Don\'t ring, knock softly')">{{ t('user_stories.track_note_knock') }}</button>
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="appendDeliveryNote('user_stories.track_note_call', 'Call on arrival')">{{ t('user_stories.track_note_call') }}</button>
+            <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="appendDeliveryNote('user_stories.track_note_gate', 'Leave by the front gate')">{{ t('user_stories.track_note_gate') }}</button>
+          </div>
+        </div>
         <label class="block mt-3 text-[13px]" for="tracked-phone">{{ t('checkout.phone_label') }}
           <input id="tracked-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" :value="deliveryDraft().phone" @input="setDeliveryDraft('phone', $event.target.value)" class="mt-1 checkout-input">
         </label>
@@ -330,11 +356,13 @@ defineClientPayload({ supportHref })
 
     <script client>
       import type { trackOrder } from '../../app/Actions/Order/api'
+      import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
+      import { useDebounce } from '@stacksjs/stx/composables/use-timer'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { finishOrderActivity, orderActivity, orderActivityEnd, syncOrderActivity } from '../lib/order-activity'
+      import { copyBrowserLink } from '../functions/browser-actions'
       import { localPath } from '../functions/local-path'
       import { orderProgress } from '../../app/Shared/order-progress'
-      import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'
       import { trackingCodeFrom } from '../lib/tracking-code'
@@ -363,7 +391,28 @@ defineClientPayload({ supportHref })
       const refreshing = state(false)
       const code = state('')
       const privacyOpen = state(false)
+      const shareCopied = state(false)
+      const clearShareCopied = useDebounce(() => shareCopied.set(false), 2500)
       const courierVisible = state(false)
+
+      async function shareTrackingLink() {
+        const currentCode = code()
+        if (!currentCode)
+          return
+        if (await copyBrowserLink(localPath(`/track?code=${encodeURIComponent(currentCode)}`))) {
+          shareCopied.set(true)
+          clearShareCopied()
+        }
+      }
+
+      function appendDeliveryNote(key: string, fallback: string) {
+        const phrase = say(key, fallback)
+        const existing = deliveryDraft().instructions.trim()
+        if (existing.toLowerCase().includes(phrase.toLowerCase()))
+          return
+        const next = existing ? `${existing}. ${phrase}` : phrase
+        setDeliveryDraft('instructions', next.slice(0, 500))
+      }
       const visibility = useDocumentVisibility()
 
       let trackingMap: ReturnType<typeof setupTrackingMap> = null
@@ -488,6 +537,7 @@ defineClientPayload({ supportHref })
       }
 
       onDestroy(() => {
+        clearShareCopied.cancel()
         trackingRequest.abort()
         closeTrackingStream()
         trackingMap?.dispose()

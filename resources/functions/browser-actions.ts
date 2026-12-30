@@ -43,6 +43,19 @@ export async function copyBrowserLink(path: string): Promise<boolean> {
   }
 }
 
+export async function copyPlainText(text: string): Promise<boolean> {
+  try {
+    const clipboard = globalThis.navigator?.clipboard
+    if (!clipboard?.writeText || !text)
+      return false
+    await clipboard.writeText(text)
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
 export function toggleFullscreenById(id: string): void {
   const doc = globalThis.document
   if (!doc)

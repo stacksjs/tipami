@@ -22,6 +22,7 @@ declare global {
   const DARK: typeof autoImports.DARK
   const LIGHT: typeof autoImports.LIGHT
   const copyBrowserLink: typeof autoImports.copyBrowserLink
+  const copyPlainText: typeof autoImports.copyPlainText
   const printCurrentPage: typeof autoImports.printCurrentPage
   const readKitchenLargeText: typeof autoImports.readKitchenLargeText
   const writeKitchenLargeText: typeof autoImports.writeKitchenLargeText
