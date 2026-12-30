@@ -146,9 +146,9 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
         <div :if="!loading() && !failed() && hasHistory()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-6">
           <div :if="primaryTab() === 'all'" class="tonight-tabs" role="group" aria-label="{{ t('orders.title') }}">
-            <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }} ({{ orders().length + reservations().length }})</button>
-            <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }} ({{ activeOrderCount() }})</button>
-            <button type="button" :aria-pressed="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }} ({{ pastOrderCount() }})</button>
+            <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}<span :if="orders().length + reservations().length > 0"> ({{ orders().length + reservations().length }})</span></button>
+            <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}<span :if="activeOrderCount() > 0"> ({{ activeOrderCount() }})</span></button>
+            <button type="button" :aria-pressed="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }}<span :if="pastOrderCount() > 0"> ({{ pastOrderCount() }})</span></button>
             <button :if="reservations().length > 0" type="button" :aria-pressed="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }} ({{ reservations().length }})</button>
           </div>
           <label class="place-menu-search ml-auto !max-w-xs">
