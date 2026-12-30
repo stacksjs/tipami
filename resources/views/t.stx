@@ -12,7 +12,7 @@ const billHeading = useRef('billHeading')
 const {
   session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy, inviteCopied,
   load, prepare, awaitingOtherDiners, receiptBalance, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems,
-  seatOptions, due, served, itemsForShare, assignItem, changeDiners,
+  seatOptions, due, served, itemsForShare, assignItem, changeDiners, eachSharePreview, assignedProgressLabel,
 } = createTableSession(state, () => { void nextTick(() => billHeading.current?.focus()) })
 
 // Stripe returns to /t, whichever address the diner opened. Their own share

@@ -64,6 +64,12 @@ const clientStrings = JSON.stringify({
   'courier.tips': t('courier.tips'),
   'courier_payout.unavailable': t('courier_payout.unavailable'),
   'courier.away': t('courier.away', { distance: '{distance}' }),
+  'user_stories.courier_reason_closed': t('user_stories.courier_reason_closed'),
+  'user_stories.courier_reason_wait': t('user_stories.courier_reason_wait'),
+  'user_stories.courier_reason_missing': t('user_stories.courier_reason_missing'),
+  'user_stories.courier_reason_unreachable': t('user_stories.courier_reason_unreachable'),
+  'user_stories.courier_reason_access': t('user_stories.courier_reason_access'),
+  'user_stories.courier_reason_wrong_addr': t('user_stories.courier_reason_wrong_addr'),
 })
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
@@ -254,6 +260,17 @@ const operatorNothing = t('courier.not_a_courier')
             rel="noreferrer"
             class="inline-flex flex-1 gap-1.5 items-center justify-center px-3 py-2 min-h-11 font-medium text-[13px] whitespace-nowrap rounded-full web-bg-paper web-bordered-panel"
           ><i class="h-4 w-4 i-hugeicons-maps" aria-hidden="true"></i>Google Maps</a>
+          <button
+            :if="currentStop()?.address"
+            type="button"
+            data-testid="courier-copy-address"
+            @click="copyStopAddress()"
+            class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 min-h-11 font-medium text-[13px] whitespace-nowrap rounded-full web-bg-paper web-bordered-panel"
+          >
+            <i class="h-4 w-4 i-hugeicons-copy-01" aria-hidden="true"></i>
+            <span :if="!copiedAddress()">{{ t('user_stories.courier_copy_address') }}</span>
+            <span :if="copiedAddress()">{{ t('user_stories.courier_address_copied') }}</span>
+          </button>
         </div>
 
         {{-- The buyer's pictures of the door, a photograph of where it was
@@ -298,6 +315,18 @@ const operatorNothing = t('courier.not_a_courier')
           @submit="submitStopReport($event)"
           class="mt-4 pt-4 border-t web-border-line"
         >
+          <div class="mb-3" data-testid="courier-reason-chips">
+            <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.courier_reason_quick_label') }}</p>
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              <button
+                :for="chip in stopReasonChips()"
+                :key="chip.key"
+                type="button"
+                class="!px-3 !min-h-9 text-[12.5px] pill"
+                @click="reportReason.set(chip.label)"
+              >{{ chip.label }}</button>
+            </div>
+          </div>
           <label for="stop-reason" class="block font-medium text-[14px]">{{ t('courier.stop_reason') }}</label>
           <textarea
             ref="reasonField"
@@ -329,6 +358,7 @@ const operatorNothing = t('courier.not_a_courier')
       <p class="text-[15px] web-text-ink-soft">
         {{ online() ? say('courier.nothing_assigned', 'Nothing assigned. Waiting for a job.') : say('courier.you_are_offline', 'You are offline.') }}
       </p>
+      <p :if="!online()" class="mt-2 text-[13.5px] web-text-ink-soft">{{ t('user_stories.courier_offline_hint') }}</p>
     </div>
 
     <section :if="(view()?.remaining.length ?? 0) > 0" class="mt-8">
@@ -356,6 +386,8 @@ const operatorNothing = t('courier.not_a_courier')
   import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
   import type { TrackingHandle } from '../functions/courier-tracking'
   import { useInterval } from '@stacksjs/stx/browser-composables'
+  import { useDebounce } from '@stacksjs/stx/composables/use-timer'
+  import { copyPlainText } from '../functions/browser-actions'
   import { say } from '../functions/i18n'
   import { localPath } from '../functions/local-path'
   import { restoreTracking, startTracking } from '../functions/courier-tracking'
@@ -418,9 +450,36 @@ const operatorNothing = t('courier.not_a_courier')
   const reportStopId = state<number | null>(null)
   const reportReason = state('')
   const stopReported = state(false)
+  const copiedAddress = state(false)
+  const clearCopiedAddress = useDebounce(() => copiedAddress.set(false), 2500)
   const reportButton = useRef('reportButton')
   const reasonField = useRef('reasonField')
   const reportingStop = derived(() => reportStopId() !== null && reportStopId() === view()?.current?.stopId)
+
+  const stopReasonChips = derived(() => {
+    if (currentStop()?.type === 'pickup') {
+      return [
+        { key: 'closed', label: say('user_stories.courier_reason_closed', 'Restaurant is closed') },
+        { key: 'wait', label: say('user_stories.courier_reason_wait', 'Long kitchen wait (20+ min)') },
+        { key: 'missing', label: say('user_stories.courier_reason_missing', 'Order not found at pickup') },
+      ]
+    }
+    return [
+      { key: 'unreachable', label: say('user_stories.courier_reason_unreachable', 'Customer unreachable after trying to contact') },
+      { key: 'access', label: say('user_stories.courier_reason_access', 'No building or gate access') },
+      { key: 'wrong', label: say('user_stories.courier_reason_wrong_addr', 'Address could not be found') },
+    ]
+  })
+
+  async function copyStopAddress() {
+    const addr = currentStop()?.address
+    if (!addr)
+      return
+    if (await copyPlainText(addr)) {
+      copiedAddress.set(true)
+      clearCopiedAddress()
+    }
+  }
   const offerError = state('')
   const activeOffer = derived(() => {
     const offer = view()?.offer
@@ -756,6 +815,7 @@ const operatorNothing = t('courier.not_a_courier')
   poll.start()
 
   onDestroy(() => {
+    clearCopiedAddress.cancel()
     refreshVersion += 1
     clock.pause()
     poll.stop()

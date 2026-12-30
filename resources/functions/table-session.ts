@@ -3,7 +3,7 @@ import type { dinePaymentStatus } from '../../app/Actions/Dine/billing'
 import type { TableSession } from '../../app/Actions/Dine/tables'
 import { say } from './i18n'
 import { localPath } from './local-path'
-import { apiGet, send } from './session'
+import { apiGet, money, send } from './session'
 
 interface Signal<T> {
   (): T
@@ -295,5 +295,21 @@ export function createTableSession(state: <T>(initial: T) => Signal<T>, focusBil
     return current?.status === 'paid' && current.bill.dueCents > 0
   }
 
-  return { ...signals, prepare, awaitingOtherDiners, receiptBalance, load, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners }
+  function eachSharePreview() {
+    const total = session()?.tab.totalCents ?? 0
+    const count = Math.max(1, diners())
+    return say('user_stories.table_split_each_preview', 'About {amount} per person')
+      .replace('{amount}', money(Math.round(total / count), currency()))
+  }
+
+  function assignedProgressLabel() {
+    const items = orderedItems()
+    const current = assignments()
+    const assigned = items.filter(item => Boolean(current[item.id])).length
+    return say('user_stories.table_split_assigned_progress', 'Assigned {assigned} of {total} items')
+      .replace('{assigned}', String(assigned))
+      .replace('{total}', String(items.length))
+  }
+
+  return { ...signals, prepare, awaitingOtherDiners, receiptBalance, load, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners, eachSharePreview, assignedProgressLabel }
 }
