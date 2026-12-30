@@ -91,13 +91,19 @@ for (const lost of ['stripe', 'tipami']) {
           },
         })
         window.fetch = async (resource, options) => {
-          const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname
-          if (path === '/api/orders/mine')
-            return Response.json({ data: [{
+          const url = new URL(resource instanceof Request ? resource.url : resource, location.href)
+          const path = url.pathname
+          if (path === '/api/orders/mine') {
+            const order = {
               id: 42, businessName: 'Nonna Pia', businessSlug: 'nonna-pia', items: ['Bread and Oil'],
               totalCents: 859, currency: 'usd', status: 'PENDING', orderType: 'PICKUP', canPay: true,
               placedAt: new Date().toISOString(), timeZone: 'America/Los_Angeles',
-            }] })
+            }
+            return Response.json({
+              data: [order],
+              ...(url.searchParams.get('orderId') === '42' ? { returningOrder: order } : {}),
+            })
+          }
           if (!path.startsWith('/api/payment/')) return request(resource, options)
           if (path === '/api/payment/42/intent') {
             window.paymentCalls.push('setup')

@@ -52,12 +52,17 @@ try {
       source: `(() => {
         const request = window.fetch.bind(window);
         const attempts = window.pickupAttempts = [];
+        const lookups = window.pickupAttemptLookups = [];
         window.pickupSubmissions = 0;
         window.fetch = async (resource, options) => {
           const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
           if (url.pathname === '/api/orders' && options?.method === 'POST')
             window.pickupSubmissions++;
           const response = await request(resource, options);
+          if (url.pathname.startsWith('/api/checkout/attempts/') && (!options?.method || options.method === 'GET')) {
+            const payload = await response.clone().json().catch(() => null);
+            lookups.push({ pathname: url.pathname, status: response.status, state: payload?.data?.state, orderId: payload?.data?.receipt?.orderId });
+          }
           if (url.pathname !== '/api/orders' || options?.method !== 'POST')
             return response;
           const { placementKey, expectedTotalCents, fulfilment } = JSON.parse(options.body);
@@ -124,21 +129,26 @@ try {
 
     const receiptLink = '[data-order-receipt] a[href^="/track?"]'
     await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${receiptLink}'))`), 15_000, { label: 'checkout retry recovers the original buyer receipt' })
-    const [first, retryAttempt] = await cdp.evaluate<Array<{
+    const [first] = await cdp.evaluate<Array<{
       placementKey: string
       expectedTotalCents: number
       fulfilment: string
       status: number
       data: { orderId: number, trackingToken: string, pricing: { totalCents: number } }
     }>>('window.pickupAttempts')
-    assert(first && retryAttempt)
-    assert.equal(await cdp.evaluate('window.pickupAttempts.length'), 2)
-    assert.deepEqual([first.status, retryAttempt.status], [201, 200], 'The app creates once and replays the submitted order')
+    const retryLookup = await cdp.evaluate<Array<{ pathname: string, status: number, state?: string, orderId?: number }>>('window.pickupAttemptLookups')
+    assert(first)
+    assert.equal(await cdp.evaluate('window.pickupAttempts.length'), 1, 'Retry checks the submitted attempt instead of posting the order again')
+    assert.equal(first.status, 201)
     assert.equal(first.placementKey, saved.placementKey)
     assert.equal(first.fulfilment, 'pickup')
     assert.equal(first.expectedTotalCents, first.data.pricing.totalCents)
-    assert.equal(retryAttempt.placementKey, first.placementKey)
-    assert.deepEqual(retryAttempt.data, first.data)
+    assert.deepEqual(retryLookup.at(-1), {
+      pathname: '/api/checkout/attempts/' + encodeURIComponent(first.placementKey),
+      status: 200,
+      state: 'succeeded',
+      orderId: first.data.orderId,
+    })
     const { orderId, trackingToken } = first.data
     assert.equal(submitted.orderId, orderId, 'The original attempt was readable before the retry')
     const added = (await board()).active.filter(order => !before.has(order.id))
