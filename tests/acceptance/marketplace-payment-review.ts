@@ -736,6 +736,8 @@ catch (error) {
       locale: new URLSearchParams(location.search).get('locale'),
       pageReady: document.readyState,
       focusedTag: document.activeElement?.tagName,
+      focusedId: document.activeElement?.id ?? null,
+      hash: location.hash,
       searchVisible: Boolean(document.querySelector('[data-dashboard-global-search-input]')?.checkVisibility({ visibilityProperty: true, opacityProperty: true })),
       searchFocused: document.activeElement?.matches('[data-dashboard-global-search-input]'),
       searchEmpty: document.querySelector('[data-dashboard-global-search-input]')?.value === '',

@@ -2839,8 +2839,21 @@ watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing, bal
       if (request !== requestNumber || failure())
         return
       const heading = paymentHeadings[panel].current
-      heading?.focus({ preventScroll: true })
-      heading?.scrollIntoView({ block: 'start' })
+      if (!heading)
+        return
+      // Never pull focus or scroll back to the deep-linked panel if the operator
+      // already navigated to a hash anchor or focused another control while load() ran.
+      const ownerDoc = heading.ownerDocument
+      const currentFocus = ownerDoc?.activeElement
+      const hasExplicitFocus = Boolean(
+        currentFocus
+        && currentFocus !== ownerDoc.body
+        && currentFocus !== ownerDoc.documentElement,
+      )
+      if (hasExplicitFocus || Boolean(ownerDoc?.defaultView?.location.hash))
+        return
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: 'start' })
     })
   }
   if (statement && request === requestNumber && ledgerStatement()) {
