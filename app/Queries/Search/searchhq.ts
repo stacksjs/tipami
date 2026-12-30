@@ -11,6 +11,19 @@ export function indexablePlaces() {
   `)
 }
 
+/** One live business for incremental SearchHQ indexing, or empty if soft-deleted. */
+export function indexablePlaceById(businessId: number) {
+  return executeSql(sql`
+    SELECT b.id, b.slug, b.name, b.type, b.cuisine, b.description, b.city,
+      b.is_partner, b.rating_average, b.rating_count, m.slug AS market_slug
+    FROM businesses b
+    LEFT JOIN markets m ON m.id = b.market_id
+    WHERE b.id = ${businessId}
+      AND b.deleted_at IS NULL
+    LIMIT 1
+  `)
+}
+
 /** Active partner dishes for SearchHQ indexing. */
 export function indexableDishes() {
   return executeSql(sql`

@@ -1,6 +1,6 @@
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
-import { indexableDishById, indexableDishes, indexableDishesForBusiness, indexablePlaces } from '../../Queries/Search/searchhq'
+import { indexableDishById, indexableDishes, indexableDishesForBusiness, indexablePlaceById, indexablePlaces } from '../../Queries/Search/searchhq'
 import { visualFor } from '../Business/identity'
 
 /**
@@ -143,6 +143,30 @@ async function upsertBatch(apiKey: string, collection: string, docs: Array<Recor
   return put
 }
 
+function placeDocFromRow(row: Record<string, unknown>): Record<string, unknown> {
+  const visual = visualFor({
+    name: String(row.name ?? ''),
+    slug: String(row.slug ?? ''),
+    type: String(row.type ?? ''),
+    cuisine: String(row.cuisine ?? ''),
+  })
+  return {
+    id: String(row.id),
+    business_id: Number(row.id),
+    slug: String(row.slug ?? ''),
+    name: String(row.name ?? ''),
+    type: String(row.type ?? ''),
+    cuisine: String(row.cuisine ?? ''),
+    description: String(row.description ?? ''),
+    city: String(row.city ?? ''),
+    market_slug: String(row.market_slug ?? ''),
+    is_partner: Number(row.is_partner ?? 0) ? 1 : 0,
+    rating_average: Number(row.rating_average ?? 0),
+    rating_count: Number(row.rating_count ?? 0),
+    icon: visual.icon,
+  }
+}
+
 function dishDocFromRow(row: Record<string, unknown>): Record<string, unknown> {
   return {
     id: String(row.id),
@@ -242,29 +266,7 @@ export async function syncSearchHqIndexes(): Promise<SearchHqSyncSummary> {
     indexableDishes(),
   ])
 
-  const placeDocs = placeRows.map((row) => {
-    const visual = visualFor({
-      name: String(row.name ?? ''),
-      slug: String(row.slug ?? ''),
-      type: String(row.type ?? ''),
-      cuisine: String(row.cuisine ?? ''),
-    })
-    return {
-      id: String(row.id),
-      business_id: Number(row.id),
-      slug: String(row.slug ?? ''),
-      name: String(row.name ?? ''),
-      type: String(row.type ?? ''),
-      cuisine: String(row.cuisine ?? ''),
-      description: String(row.description ?? ''),
-      city: String(row.city ?? ''),
-      market_slug: String(row.market_slug ?? ''),
-      is_partner: Number(row.is_partner ?? 0) ? 1 : 0,
-      rating_average: Number(row.rating_average ?? 0),
-      rating_count: Number(row.rating_count ?? 0),
-      icon: visual.icon,
-    }
-  })
+  const placeDocs = placeRows.map(row => placeDocFromRow(row))
 
   const dishDocs = dishRows.map(row => dishDocFromRow(row))
 
@@ -329,6 +331,44 @@ export async function syncSearchHqBusinessDishes(businessId: number): Promise<nu
   }
 }
 
+/** Incrementally upsert or delete a single business in `tipami_places`. */
+export async function syncSearchHqPlace(businessId: number): Promise<'skipped' | 'upserted' | 'deleted' | 'failed'> {
+  const { ingestKey } = getSearchHqRuntime()
+  if (!isSearchHqWritable())
+    return 'skipped'
+  try {
+    const rows = await indexablePlaceById(businessId)
+    if (rows.length > 0) {
+      const body = `${JSON.stringify(placeDocFromRow(rows[0]!))}\n`
+      const res = await poolRequest(`/v1/collections/${encodeURIComponent(PLACES_COLLECTION)}/documents`, {
+        method: 'POST',
+        apiKey: ingestKey,
+        timeoutMs: INCREMENTAL_TIMEOUT_MS,
+        headers: { 'Content-Type': 'application/x-ndjson' },
+        body,
+      })
+      return res.ok ? 'upserted' : 'failed'
+    }
+    const delRes = await poolRequest(`/v1/collections/${encodeURIComponent(PLACES_COLLECTION)}/documents/${encodeURIComponent(String(businessId))}`, {
+      method: 'DELETE',
+      apiKey: ingestKey,
+      timeoutMs: INCREMENTAL_TIMEOUT_MS,
+    })
+    return delRes.ok || delRes.status === 404 ? 'deleted' : 'failed'
+  }
+  catch (error) {
+    log.debug(`[searchhq] incremental place sync failed for business ${businessId}`, error)
+    return 'failed'
+  }
+}
+
+/** Fire-and-forget wrapper for business profile / claim updates. */
+export function queueSearchHqPlaceSync(businessId: number): void {
+  if (!isSearchHqWritable())
+    return
+  void syncSearchHqPlace(businessId)
+}
+
 /** Fire-and-forget wrapper so merchant writes never stall on SearchHQ network latency. */
 export function queueSearchHqDishSync(productId: number): void {
   if (!isSearchHqWritable())
@@ -391,11 +431,12 @@ export async function searchTypeaheadViaSearchHq(
   if (q.length < 2)
     return null
   const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 5), 1), 10)
+  const dishFetchLimit = Math.min(limit * 3, 25)
   const filter = marketFilter(options.market)
 
   const [placeHits, dishHits] = await Promise.all([
     queryCollection(PLACES_COLLECTION, { q, limit, typos: 1, ...(filter ? { filter } : {}) }),
-    queryCollection(DISHES_COLLECTION, { q, limit, typos: 1, ...(filter ? { filter } : {}) }),
+    queryCollection(DISHES_COLLECTION, { q, limit: dishFetchLimit, typos: 1, ...(filter ? { filter } : {}) }),
   ])
 
   if (!placeHits || !dishHits)
@@ -403,26 +444,51 @@ export async function searchTypeaheadViaSearchHq(
   if (placeHits.length === 0 && dishHits.length === 0)
     return null
 
-  return {
-    places: placeHits.map(({ document: doc }) => ({
-      slug: String(doc.slug ?? ''),
-      name: String(doc.name ?? ''),
+  const seenPlaces = new Set<string>()
+  const places: SearchHqTypeaheadHits['places'] = []
+  for (const { document: doc } of placeHits) {
+    const slug = String(doc.slug ?? '')
+    const name = String(doc.name ?? '')
+    const key = slug.toLowerCase()
+    if (!slug || !name || seenPlaces.has(key))
+      continue
+    seenPlaces.add(key)
+    places.push({
+      slug,
+      name,
       cuisine: String(doc.cuisine ?? ''),
       city: String(doc.city ?? ''),
       ratingAverage: Number(doc.rating_average ?? 0),
       icon: String(doc.icon || 'restaurant-01'),
-    })).filter(place => place.slug && place.name),
-    dishes: dishHits.map(({ document: doc }) => ({
+    })
+    if (places.length >= limit)
+      break
+  }
+
+  const seenDishes = new Set<string>()
+  const dishes: SearchHqTypeaheadHits['dishes'] = []
+  for (const { document: doc } of dishHits) {
+    const businessSlug = String(doc.business_slug ?? '')
+    const name = String(doc.name ?? '')
+    const dedupKey = `${businessSlug.toLowerCase()}::${name.trim().toLowerCase()}`
+    if (!businessSlug || !name || seenDishes.has(dedupKey))
+      continue
+    seenDishes.add(dedupKey)
+    dishes.push({
       id: Number(doc.product_id ?? doc.id ?? 0),
       businessId: Number(doc.business_id ?? 0),
       categoryId: Number(doc.category_id ?? 0),
-      name: String(doc.name ?? ''),
-      businessSlug: String(doc.business_slug ?? ''),
+      name,
+      businessSlug,
       businessName: String(doc.business_name ?? ''),
       priceCents: Number(doc.price_cents ?? 0),
       currency: String(doc.currency || 'usd'),
-    })).filter(dish => dish.businessSlug && dish.name),
+    })
+    if (dishes.length >= limit)
+      break
   }
+
+  return { places, dishes }
 }
 
 /**

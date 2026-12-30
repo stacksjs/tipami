@@ -12,6 +12,7 @@ import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } 
 import { t, translateFor } from '../Locale/translate'
 import { requestLocale, storefrontOrigin } from '../Request/context'
 import { escapeHtml, isDeliverableEmail } from '../Notify/email'
+import { queueSearchHqPlaceSync } from '../Search/searchhq'
 
 /**
  * Self-serve restaurant claiming and directory onboarding.
@@ -840,7 +841,8 @@ export async function decideClaim(claimId: number, decision: 'approved' | 'rejec
   if (operator !== undefined && decision === 'approved' && !await mayApproveClaim(operator, Number(claimId)))
     return refusal('demo_scope_approve')
 
-  return await db.transaction(async () => {
+  let syncedBusinessId = 0
+  const result = await db.transaction(async () => {
     const claim = await db.selectFrom('claims')
       .where('id', '=', Number(claimId))
       .select(['id', 'status', 'business_id', 'claimant_email', 'message', 'proposed_listing'])
@@ -884,6 +886,8 @@ export async function decideClaim(claimId: number, decision: 'approved' | 'rejec
     else if (proposed) {
       businessId = await createProposedListing(proposed)
     }
+
+    syncedBusinessId = businessId
 
     await db.updateTable('claims')
       .set({ status: 'approved', decided_at: now, business_id: businessId, verification_token_hash: null } as never)
@@ -990,4 +994,8 @@ export async function decideClaim(claimId: number, decision: 'approved' | 'rejec
 
     return { ok: true }
   }, sqliteWriteOptions())
+
+  if (result.ok && syncedBusinessId > 0)
+    queueSearchHqPlaceSync(syncedBusinessId)
+  return result
 }

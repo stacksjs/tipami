@@ -8,6 +8,7 @@ import {
   searchBusinessIdsViaSearchHq,
   searchTypeaheadViaSearchHq,
   syncSearchHqDish,
+  syncSearchHqPlace,
 } from '../../app/Actions/Search/searchhq'
 import { factory, refreshDatabase } from '../support/database'
 import { seedMarketAndBusiness } from '../support/fixtures'
@@ -154,5 +155,43 @@ describe('SearchHQ pool integration', () => {
     expect(deleteOutcome).toBe('deleted')
     expect(requests[1]?.method).toBe('DELETE')
     expect(requests[1]?.url).toContain(`/v1/collections/${DISHES_COLLECTION}/documents/${hiddenDishId}`)
+  })
+
+  test('deduplicates repeated dish hits per restaurant and syncs places incrementally', async () => {
+    configureSearchHqRuntime({
+      poolUrl: 'https://pool.searchhq.test',
+      ingestKey: 'shq_ingest_test',
+      readKey: 'shq_read_test',
+    })
+
+    const { businessId } = seedMarketAndBusiness(database, 'kaffeehaus-nordbahn')
+
+    const requests: Array<{ method: string, url: string }> = []
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      requests.push({ method: init?.method ?? 'GET', url })
+      if (url.includes(`/v1/collections/${PLACES_COLLECTION}/search`)) {
+        return Response.json({ found: 0, hits: [] })
+      }
+      if (url.includes(`/v1/collections/${DISHES_COLLECTION}/search`)) {
+        return Response.json({
+          found: 3,
+          hits: [
+            { document: { id: '1', product_id: 1, business_id: businessId, category_id: 1, name: 'Espresso', business_slug: 'kaffeehaus-nordbahn', business_name: 'Kaffeehaus Nordbahn', price_cents: 250, currency: 'eur' } },
+            { document: { id: '2', product_id: 2, business_id: businessId, category_id: 2, name: 'Espresso', business_slug: 'kaffeehaus-nordbahn', business_name: 'Kaffeehaus Nordbahn', price_cents: 250, currency: 'eur' } },
+            { document: { id: '3', product_id: 3, business_id: businessId, category_id: 1, name: 'Cappuccino', business_slug: 'kaffeehaus-nordbahn', business_name: 'Kaffeehaus Nordbahn', price_cents: 350, currency: 'eur' } },
+          ],
+        })
+      }
+      return Response.json({ put: 1, deleted: true }, { status: 200 })
+    }) as unknown as typeof fetch)
+
+    const result = await searchTypeaheadViaSearchHq('kaffee', { limit: 5 })
+    expect(result?.dishes.map(d => d.name)).toEqual(['Espresso', 'Cappuccino'])
+
+    expect(await syncSearchHqPlace(businessId)).toBe('upserted')
+    expect(await syncSearchHqPlace(999999999)).toBe('deleted')
+    expect(requests.some(r => r.method === 'POST' && r.url.includes(`/v1/collections/${PLACES_COLLECTION}/documents`))).toBe(true)
+    expect(requests.some(r => r.method === 'DELETE' && r.url.includes(`/v1/collections/${PLACES_COLLECTION}/documents/999999999`))).toBe(true)
   })
 })
