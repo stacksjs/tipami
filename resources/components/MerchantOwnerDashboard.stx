@@ -405,7 +405,7 @@ async function saveLoyalty() {
 
     {{-- Tab 6: Per-Kitchen Feature Toggles --}}
     <div :hidden="tab() !== 'features'">
-      <OwnerFeatures :slug="activeSlug()" :ui="ui" />
+      <OwnerFeatures :slug="activeSlug()" :ui="ui" @openTab="tab.set($event)" />
     </div>
   </section>
 </template>

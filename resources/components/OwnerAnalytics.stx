@@ -7,10 +7,15 @@
  * Owns its state and its requests. Client props: `slug`, `currency`, `ui`
  * (the dashboard's labels).
  */
+import { t } from '../../app/Actions/Locale/translate'
+
+const analyticsBusiestTemplate = t('user_stories.analytics_busiest_callout', { hour: '{hour}', orders: '{orders}' })
+defineClientPayload({ analyticsBusiestTemplate })
 </script>
 
 <script client>
 import type { MerchantAnalyticsReport } from '../../app/Actions/Merchant/kitchen-ops'
+import { printCurrentPage } from '../functions/browser-actions'
 import { apiGet, money } from '../functions/session'
 
 const slug = useReactiveProp('slug', '')
@@ -67,6 +72,26 @@ function formatHour(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`
 }
 
+const busiestHourTip = derived(() => {
+  const slots = analytics()?.peakHours ?? []
+  if (!slots.length)
+    return ''
+  let top = slots[0]!
+  for (const slot of slots) {
+    if (slot.orders > top.orders)
+      top = slot
+  }
+  if (!top || top.orders <= 0)
+    return ''
+  return analyticsBusiestTemplate
+    .replace('{hour}', formatHour(top.hour))
+    .replace('{orders}', String(top.orders))
+})
+
+function printSummary(): void {
+  printCurrentPage()
+}
+
 effect(() => {
   void loadAnalytics(slug(), rangeDays())
 })
@@ -75,10 +100,16 @@ onDestroy(() => { requestVersion++ })
 
 <template>
   <div class="mt-6 space-y-6">
-    <div class="flex flex-wrap gap-2 items-center justify-end">
-      <button type="button" class="pill" :aria-pressed="rangeDays() === 7 ? 'true' : 'false'" @click="rangeDays.set(7)">{{ ui().rangeDays.replace('{days}', '7') }}</button>
-      <button type="button" class="pill" :aria-pressed="rangeDays() === 30 ? 'true' : 'false'" @click="rangeDays.set(30)">{{ ui().rangeDays.replace('{days}', '30') }}</button>
-      <button type="button" class="pill" :aria-pressed="rangeDays() === 90 ? 'true' : 'false'" @click="rangeDays.set(90)">{{ ui().rangeDays.replace('{days}', '90') }}</button>
+    <div class="flex flex-wrap gap-2 items-center justify-between">
+      <button :if="analytics()" type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" @click="printSummary()" data-testid="analytics-print-btn">
+        <i class="h-3.5 w-3.5 i-hugeicons-printer" aria-hidden="true"></i>
+        <span>{{ t('user_stories.analytics_print') }}</span>
+      </button>
+      <div class="flex flex-wrap gap-2 items-center ml-auto">
+        <button type="button" class="pill" :aria-pressed="rangeDays() === 7 ? 'true' : 'false'" @click="rangeDays.set(7)">{{ ui().rangeDays.replace('{days}', '7') }}</button>
+        <button type="button" class="pill" :aria-pressed="rangeDays() === 30 ? 'true' : 'false'" @click="rangeDays.set(30)">{{ ui().rangeDays.replace('{days}', '30') }}</button>
+        <button type="button" class="pill" :aria-pressed="rangeDays() === 90 ? 'true' : 'false'" @click="rangeDays.set(90)">{{ ui().rangeDays.replace('{days}', '90') }}</button>
+      </div>
     </div>
 
     <p :if="pending()" role="status" class="text-sm web-text-ink-soft">{{ ui().reportLoading }}</p>
@@ -140,6 +171,7 @@ onDestroy(() => { requestVersion++ })
             <span class="peak-bar-hour">{{ formatHour(slot.hour) }}</span>
           </div>
         </div>
+        <p :if="busiestHourTip()" class="mt-3 p-3 text-[13px] rounded-xl web-bg-paper web-text-ink-soft" data-testid="analytics-busiest-tip">{{ busiestHourTip() }}</p>
       </div>
     </div>
   </div>

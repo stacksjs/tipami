@@ -35,11 +35,22 @@ const lookup = useReactiveProp('lookup', { tab: '', asked: 0 })
 const manageLocale = pageLocale()
 const dineBillNumber = state('')
 const dinePayments = state<DinePayment[]>([])
+const dineFilter = state<'all' | 'paid' | 'refunded'>('all')
 const dineLoading = state(false)
 const dineError = state(false)
 const selectedRefund = state(0)
 const refundWorking = state(false)
 const dineTimeFormat = new Intl.DateTimeFormat(manageLocale, { dateStyle: 'medium', timeStyle: 'short' })
+
+const filteredDinePayments = derived(() => {
+  const filter = dineFilter()
+  const list = dinePayments()
+  if (filter === 'paid')
+    return list.filter(check => !check.refundState)
+  if (filter === 'refunded')
+    return list.filter(check => Boolean(check.refundState))
+  return list
+})
 
 function dinePaymentsPath() {
   return `/api/manage/${encodeURIComponent(slug())}/dine-payments`
@@ -144,7 +155,13 @@ effect(() => {
   <p :if="dineError() && !selectedRefund()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
   <p :if="!dineLoading() && !dineError() && !dinePayments().length" class="mt-4 text-[14px] web-text-ink-soft">{{ t('dine_refunds.empty') }}</p>
   <div :if="!dineLoading() && dinePayments().length" class="mt-4">
-    <article :for="check in dinePayments()" :key="check.id" x-cloak class="py-4 border-t web-border-line">
+    <div class="flex flex-wrap gap-2 mb-3" role="group" data-testid="dine-payments-filters">
+      <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="dineFilter() === 'all' ? 'true' : 'false'" @click="dineFilter.set('all')">{{ t('user_stories.dine_filter_all') }} ({{ dinePayments().length }})</button>
+      <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="dineFilter() === 'paid' ? 'true' : 'false'" @click="dineFilter.set('paid')">{{ t('user_stories.dine_filter_paid') }}</button>
+      <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="dineFilter() === 'refunded' ? 'true' : 'false'" @click="dineFilter.set('refunded')">{{ t('user_stories.dine_filter_refunded') }}</button>
+    </div>
+    <p :if="!filteredDinePayments().length" class="py-3 text-[14px] web-text-ink-soft">{{ t('user_stories.dine_filter_empty') }}</p>
+    <article :for="check in filteredDinePayments()" :key="check.id" x-cloak class="py-4 border-t web-border-line">
       <div class="flex flex-wrap gap-3 items-start justify-between">
         <div>
           <h3 class="font-medium text-[15px]">{{ t('dine_refunds.bill') }} #{{ check.tabId }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }}</h3>
@@ -161,6 +178,7 @@ effect(() => {
       </div>
       <div :if="!check.refundState && selectedRefund() === check.id" class="mt-3 px-4 py-3 rounded-xl web-bg-paper-raised web-bordered-panel">
         <p class="text-[14px]">{{ t('dine_refunds.confirm') }} <strong class="tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</strong></p>
+        <p class="mt-1 text-[13px] web-text-ink-soft" data-testid="dine-refund-timing">{{ t('user_stories.dine_refund_timing') }}</p>
         <p :if="dineError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
         <div class="flex flex-wrap gap-2 mt-3">
           <button type="button" :disabled="refundWorking()" @click="refundDinePayment(check.id)" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.confirm_action') }}</button>

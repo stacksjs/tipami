@@ -13,9 +13,14 @@ import { t } from '../../app/Actions/Locale/translate'
 
 export const notPartnerBody = String($props.notPartnerBody || '')
 export const claimBody = String($props.claimBody || '')
+const claimRefCopiedText = t('user_stories.claim_ref_copied')
+defineClientPayload({ claimRefCopiedText })
 </script>
 
 <script client>
+import { copyPlainText } from '../functions/browser-actions'
+import { showToast } from '../functions/toast'
+
 interface ClaimForm {
   open: boolean
   intent: string
@@ -48,6 +53,14 @@ const claim = useReactiveProp<ClaimForm>('claim', {
   referenceCode: '',
   verificationSent: false,
 })
+
+async function copyReferenceCode() {
+  const code = claim().referenceCode
+  if (!code)
+    return
+  const copied = await copyPlainText(code)
+  showToast(copied ? claimRefCopiedText : code, copied ? 'success' : 'default')
+}
 </script>
 
 <section id="claim-listing" class="p-1.5 rounded-[2rem] web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="place-claim-card">
@@ -181,7 +194,13 @@ const claim = useReactiveProp<ClaimForm>('claim', {
     <div :if="claim().sent" class="mt-6 p-6 space-y-2.5 rounded-[1.5rem] web-bg-mint-soft web-text-mint-ink" data-testid="place-claim-confirmation">
       <div class="flex flex-wrap gap-2 items-center justify-between">
         <strong class="text-[15.5px]">{{ t('claim_funnel.confirmed_title') }}</strong>
-        <span :if="claim().referenceCode" class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full web-bg-paper-raised web-text-ink">{{ claim().referenceCode }}</span>
+        <div :if="claim().referenceCode" class="flex flex-wrap gap-2 items-center">
+          <span class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full web-bg-paper-raised web-text-ink">{{ claim().referenceCode }}</span>
+          <button type="button" class="!px-3 !min-h-8 text-[12px] pill" @click="copyReferenceCode()" data-testid="claim-copy-ref">
+            <i class="h-3.5 w-3.5 i-hugeicons-copy-01" aria-hidden="true"></i>
+            <span>{{ t('user_stories.claim_copy_ref') }}</span>
+          </button>
+        </div>
       </div>
       <p class="leading-relaxed text-[14px]">{{ t('place.claim_sent') }}</p>
       <p :if="claim().verificationSent" class="inline-flex gap-1.5 items-center font-semibold text-[13px]">

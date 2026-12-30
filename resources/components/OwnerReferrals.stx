@@ -7,10 +7,15 @@
  * (the dashboard's labels).
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const ownerRefMsgBody = t('user_stories.owner_ref_msg_body', { code: '{code}' })
+const ownerRefMsgCopied = t('user_stories.owner_ref_msg_copied')
+defineClientPayload({ ownerRefMsgBody, ownerRefMsgCopied })
 </script>
 
 <script client>
 import type { MerchantReferralSummary } from '../../app/Actions/Merchant/referrals'
+import { copyPlainText } from '../functions/browser-actions'
 import { apiGet, money, send } from '../functions/session'
 import { showToast } from '../functions/toast'
 
@@ -39,13 +44,17 @@ async function copyReferralCode() {
   const code = referrals()?.shareCode
   if (!code)
     return
-  try {
-    await navigator.clipboard?.writeText(code)
-    showToast(ui().copied.replace('{code}', code), 'success')
-  }
-  catch {
-    showToast(code, 'default')
-  }
+  const copied = await copyPlainText(code)
+  showToast(copied ? ui().copied.replace('{code}', code) : code, copied ? 'success' : 'default')
+}
+
+async function copyReferralMessage() {
+  const code = referrals()?.shareCode
+  if (!code)
+    return
+  const text = ownerRefMsgBody.replace('{code}', code)
+  const copied = await copyPlainText(text)
+  showToast(copied ? ownerRefMsgCopied : text, copied ? 'success' : 'default')
 }
 
 async function sendReferralInvite() {
@@ -102,7 +111,13 @@ effect(() => {
           {{ ui().refEarned }}: <strong>{{ money(referrals()?.totalEarnedCents || 0, referrals()?.currency || currency()) }}</strong> ({{ ui().qualifiedCount.replace('{count}', String(referrals()?.qualifiedCount || 0)) }})
         </p>
       </div>
-      <button type="button" class="storefront-cta-small" @click="copyReferralCode()">{{ ui().refCopy }}</button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="storefront-cta-small" @click="copyReferralCode()">{{ ui().refCopy }}</button>
+        <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="copyReferralMessage()" data-testid="owner-ref-copy-msg">
+          <i class="h-3.5 w-3.5 i-hugeicons-share-08" aria-hidden="true"></i>
+          <span>{{ t('user_stories.owner_ref_copy_msg') }}</span>
+        </button>
+      </div>
     </div>
 
     <form @submit.prevent="sendReferralInvite()" class="flex flex-wrap gap-3 items-end">

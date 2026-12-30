@@ -97,8 +97,14 @@ effect(() => {
 
 <section :if="connect() && connect()?.state !== 'disabled'" id="stripe-connect" class="mt-10 p-5 rounded-2xl scroll-mt-24 web-bg-paper-raised web-bordered-panel"
   aria-labelledby="stripe-connect-title">
-  <h2 id="stripe-connect-title" class="font-semibold text-[20px]">{{ t('merchant_connect.title') }}</h2>
+  <div class="flex flex-wrap gap-2 items-center justify-between">
+    <h2 id="stripe-connect-title" class="font-semibold text-[20px]">{{ t('merchant_connect.title') }}</h2>
+    <span :if="connect()?.state === 'ready'" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink" data-testid="merchant-payout-badge">{{ t('user_stories.payout_badge_ready') }}</span>
+    <span :if="connect()?.state === 'onboarding'" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-accent-soft web-text-accent" data-testid="merchant-payout-badge">{{ t('user_stories.payout_badge_action') }}</span>
+    <span :if="connect()?.state === 'new'" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-paper-sunken web-text-ink-soft" data-testid="merchant-payout-badge">{{ t('user_stories.payout_badge_new') }}</span>
+  </div>
   <p role="status" class="mt-2 text-[14px] web-text-ink-soft">{{ connectStatus() }}</p>
+  <p :if="connect()?.canOnboard && (connect()?.state === 'new' || connect()?.state === 'onboarding')" class="mt-2 text-[13.5px] web-text-ink-soft" data-testid="merchant-payout-checklist">{{ t('user_stories.payout_what_needed') }}</p>
   <p :if="connect()?.canOnboard && !connect()?.connected" class="mt-2 text-[14px] web-text-ink-soft">{{ t('merchant_connect.contact_email') }}</p>
   <p :if="connectError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ connectError() }}</p>
   <div class="flex gap-3 mt-4">

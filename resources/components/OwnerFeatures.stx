@@ -8,6 +8,9 @@
  * dashboard's labels).
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const featuresActiveTemplate = t('user_stories.features_active_count', { active: '{active}', total: '{total}' })
+defineClientPayload({ featuresActiveTemplate })
 </script>
 
 <script client>
@@ -16,9 +19,11 @@ import { apiGet, send } from '../functions/session'
 import { showToast } from '../functions/toast'
 
 type FeatureKey = keyof BusinessFeatureSettings
+type SetupTab = 'loyalty' | 'rescue' | 'story' | ''
 
 const slug = useReactiveProp('slug', '')
 const ui = useReactiveProp<Record<string, string>>('ui', {})
+const emit = defineEmits(['openTab'])
 
 /** The saved switches, or null until they have been read. Nothing is switched from a guess. */
 const features = state<BusinessFeatureSettings | null>(null)
@@ -30,14 +35,24 @@ const rows = derived(() => {
   const labels = ui()
   if (!saved)
     return []
-  const row = (key: FeatureKey, label: string, hint: string) => ({ key, label, hint, on: saved[key] })
+  const row = (key: FeatureKey, label: string, hint: string, setupTab: SetupTab = '') => ({ key, label, hint, on: saved[key], setupTab })
   return [
-    row('loyaltyEnabled', labels.featureLoyalty, labels.featureLoyaltyHint),
-    row('rescueBagsEnabled', labels.featureRescue, labels.featureRescueHint),
-    row('storyEnabled', labels.featureStory, labels.featureStoryHint),
+    row('loyaltyEnabled', labels.featureLoyalty, labels.featureLoyaltyHint, 'loyalty'),
+    row('rescueBagsEnabled', labels.featureRescue, labels.featureRescueHint, 'rescue'),
+    row('storyEnabled', labels.featureStory, labels.featureStoryHint, 'story'),
     row('groupOrderingEnabled', labels.featureGroup, labels.featureGroupHint),
     row('waitlistEnabled', labels.featureWaitlist, labels.featureWaitlistHint),
   ]
+})
+
+const activeCountLabel = derived(() => {
+  const list = rows()
+  if (!list.length)
+    return ''
+  const active = list.filter(row => row.on).length
+  return featuresActiveTemplate
+    .replace('{active}', String(active))
+    .replace('{total}', String(list.length))
 })
 
 async function loadFeatures() {
@@ -101,19 +116,34 @@ effect(() => {
 
 <template>
   <div class="mt-6 space-y-3">
-    <div>
-      <h3 class="font-semibold text-[16px]">{{ ui().featuresTitle }}</h3>
-      <p class="mt-1 text-[13.5px] web-text-ink-soft">{{ ui().featuresHint }}</p>
+    <div class="flex flex-wrap gap-2 items-center justify-between">
+      <div>
+        <h3 class="font-semibold text-[16px]">{{ ui().featuresTitle }}</h3>
+        <p class="mt-1 text-[13.5px] web-text-ink-soft">{{ ui().featuresHint }}</p>
+      </div>
+      <span :if="activeCountLabel()" x-cloak class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-paper web-bordered-panel web-text-ink-soft" data-testid="owner-features-count">{{ activeCountLabel() }}</span>
     </div>
     <p :if="!features() && !featuresFailed()" role="status" class="text-[13.5px] web-text-ink-soft">{{ t('common.loading') }}</p>
     <div :if="!features() && featuresFailed()" x-cloak>
       <ScreenState message="{{ t('owner_dash.features_load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="loadFeatures()" />
     </div>
     <div :if="features()" x-cloak class="grid gap-2.5 sm:grid-cols-2">
-      <button :for="row in rows()" :key="row.key" type="button" class="feature-toggle-row" :aria-pressed="row.on ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature(row.key)">
-        <span><strong>{{ row.label }}</strong><small>{{ row.hint }}</small></span>
-        <span class="feature-toggle-pill" aria-hidden="true">{{ row.on ? ui().stateOn : ui().stateOff }}</span>
-      </button>
+      <div :for="row in rows()" :key="row.key" class="flex flex-col gap-1.5">
+        <button type="button" class="feature-toggle-row" :aria-pressed="row.on ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature(row.key)">
+          <span><strong>{{ row.label }}</strong><small>{{ row.hint }}</small></span>
+          <span class="feature-toggle-pill" aria-hidden="true">{{ row.on ? ui().stateOn : ui().stateOff }}</span>
+        </button>
+        <button
+          :if="row.on && row.setupTab"
+          type="button"
+          class="inline-flex gap-1 items-center self-start px-2.5 py-1 font-medium text-[12px] hover:underline web-text-action"
+          @click="emit('openTab', row.setupTab)"
+          data-testid="owner-feature-setup-link"
+        >
+          <span>{{ t('user_stories.features_setup_link') }}</span>
+          <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+        </button>
+      </div>
     </div>
   </div>
 </template>
