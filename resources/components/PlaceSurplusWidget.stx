@@ -12,6 +12,7 @@ const soldOutLabel = t('tipami_features.rescue_sold_out')
 const reservationSaved = t('common.saved')
 const reservationError = t('tipami_features.rescue_error')
 const reservationUnconfirmed = t('tipami_features.rescue_unconfirmed')
+const surplusCodeCopied = t('user_stories.surplus_code_copied')
 const locale = currentLocale()
 const ordersPath = locale === 'en' ? '/orders' : `/${locale}/orders`
 
@@ -33,12 +34,13 @@ for (const bag of initialBags) {
   })
 }
 
-defineClientPayload({ slug, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError, initialBags })
+defineClientPayload({ slug, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError, surplusCodeCopied, initialBags })
 </script>
 
 <script client lang="ts">
 import type { SurplusBagView } from '../../app/Actions/Business/surplus'
 import type { RescueConfirmation } from '../lib/rescue-reservation'
+import { copyPlainText } from '../functions/browser-actions'
 import { loadQrDataUri } from '../lib/qr-lazy'
 import { ACCOUNT_CHANGED, apiGet, money } from '../functions/session'
 import { showToast } from '../functions/toast'
@@ -51,6 +53,12 @@ const reserveBtnText = {{ reserveLabel }}
 const soldOutBtnText = {{ soldOutLabel }}
 const savedLabel = {{ reservationSaved }}
 const errorLabel = {{ reservationError }}
+const codeCopiedLabel = {{ surplusCodeCopied }}
+
+async function copySurplusCode(code: string | undefined) {
+  if (code && await copyPlainText(code))
+    showToast(codeCopiedLabel, 'success')
+}
 
 const initialBagsData: SurplusBagView[] = {{ initialBags }}
 const bags = state<SurplusBagView[]>(Array.isArray(initialBagsData) ? initialBagsData : [])
@@ -191,6 +199,10 @@ void loadBags()
             <img :if="qrCodes()[bag.id]" :src="qrCodes()[bag.id]" alt="{{ t('tipami_features.rescue_qr_alt') }}" width="80" height="80" class="mb-1 p-1 h-20 w-20 bg-white rounded-lg">
             <span class="pickup-pass-label">{{ t('tipami_features.rescue_history_code') }}</span>
             <strong class="pickup-pass-code">{{ reservations()[bag.id]?.pickupCode }}</strong>
+            <button type="button" class="!px-2.5 mt-1 !min-h-8 text-[12px] pill" data-testid="surplus-copy-code" @click="copySurplusCode(reservations()[bag.id]?.pickupCode)">
+              <i class="h-3.5 w-3.5 i-hugeicons-copy-01" aria-hidden="true"></i>
+              <span>{{ t('user_stories.orders_copy_code') }}</span>
+            </button>
             <span :if="reservations()[bag.id]?.pickupDate" class="pickup-pass-window">{{ pickupDayLabel(reservations()[bag.id]?.pickupDate) }}</span>
             <span class="pickup-pass-window">{{ reservations()[bag.id]?.pickupStart }} - {{ reservations()[bag.id]?.pickupEnd }}</span>
           </div>

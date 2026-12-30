@@ -106,6 +106,11 @@ defineClientPayload({
           </div>
         </div>
 
+        <div :if="showNoInstantMatches()" class="flex flex-wrap gap-3 items-center justify-between p-4 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="search-hub-no-instant">
+          <p class="text-[14px] web-text-ink-soft">{{ t('user_stories.search_no_instant') }}</p>
+          <button type="button" class="!px-3.5 !min-h-9 text-[13px] pill" @click="onInput('')">{{ t('discover.clear_search') }}</button>
+        </div>
+
         <a :href="discoverQueryHref(query())" class="justify-center w-full storefront-cta">
           <i class="h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
           <span>{{ t('search.submit') }} "{{ query() }}"</span>
@@ -223,8 +228,19 @@ defineClientPayload({
       const live = state<{ places: any[], dishes: any[] }>({ places: [], dishes: [] })
       const searching = state(false)
       const searchFailed = state(false)
+      const searchedQuery = state('')
       const timer = useTimeout(() => { void loadSuggestions(query().trim()) }, 180)
       timer.stop()
+
+      function showNoInstantMatches(): boolean {
+        const trimmed = query().trim()
+        return trimmed.length >= 2
+          && !searching()
+          && !searchFailed()
+          && searchedQuery() === trimmed
+          && live().places.length === 0
+          && live().dishes.length === 0
+      }
 
       function placeHref(slug: string): string {
         return `${searchPrefix}/places/${encodeURIComponent(slug)}`
@@ -267,14 +283,15 @@ defineClientPayload({
       let searchController: AbortController | null = null
 
       function onInput(value: string): void {
-        query.set(value)
         timer.stop()
         searchController?.abort()
         searchController = null
         live.set({ places: [], dishes: [] })
         searchFailed.set(false)
+        searchedQuery.set('')
         const shouldSearch = value.trim().length >= 2
         searching.set(shouldSearch)
+        query.set(value)
         if (shouldSearch)
           timer.start()
       }
@@ -296,6 +313,7 @@ defineClientPayload({
               places: Array.isArray(body?.data?.places) ? body.data.places : [],
               dishes: Array.isArray(body?.data?.dishes) ? body.data.dishes : [],
             })
+            searchedQuery.set(term)
           }
         }
         catch {

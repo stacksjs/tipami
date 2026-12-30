@@ -36,8 +36,14 @@ const clientStrings = JSON.stringify({
   'activity.just_now': t('activity.just_now'),
 })
 const accountPath = '/account'
+const quickQuestions = [
+  t('user_stories.qa_q_dietary'),
+  t('user_stories.qa_q_patio'),
+  t('user_stories.qa_q_parking'),
+  t('user_stories.qa_q_walkins'),
+]
 
-defineClientPayload({ slug })
+defineClientPayload({ slug, quickQuestions })
 </script>
 
 <script client lang="ts">
@@ -228,6 +234,18 @@ void load()
         {{ asking() ? say('community.asking', 'Sending') : say('community.ask', 'Ask') }}
       </button>
     </form>
+    <div :if="signedIn()" x-cloak class="mt-2.5" data-testid="community-quick-questions">
+      <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.qa_quick_label') }}</p>
+      <div class="flex flex-wrap gap-1.5 mt-1.5">
+        <button
+          :for="idea in quickQuestions"
+          :key="idea"
+          type="button"
+          class="!px-3 !min-h-9 text-[12.5px] pill"
+          @click="draft.set(idea)"
+        >{{ idea }}</button>
+      </div>
+    </div>
     <a :if="!signedIn()" href="{{ accountPath }}" class="community-ask community-ask-guest">
       <i class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></i>
       <span>{{ strSignInAsk }}</span>
