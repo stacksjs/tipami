@@ -1,3 +1,4 @@
+import { minorToMajor } from '@stacksjs/commerce/money'
 import type { Balance, Statement } from '../../app/Actions/Money/statements'
 
 interface CurrencyBalances {
@@ -34,9 +35,7 @@ export function ledgerAmount(cents: number, currency: string, locale?: string): 
     style: 'currency',
     currency,
     currencyDisplay: 'narrowSymbol',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(cents / 100)
+  }).format(minorToMajor(cents, currency))
 }
 
 export function ledgerPartyPath(party: { partyType: string | undefined, partyId: string | number | undefined }): string {

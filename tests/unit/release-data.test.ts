@@ -24,8 +24,8 @@ test('Pantry and GitHub Actions use the same Bun release', async () => {
 
   // config/deps.ts is the one manifest; deps.yaml is what `buddy generate
   // --pantry` writes from it for Pantry to read.
-  expect(pantryConfig.dependencies?.bun).toBe(pin.trim())
-  expect(pantry.dependencies.bun).toBe(pin.trim())
+  for (const version of [pantryConfig.dependencies?.bun, pantry.dependencies.bun])
+    expect(version).toBe(pin.trim())
   expect(await Bun.file('deps.yml').exists()).toBe(false)
 })
 

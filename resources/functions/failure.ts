@@ -12,6 +12,6 @@ export async function failureReason(response: Response | null | undefined, fallb
 }
 
 /** The same, as a toast, for a control with no error line of its own beside it. */
-export async function toastFailure(response?: Response | null): Promise<void> {
-  showToast(await failureReason(response), 'warning')
+export async function toastFailure(response?: Response | null, fallback?: string): Promise<void> {
+  showToast(await failureReason(response, fallback), 'warning')
 }

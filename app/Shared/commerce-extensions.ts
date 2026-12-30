@@ -1,29 +1,13 @@
-/**
- * Commerce helpers for dine-out reservations, multi-merchant carts, popular
- * modifier presets, visual modifier layouts and cross-sell rails, shared by
- * the server, the web storefront and the native app.
- *
- * Most are `@stacksjs/commerce`'s own (`reservations`, `multi-cart`,
- * `modifiers`), re-exported. The few defined here differ from the framework's
- * on purpose:
- * - `generateReservationSlots` / `validateReservationRequest` clamp a party
- *   size into 1-20 instead of answering nothing for one outside it.
- * - `summarizeMerchantCarts` keeps a basket whose order is still being
- *   confirmed (`attemptPending`), whatever its age or contents, and carries
- *   its fulfilment.
- * - `filterUpcomingReservations` keeps a reservation with no date yet.
- * Moving those into the framework needs a Stacks release; until then they
- * live here.
- */
-
+/** Shared storefront exports. Tipami owns display labels and recovery keys. */
 import type { PopularModifierPreset } from '@stacksjs/commerce/modifiers'
-import { toggleModifierChoice } from '@stacksjs/commerce/modifiers'
-import { summarizeCartLines } from '@stacksjs/commerce/multi-cart'
-import { formatReservationTime } from '@stacksjs/commerce/reservations'
+import { filterUpcomingReservations as upcoming } from '@stacksjs/commerce/reservations'
 
-// The framework's own, re-exported so the app keeps one import path for its
-// commerce helpers. The functions below this list differ from the framework's
-// on purpose; each says how.
+export { stepModifierChoice as toggledChoices } from '@stacksjs/commerce/modifiers'
+export { summarizeMerchantCarts } from '@stacksjs/commerce/multi-cart'
+export type { MerchantCartLine, MerchantCartSnapshot, MerchantCartSummary } from '@stacksjs/commerce/multi-cart'
+export { generateReservationSlots, validateReservationRequest } from '@stacksjs/commerce/reservations'
+export type { ReservationRequestInput, ReservationSlot, ReservationSlotInput, ReservationValidationResult } from '@stacksjs/commerce/reservations'
+export { isCalendarDate } from '@stacksjs/datetime/calendar'
 export { applyModifierPreset, classifyModifierGroupLayout, formatPopularPresetCount, modifierGroupProgress, rankPopularModifierPresets, selectCrossSellGroups } from '@stacksjs/commerce/modifiers'
 export type { CrossSellGroups, ModifierGroupLayout, ModifierGroupProgress, PopularModifierPreset } from '@stacksjs/commerce/modifiers'
 export { formatStoreNextAvailable, summarizeCartLines, totalCartItemCount } from '@stacksjs/commerce/multi-cart'
@@ -77,216 +61,18 @@ export function basketLineName(line: { name: string, labels: string[], modifierI
   return [diner, line.name, optionSummary(line), line.notes?.trim()].filter(Boolean).join(' · ')
 }
 
-/** A repeatable choice takes one slot per portion. The minimum applies when adding the dish. */
-export function toggledChoices(group: DishOptionGroup, chosen: number[], optionId: number, step?: 1 | -1): number[] | null {
-  if (!repeatableOptions(group))
-    return toggleModifierChoice(group, chosen, optionId)
-  if (step === -1) {
-    const index = chosen.lastIndexOf(optionId)
-    return index < 0 ? null : chosen.toSpliced(index, 1)
-  }
-  return chosen.length < group.max ? [...chosen, optionId] : null
-}
-
-export interface ReservationSlot {
-  time: string
-  label: string
-  seatsAvailable: number
-}
-
-export interface ReservationSlotInput {
-  date: string
-  partySize: number
-  openMinute?: number
-  closeMinute?: number
-  stepMinutes?: number
-  nowMinute?: number | null
-  /** How many seats are free for a party sitting down at this minute of the day. */
-  seatsFreeAt: (minute: number) => number
-  use24Hour?: boolean
-}
-
-export interface ReservationRequestInput {
-  guestName: string
-  partySize: number
-  date: string
-  time: string
-  guestPhone?: string
-  notes?: string
-}
-
-export type ReservationValidationResult =
-  | {
-    ok: true
-    guestName: string
-    partySize: number
-    date: string
-    time: string
-    guestPhone: string
-    notes: string
-  }
-  | {
-    ok: false
-    field: 'name' | 'party' | 'date' | 'time'
-  }
-
-export function generateReservationSlots(input: ReservationSlotInput): ReservationSlot[] {
-  const partySize = Math.max(1, Math.min(20, Math.round(Number(input.partySize) || 2)))
-  const openMinute = Math.max(0, Math.min(23 * 60, Math.round(input.openMinute ?? 11 * 60 + 30)))
-  const closeMinute = Math.max(openMinute + 30, Math.min(24 * 60, Math.round(input.closeMinute ?? 21 * 60 + 30)))
-  const step = Math.max(15, Math.min(60, Math.round(input.stepMinutes ?? 30)))
-  const minAllowedMinute = typeof input.nowMinute === 'number' && Number.isFinite(input.nowMinute)
-    ? input.nowMinute + 30
-    : -1
-
-  const slots: ReservationSlot[] = []
-  const lastSeating = Math.max(openMinute, closeMinute - 30)
-  for (let m = openMinute; m <= lastSeating; m += step) {
-    if (minAllowedMinute >= 0 && m < minAllowedMinute)
-      continue
-    const { time, label } = formatReservationTime(m, input.use24Hour)
-    const remaining = input.seatsFreeAt(m)
-    if (remaining >= partySize) {
-      slots.push({ time, label, seatsAvailable: remaining })
-    }
-  }
-  return slots
-}
-
-/** A date that is on the calendar: 2026-02-31 is well formed and is not a day. */
-export function isCalendarDate(date: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
-    return false
-  const parsed = new Date(`${date}T12:00:00Z`)
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
-}
-
-export function validateReservationRequest(input: ReservationRequestInput): ReservationValidationResult {
-  const guestName = String(input.guestName ?? '').trim().slice(0, 80)
-  if (guestName.length < 2)
-    return { ok: false, field: 'name' }
-
-  const partySize = Math.round(Number(input.partySize))
-  if (!Number.isFinite(partySize) || partySize < 1 || partySize > 20)
-    return { ok: false, field: 'party' }
-
-  const date = String(input.date ?? '').trim()
-  if (!isCalendarDate(date))
-    return { ok: false, field: 'date' }
-
-  const time = String(input.time ?? '').trim()
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-    return { ok: false, field: 'time' }
-
-  const rawPhone = String(input.guestPhone ?? '').trim().slice(0, 32)
-  const guestPhone = /^\+?[\d\s().-]{6,31}$/.test(rawPhone) ? rawPhone : ''
-  const notes = String(input.notes ?? '').trim().slice(0, 300)
-
-  return { ok: true, guestName, partySize, date, time, guestPhone, notes }
-}
-
-export interface MerchantCartLine {
-  productId: number
-  name?: string
-  quantity: number
-  unitCents: number
-  modifierDeltaCents?: number
-}
-
 export function hasPendingPlacement(cart: { attemptPending?: unknown, placementKey?: unknown } | null): boolean {
   return cart?.attemptPending === true && typeof cart.placementKey === 'string' && cart.placementKey.length > 0
 }
 
-export interface MerchantCartSnapshot {
-  fulfilment?: 'delivery' | 'pickup'
-  attemptPending?: boolean
-  slug: string
-  businessName?: string
-  photo?: string
-  currency?: string
-  savedAt: number
-  lines: MerchantCartLine[]
-}
-
-export interface MerchantCartSummary {
-  fulfilment?: 'delivery' | 'pickup'
-  attemptPending: boolean
-  slug: string
-  businessName: string
-  photo: string
-  currency: string
-  savedAt: number
-  itemCount: number
-  subtotalCents: number
-  lineSummary: string
-}
-
-const DEFAULT_CART_MAX_AGE_MS = 24 * 60 * 60 * 1000
-
-export function summarizeMerchantCarts(
-  carts: MerchantCartSnapshot[],
-  options: { nowMs?: number, maxAgeMs?: number } = {},
-): MerchantCartSummary[] {
-  const now = options.nowMs ?? Date.now()
-  const maxAge = options.maxAgeMs ?? DEFAULT_CART_MAX_AGE_MS
-  const summaries: MerchantCartSummary[] = []
-
-  for (const cart of carts) {
-    const slug = String(cart.slug ?? '').trim()
-    if (!slug)
-      continue
-    const savedAt = Number(cart.savedAt ?? 0)
-    if (!cart.attemptPending && maxAge > 0 && savedAt > 0 && now - savedAt > maxAge)
-      continue
-
-    const lines = Array.isArray(cart.lines) ? cart.lines : []
-    let itemCount = 0
-    let subtotalCents = 0
-    for (const line of lines) {
-      const qty = Math.max(0, Math.round(Number(line?.quantity ?? 0)))
-      if (qty <= 0)
-        continue
-      const unit = Math.max(0, Math.round(Number(line?.unitCents ?? 0)))
-      const delta = Math.round(Number(line?.modifierDeltaCents ?? 0))
-      itemCount += qty
-      subtotalCents += Math.max(0, unit + delta) * qty
-    }
-    if (!cart.attemptPending && itemCount <= 0)
-      continue
-
-    summaries.push({
-      slug,
-      fulfilment: cart.fulfilment,
-      attemptPending: Boolean(cart.attemptPending),
-      businessName: String(cart.businessName ?? '').trim() || slug,
-      photo: String(cart.photo ?? ''),
-      currency: String(cart.currency ?? 'usd'),
-      savedAt,
-      itemCount,
-      subtotalCents,
-      lineSummary: summarizeCartLines(lines),
-    })
-  }
-
-  return summaries.sort((a, b) => b.savedAt - a.savedAt || a.slug.localeCompare(b.slug))
-}
-
-/**
- * The bookings still ahead. "Today" is the restaurant's: at seven in the
- * evening in Los Angeles it is already tomorrow in UTC, and tonight's table
- * must not drop off the list before dinner.
- */
 export function filterUpcomingReservations<T extends { status?: string, reservedDate?: string, timeZone?: string }>(
   reservations: readonly T[],
   todayIso?: string,
   now = new Date(),
 ): T[] {
-  return reservations.filter((r) => {
-    const status = String(r.status ?? '').toLowerCase()
-    if (status === 'cancelled' || status === 'canceled' || status === 'completed' || status === 'no_show')
-      return false
-    const date = String(r.reservedDate ?? '').slice(0, 10)
-    const today = todayIso ?? new Intl.DateTimeFormat('en-CA', { timeZone: r.timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
-    return !date || date >= today.slice(0, 10)
+  return upcoming(reservations, todayIso, {
+    now,
+    keepUndated: true,
+    active: row => ['pending', 'confirmed'].includes(String(row.status ?? 'confirmed').toLowerCase()),
   })
 }

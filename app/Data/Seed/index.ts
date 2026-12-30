@@ -1,5 +1,5 @@
 import { log } from '@stacksjs/cli'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, getDatabaseDialect, sqliteWriteOptions } from '@stacksjs/database'
 import { seedAccounts } from './accounts'
 import { seedBusinesses, seedMarkets, seedMenus, seedPromoCodes, seedTables } from './catalog'
 import { seedCouriers } from './couriers'
@@ -68,6 +68,12 @@ export async function runSeedDemo(options: SeedDemoOptions): Promise<void> {
   }
 
   if (options.fresh) {
+    // Replacing existing rows keeps a large savepoint journal through all
+    // 600 orders. Let this CLI connection spill it to disk so a reset stays
+    // atomic without holding every changed page in memory.
+    if (getDatabaseDialect() === 'sqlite')
+      await db.unsafe('PRAGMA temp_store = FILE').execute()
+
     await db.transaction(async () => {
       await clearDemoRows()
       await seedDemo()

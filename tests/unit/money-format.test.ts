@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { formatMoney, numberLocale } from '../../app/Shared/money'
+import { ledgerAmount } from '../../resources/functions/ledger'
+import { nativeCurrencySymbol, nativeMoney } from '../../resources/functions/native-api'
 import { money } from '../../resources/functions/session'
 import { optionPriceLabel } from '../../resources/lib/cart/core'
 
@@ -26,6 +28,17 @@ describe('formatMoney', () => {
     expect(formatMoney(2500, 'eur', 'de', { trimZeroCents: true })).toBe('25\u00A0€')
     expect(formatMoney(250, 'eur', 'de', { trimZeroCents: true })).toBe('2,50\u00A0€')
     expect(formatMoney(2500, 'usd', 'en')).toBe('$25.00')
+  })
+
+  test('reads native minor units for zero and three decimal currencies', () => {
+    expect(formatMoney(1999, 'jpy', 'en')).toBe('¥1,999')
+    for (const currency of ['jpy', 'kwd', 'gbp']) {
+      const expected = formatMoney(1999, currency, 'en')
+      expect(nativeMoney(1999, nativeCurrencySymbol(currency), 'en')).toBe(expected)
+      expect(ledgerAmount(1999, currency, 'en')).toBe(expected)
+    }
+    expect(formatMoney(1999, 'kwd', 'en')).toContain('1.999')
+    expect(formatMoney(1000, 'kwd', 'en', { trimZeroCents: true })).not.toContain('.000')
   })
 
   test('maps site languages to their number formats', () => {

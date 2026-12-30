@@ -281,8 +281,8 @@ async function writeHeaders(): Promise<Record<string, string>> {
  * No `Content-Type` here on purpose: a multipart body needs a boundary only
  * the browser knows, and it writes the header itself when it is left alone.
  */
-export async function upload(url: string, form: FormData): Promise<Response> {
-  return fetch(url, { method: 'POST', headers: await writeHeaders(), credentials: 'same-origin', body: form })
+export async function upload(url: string, form: FormData, signal?: AbortSignal): Promise<Response> {
+  return fetch(url, { method: 'POST', headers: await writeHeaders(), credentials: 'same-origin', body: form, signal })
 }
 
 /** PATCH JSON, with the same tokens. */

@@ -136,6 +136,17 @@ describe('available order times', () => {
     expect(isOrderTimeAvailable(schedule, '2026-12-13T19:00:00.000Z', now)).toBe(false)
   })
 
+  test('keeps the pause cutoff out of both the displayed and accepted handoff times', () => {
+    const pausedUntil = '2026-12-04T20:15:00.000Z'
+    const schedule = { hours: [hours(5, 660, 810)], timeZone: LA, pausedUntil, prepMinutes: 15 }
+    const now = utc('2026-12-04T19:00:00Z')
+    const times = availableOrderTimes(schedule, now)
+    expect(times.days[0]?.slots[0]).toBe('2026-12-04T20:30:00.000Z')
+    expect(times.days[1]?.slots[0]).toBe('2026-12-11T19:00:00.000Z')
+    expect(isOrderTimeAvailable(schedule, pausedUntil, now)).toBe(false)
+    expect(isOrderTimeAvailable(schedule, '2026-12-04T20:30:00.000Z', now)).toBe(true)
+  })
+
   test('enforces lead time and the half-open boundary of an overnight shift', () => {
     const schedule = { hours: [hours(4, 1080, 1560)], timeZone: LA, prepMinutes: 20 }
     const now = utc('2026-03-06T09:00:30Z')

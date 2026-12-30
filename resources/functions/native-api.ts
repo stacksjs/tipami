@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
-import { calculateDistanceDeliveryFee } from '@stacksjs/commerce/marketplace-pricing'
+import { formatCurrency } from '@stacksjs/commerce/money'
 import { FEATURED_REGIONS } from '../../app/Actions/Business/featured-regions'
 import { nativeLanguage } from './native-language'
 import { wipeSecureStorage } from './native-secure-keys'
@@ -96,7 +96,7 @@ export function nativeMoney(cents: number, currency = '$', language = 'en'): str
     '₹': 'INR', '₩': 'KRW', 'S$': 'SGD', 'HK$': 'HKD', '$': 'USD',
   }
   const code = map[currency] ?? (currency.trim().length === 3 ? currency.trim().toUpperCase() : 'USD')
-  return new Intl.NumberFormat(language, { style: 'currency', currency: code }).format(Number(cents || 0) / 100)
+  return formatCurrency(cents, code, language)
 }
 
 export function nativeCurrencySymbol(currency: unknown): string {
@@ -122,7 +122,7 @@ export function nativeCurrencySymbol(currency: unknown): string {
     hkd: 'HK$',
     usd: '$', '$': '$',
   }
-  return symbols[code] ?? '$'
+  return symbols[code] ?? (/^[a-z]{3}$/.test(code) ? code.toUpperCase() : '$')
 }
 
 export function nativePriceTier(tier: unknown, currency = '$'): string {
@@ -139,18 +139,6 @@ export function nativeRating(average: number, language: string, count?: number):
   return `★ ${rating}${reviews}`
 }
 
-export function nativeEta(business: any): { from: number, to: number } | null {
-  if (!business?.isPartner || business?.ordersPaused || !business?.offersDelivery)
-    return null
-  const prep = Number(business.prepTimeMinutes)
-  if (!Number.isFinite(prep) || prep <= 0)
-    return null
-  const dist = Number(business.distanceMeters ?? 0)
-  const ride = Math.round((Math.max(0, dist) / 22_000) * 60)
-  const low = Math.max(10, Math.round((prep + ride) / 5) * 5)
-  return { from: low, to: low + 15 }
-}
-
 export function nativeDistance(meters: unknown, currency: string, language: string): string {
   const value = Number(meters)
   if (!Number.isFinite(value) || value <= 0)
@@ -159,11 +147,6 @@ export function nativeDistance(meters: unknown, currency: string, language: stri
   const unit = value < 1000 ? 'meter' : imperial ? 'mile' : 'kilometer'
   const distance = unit === 'meter' ? value : value / (unit === 'kilometer' ? 1000 : 1609.34)
   return new Intl.NumberFormat(language, { style: 'unit', unit, maximumFractionDigits: unit === 'meter' || distance >= 10 ? 0 : 1 }).format(distance)
-}
-
-export function nativeDeliveryFee(meters: unknown, currency: string, language: string): string {
-  const cents = calculateDistanceDeliveryFee(Number(meters) || 0)
-  return nativeMoney(cents, currency, language)
 }
 
 export function nativeOpenLabel(business: any, t: (key: string, values?: Record<string, number>) => string): string {
