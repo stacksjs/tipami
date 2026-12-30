@@ -2,6 +2,7 @@ import type { Sql } from '@stacksjs/database/runtime'
 import { candidateBatch, matchingLists, matchingTasters, searchCandidates } from '../../Queries/Social/typeahead'
 import { discoverySearchWords, foldSearchText, matchesDiscoveryWords, searchVariants } from '../../Shared/discovery-search'
 import { menuAvailabilityForBusinesses } from '../Order/menu-availability'
+import { searchTypeaheadViaSearchHq } from '../Search/searchhq'
 import { visualFor } from '../Business/identity'
 import { personMark } from './profile'
 
@@ -31,6 +32,42 @@ export async function globalTypeahead(
   const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 5), 1), 10)
   const market = options.market?.trim() || ''
 
+  const [hqHits, listRows, tasterRows] = await Promise.all([
+    searchTypeaheadViaSearchHq(q, { market, limit }),
+    matchingLists(like, Math.min(limit, 4)),
+    matchingTasters(like, Math.min(limit, 4)),
+  ])
+
+  if (hqHits) {
+    const availability = await menuAvailabilityForBusinesses([...new Set(hqHits.dishes.map(dish => dish.businessId))], new Date())
+    return {
+      places: hqHits.places,
+      dishes: hqHits.dishes.map(dish => ({
+        name: dish.name,
+        businessSlug: dish.businessSlug,
+        businessName: dish.businessName,
+        priceCents: dish.priceCents,
+        currency: dish.currency,
+        availableAtMenuTime: availability.get(dish.businessId)?.available(dish.id, dish.categoryId) ?? true,
+      })),
+      lists: listRows.map(row => ({
+        slug: String(row.slug),
+        title: String(row.title),
+        city: String(row.city ?? ''),
+        itemCount: Number(row.item_count ?? 0),
+      })),
+      tasters: tasterRows.map((row) => {
+        const name = String(row.name ?? '')
+        return {
+          handle: String(row.handle),
+          name,
+          city: String(row.city ?? ''),
+          ...personMark(name),
+        }
+      }),
+    }
+  }
+
   // SQLite folds ASCII only. Narrow on the first word, retaining every
   // non-ASCII candidate, then match all words before limiting suggestions.
   const variants = searchVariants(words[0]!)
@@ -52,11 +89,9 @@ export async function globalTypeahead(
     }
   }
 
-  const [placeRows, dishRows, listRows, tasterRows] = await Promise.all([
+  const [placeRows, dishRows] = await Promise.all([
     firstMatches(places),
     firstMatches(dishes),
-    matchingLists(like, Math.min(limit, 4)),
-    matchingTasters(like, Math.min(limit, 4)),
   ])
 
   const availability = await menuAvailabilityForBusinesses([...new Set(dishRows.map(row => Number(row.business_id)))], new Date())

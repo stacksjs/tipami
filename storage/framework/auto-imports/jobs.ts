@@ -21,6 +21,7 @@ export { default as SendCourierOfferPush } from '../../../app/Jobs/SendCourierOf
 export { default as SendKitchenEscalation } from '../../../app/Jobs/SendKitchenEscalation'
 export { default as SendKitchenOrderPush } from '../../../app/Jobs/SendKitchenOrderPush'
 export { default as SendPasswordResetEmailJob } from '../../../app/Jobs/SendPasswordResetEmailJob'
+export { default as SyncSearchHqIndex } from '../../../app/Jobs/SyncSearchHqIndex'
 export { default as PruneAnalyticsEventsJob } from '@stacksjs/defaults/app/Jobs/Analytics/PruneAnalyticsEventsJob.ts'
 export { default as RollupDailyAnalyticsJob } from '@stacksjs/defaults/app/Jobs/Analytics/RollupDailyAnalyticsJob.ts'
 export { default as CleanupAbandonedCartsJob } from '@stacksjs/defaults/app/Jobs/Commerce/CleanupAbandonedCartsJob.ts'

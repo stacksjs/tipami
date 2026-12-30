@@ -278,4 +278,11 @@ export default {
     readKey: process.env.MAPSHQ_READ_KEY || undefined,
     project: process.env.MAPSHQ_PROJECT_ID || undefined,
   },
+
+  searchhq: {
+    url: process.env.SEARCHHQ_URL || 'https://searchhq.org',
+    key: process.env.SEARCHHQ_KEY || undefined,
+    readKey: process.env.SEARCHHQ_READ_KEY || undefined,
+    project: process.env.SEARCHHQ_PROJECT_ID || undefined,
+  },
 } satisfies ServicesConfig

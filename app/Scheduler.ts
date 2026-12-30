@@ -59,6 +59,13 @@ export default function (): void {
     .withoutOverlapping(60)
     .setTimeZone('UTC')
 
+  // Keep SearchHQ place and dish collections synced when SearchHQ is connected.
+  schedule
+    .job('SyncSearchHqIndex')
+    .everyThirtyMinutes()
+    .withoutOverlapping(60)
+    .setTimeZone('UTC')
+
   // Expire stale waitlist notifications, abandoned group orders, and lapsed passes.
   schedule
     .job('RunMarketplaceHousekeeping')

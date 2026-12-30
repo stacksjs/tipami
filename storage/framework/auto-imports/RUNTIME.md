@@ -198,7 +198,7 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/jobs.ts` | `ResumeSleepingWorkflowsJob`, `RetryUnconfirmedRefundsJob`, `RewardDeliveredOrder`, `RollCsaBoxes`, `RollupDailyAnalyticsJob` |
 | `auto-imports/jobs.ts` | `RunMarketplaceHousekeeping`, `ScanStagedUploadJob`, `ScanStorageFileJob`, `SendCampaignJob`, `SendCourierOfferPush` |
 | `auto-imports/jobs.ts` | `SendEmailJob`, `SendKitchenEscalation`, `SendKitchenOrderPush`, `SendMagicLinkJob`, `SendNotificationJob` |
-| `auto-imports/jobs.ts` | `SendPasswordResetEmailJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
+| `auto-imports/jobs.ts` | `SendPasswordResetEmailJob`, `SyncSearchHqIndex`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
 | `auto-imports/controllers.ts` | `ComingSoonController`, `QueryController` |
 
 Platform globals keep their built-in meaning. Import colliding app exports explicitly.

@@ -248,6 +248,7 @@
     "Subscription": true,
     "SurplusBag": true,
     "SurplusReservationDetails": true,
+    "SyncSearchHqIndex": true,
     "SyncSearchIndexJob": true,
     "Tab": true,
     "Table": true,

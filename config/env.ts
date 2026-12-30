@@ -282,8 +282,33 @@ const envSchema = defineEnv({
   },
 
   SEARCH_ENGINE_DRIVER: {
-    validation: schema.enum(['meilisearch', 'algolia', 'typesense']),
-    default: 'meilisearch',
+    validation: schema.enum(['meilisearch', 'algolia', 'typesense', 'zig-search', 'opensearch']),
+    default: 'zig-search',
+  },
+
+  SEARCHHQ_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  SEARCHHQ_POOL_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  SEARCHHQ_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  SEARCHHQ_READ_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  SEARCHHQ_PROJECT_ID: {
+    validation: schema.string(),
+    default: '',
   },
 
   STRIPE_SECRET_KEY: {

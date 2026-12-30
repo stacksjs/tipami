@@ -18,6 +18,7 @@ import { kitchenPrepMinutes } from '../Order/order-times'
 import { evaluateRestaurantPromo } from '../Order/promo'
 import { menuProducts } from '../Order/menu'
 import { menuAvailability, menuAvailabilityForBusinesses } from '../Order/menu-availability'
+import { searchBusinessIdsViaSearchHq } from '../Search/searchhq'
 import { loadHours, marketTimezone } from './business-hours'
 import { boundingBox, distanceInMeters } from './geo'
 import { localTime, openStatus } from './hours'
@@ -337,7 +338,10 @@ async function rankedMatches(query: BusinessSearchQuery): Promise<{ results: Bus
   if (query.onlySlugs && query.onlySlugs.length === 0)
     return { results: [], closedCount: 0 }
 
-  const rows = await candidateRows(query, centre, radius, words, orderableOnly, now)
+  const [rows, searchHqIds] = await Promise.all([
+    candidateRows(query, centre, radius, words, orderableOnly, now),
+    words.length > 0 ? searchBusinessIdsViaSearchHq(query.q ?? '') : Promise.resolve(null),
+  ])
   const inRadius = withinRadius(rows, centre, query.bounds ? null : radius)
 
   const filters: ProductFilters = {
@@ -346,6 +350,7 @@ async function rankedMatches(query: BusinessSearchQuery): Promise<{ results: Bus
     excludedAllergens: (query.excludeAllergens ?? []).map(a => a.trim().toLowerCase()).filter(Boolean),
     tasteTerms: (query.tasteTerms ?? []).map(term => String(term).trim()).filter(Boolean),
     cuisines: (query.cuisines ?? []).map(value => value.trim().toLowerCase()).filter(Boolean).slice(0, MAX_CUISINES),
+    searchHqIds,
   }
   const signals = await candidateSignals(inRadius.map(({ row }) => Number(row.id)), filters, now, marketplaceCfg)
   const candidates = inRadius.filter(({ row }) => passesCandidateFilters(row, query, filters, signals, marketplaceCfg))
@@ -390,6 +395,7 @@ interface ProductFilters {
   excludedAllergens: string[]
   tasteTerms: string[]
   cuisines: string[]
+  searchHqIds: Set<number> | null
 }
 
 /** What the menus, coupons, reviews and rescue bags say about each candidate. */
@@ -579,7 +585,7 @@ async function readOfferSignals(idChunks: number[][], now: Date, marketplaceCfg:
 }
 
 /** The filters that need the menus, coupons, reviews or the words: dietary, promos, rescue bags, locals' seal, taste, text. */
-function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, wantedDietary, excludedAllergens, tasteTerms, cuisines }: ProductFilters, signals: CandidateSignals, marketplaceCfg: MarketplaceConfig): boolean {
+function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, wantedDietary, excludedAllergens, tasteTerms, cuisines, searchHqIds }: ProductFilters, signals: CandidateSignals, marketplaceCfg: MarketplaceConfig): boolean {
   const bizId = Number(row.id)
   if ((wantedDietary.length > 0 || excludedAllergens.length > 0) && !signals.dietaryQualifiedBizIds.has(bizId))
     return false
@@ -620,7 +626,8 @@ function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, w
     const haystack = foldSearchText([row.name, row.cuisine, row.description, row.city].map(value => String(value ?? '')).join(' '))
     const textMatch = matchesDiscoveryWords(words, haystack)
     const dishMatch = (signals.matchingDishesByBiz.get(bizId)?.length ?? 0) > 0
-    if (!textMatch && !dishMatch)
+    const searchHqMatch = searchHqIds?.has(bizId) ?? false
+    if (!textMatch && !dishMatch && !searchHqMatch)
       return false
   }
 

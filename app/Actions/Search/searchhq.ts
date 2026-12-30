@@ -1,0 +1,334 @@
+import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
+import { indexableDishes, indexablePlaces } from '../../Queries/Search/searchhq'
+import { visualFor } from '../Business/identity'
+
+/**
+ * SearchHQ (`https://pool.searchhq.org`, built on zig-search) integration for
+ * Tipami's instant typeahead and typo-tolerant directory discovery.
+ *
+ * When `SEARCHHQ_KEY` / `SEARCHHQ_READ_KEY` is configured, searches hit the
+ * SearchHQ pool directly with typo tolerance (`typos: 1`) and bounded timeouts.
+ * If SearchHQ is not configured or temporarily unreachable, callers fall back
+ * cleanly to SQLite so development, offline runs, and tests always succeed.
+ */
+
+export const PLACES_COLLECTION = 'tipami_places'
+export const DISHES_COLLECTION = 'tipami_dishes'
+
+const SEARCH_TIMEOUT_MS = 800
+const SYNC_TIMEOUT_MS = 15_000
+const SYNC_BATCH_SIZE = 400
+const SAFE_MARKET_SLUG = /^[a-z0-9-]{1,64}$/
+
+export interface SearchHqRuntime {
+  poolUrl: string
+  ingestKey: string
+  readKey: string
+}
+
+let runtimeOverride: SearchHqRuntime | null = null
+
+export function configureSearchHqRuntime(override: SearchHqRuntime | null): void {
+  runtimeOverride = override
+}
+
+export function getSearchHqRuntime(): SearchHqRuntime {
+  if (runtimeOverride)
+    return runtimeOverride
+  const searchhq = (config.services as Record<string, Record<string, unknown>> | undefined)?.searchhq
+  const zig = (config.searchEngine as Record<string, Record<string, unknown>> | undefined)?.zigSearch
+  const ingestKey = String(searchhq?.key || zig?.apiKey || '').trim()
+  const readKey = String(searchhq?.readKey || ingestKey).trim()
+  const rawPoolUrl = String(zig?.url || '').trim()
+  const poolUrl = (rawPoolUrl || (ingestKey || readKey ? 'https://pool.searchhq.org' : '')).replace(/\/+$/, '')
+  return { poolUrl, ingestKey, readKey }
+}
+
+export function isSearchHqConfigured(): boolean {
+  const rt = getSearchHqRuntime()
+  return Boolean(rt.poolUrl && (rt.readKey || rt.ingestKey))
+}
+
+export function isSearchHqWritable(): boolean {
+  const rt = getSearchHqRuntime()
+  return Boolean(rt.poolUrl && rt.ingestKey)
+}
+
+function marketFilter(market?: string): string | undefined {
+  const cleaned = String(market ?? '').trim().toLowerCase()
+  if (!cleaned || !SAFE_MARKET_SLUG.test(cleaned))
+    return undefined
+  return `market_slug = "${cleaned}"`
+}
+
+async function poolRequest(
+  path: string,
+  init: RequestInit & { apiKey: string, timeoutMs?: number },
+): Promise<Response> {
+  const { poolUrl } = getSearchHqRuntime()
+  const { apiKey, timeoutMs = SEARCH_TIMEOUT_MS, ...rest } = init
+  const headers = new Headers(rest.headers)
+  headers.set('Authorization', `Bearer ${apiKey}`)
+  if (!headers.has('Content-Type') && rest.body !== undefined)
+    headers.set('Content-Type', 'application/json')
+  return await fetch(`${poolUrl}${path}`, {
+    ...rest,
+    headers,
+    signal: rest.signal ?? AbortSignal.timeout(timeoutMs),
+  })
+}
+
+async function ensureCollection(
+  apiKey: string,
+  name: string,
+  schema: { id: string, fields: string[], columns: Array<{ name: string, type: 'int' | 'float' | 'keyword' | 'geo' }> },
+): Promise<void> {
+  const res = await poolRequest(`/v1/collections/${encodeURIComponent(name)}`, {
+    method: 'PUT',
+    apiKey,
+    timeoutMs: SYNC_TIMEOUT_MS,
+    body: JSON.stringify({
+      id: schema.id,
+      fields: schema.fields,
+      text: { stem: 'english' },
+      columns: schema.columns,
+    }),
+  })
+  // 200/201 created, 409 already exists.
+  if (!res.ok && res.status !== 409) {
+    const body = await res.text().catch(() => '')
+    throw new Error(`SearchHQ collection "${name}" returned ${res.status}: ${body}`)
+  }
+}
+
+async function upsertBatch(apiKey: string, collection: string, docs: Array<Record<string, unknown>>): Promise<number> {
+  let put = 0
+  for (let i = 0; i < docs.length; i += SYNC_BATCH_SIZE) {
+    const slice = docs.slice(i, i + SYNC_BATCH_SIZE)
+    const body = `${slice.map(doc => JSON.stringify(doc)).join('\n')}\n`
+    const res = await poolRequest(`/v1/collections/${encodeURIComponent(collection)}/documents`, {
+      method: 'POST',
+      apiKey,
+      timeoutMs: SYNC_TIMEOUT_MS,
+      headers: { 'Content-Type': 'application/x-ndjson' },
+      body,
+    })
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      throw new Error(`SearchHQ upsert "${collection}" failed (${res.status}): ${text}`)
+    }
+    const json = await res.json().catch(() => ({})) as { put?: number }
+    put += typeof json.put === 'number' ? json.put : slice.length
+  }
+  return put
+}
+
+export interface SearchHqSyncSummary {
+  skipped: boolean
+  places: number
+  dishes: number
+}
+
+/**
+ * Push all live businesses and active partner dishes from Tipami's database
+ * into SearchHQ's `tipami_places` and `tipami_dishes` collections.
+ */
+export async function syncSearchHqIndexes(): Promise<SearchHqSyncSummary> {
+  const { ingestKey } = getSearchHqRuntime()
+  if (!isSearchHqWritable())
+    return { skipped: true, places: 0, dishes: 0 }
+
+  await ensureCollection(ingestKey, PLACES_COLLECTION, {
+    id: 'id',
+    fields: ['name', 'cuisine', 'description', 'city', 'type'],
+    columns: [
+      { name: 'business_id', type: 'int' },
+      { name: 'market_slug', type: 'keyword' },
+      { name: 'is_partner', type: 'int' },
+      { name: 'rating_average', type: 'float' },
+      { name: 'rating_count', type: 'int' },
+    ],
+  })
+
+  await ensureCollection(ingestKey, DISHES_COLLECTION, {
+    id: 'id',
+    fields: ['name', 'description', 'dietary_tags', 'business_name'],
+    columns: [
+      { name: 'product_id', type: 'int' },
+      { name: 'business_id', type: 'int' },
+      { name: 'category_id', type: 'int' },
+      { name: 'market_slug', type: 'keyword' },
+      { name: 'price_cents', type: 'int' },
+    ],
+  })
+
+  const [placeRows, dishRows] = await Promise.all([
+    indexablePlaces(),
+    indexableDishes(),
+  ])
+
+  const placeDocs = placeRows.map((row) => {
+    const visual = visualFor({
+      name: String(row.name ?? ''),
+      slug: String(row.slug ?? ''),
+      type: String(row.type ?? ''),
+      cuisine: String(row.cuisine ?? ''),
+    })
+    return {
+      id: String(row.id),
+      business_id: Number(row.id),
+      slug: String(row.slug ?? ''),
+      name: String(row.name ?? ''),
+      type: String(row.type ?? ''),
+      cuisine: String(row.cuisine ?? ''),
+      description: String(row.description ?? ''),
+      city: String(row.city ?? ''),
+      market_slug: String(row.market_slug ?? ''),
+      is_partner: Number(row.is_partner ?? 0) ? 1 : 0,
+      rating_average: Number(row.rating_average ?? 0),
+      rating_count: Number(row.rating_count ?? 0),
+      icon: visual.icon,
+    }
+  })
+
+  const dishDocs = dishRows.map(row => ({
+    id: String(row.id),
+    product_id: Number(row.id),
+    business_id: Number(row.business_id),
+    category_id: Number(row.category_id ?? 0),
+    name: String(row.name ?? ''),
+    description: String(row.description ?? ''),
+    dietary_tags: String(row.dietary_tags ?? ''),
+    business_slug: String(row.business_slug ?? ''),
+    business_name: String(row.business_name ?? ''),
+    market_slug: String(row.market_slug ?? ''),
+    price_cents: Number(row.price_cents ?? 0),
+    currency: String(row.currency || 'usd'),
+  }))
+
+  const [places, dishes] = await Promise.all([
+    upsertBatch(ingestKey, PLACES_COLLECTION, placeDocs),
+    upsertBatch(ingestKey, DISHES_COLLECTION, dishDocs),
+  ])
+
+  return { skipped: false, places, dishes }
+}
+
+interface SearchCollectionHit {
+  document: Record<string, unknown>
+}
+
+async function queryCollection(
+  collection: string,
+  body: Record<string, unknown>,
+): Promise<SearchCollectionHit[] | null> {
+  const { readKey, ingestKey } = getSearchHqRuntime()
+  const apiKey = readKey || ingestKey
+  if (!isSearchHqConfigured() || !apiKey)
+    return null
+  try {
+    const res = await poolRequest(`/v1/collections/${encodeURIComponent(collection)}/search`, {
+      method: 'POST',
+      apiKey,
+      body: JSON.stringify(body),
+    })
+    if (!res.ok)
+      return null
+    const json = await res.json().catch(() => null) as { hits?: SearchCollectionHit[] } | null
+    return Array.isArray(json?.hits) ? json.hits : []
+  }
+  catch (error) {
+    log.debug(`[searchhq] query "${collection}" fell back to SQL`, error)
+    return null
+  }
+}
+
+export interface SearchHqTypeaheadHits {
+  places: Array<{ slug: string, name: string, cuisine: string, city: string, ratingAverage: number, icon: string }>
+  dishes: Array<{ id: number, businessId: number, categoryId: number, name: string, businessSlug: string, businessName: string, priceCents: number, currency: string }>
+}
+
+/**
+ * Typo-tolerant SearchHQ typeahead for places and dishes. Returns `null` when
+ * SearchHQ is not configured or unavailable so callers fall back to SQL.
+ */
+export async function searchTypeaheadViaSearchHq(
+  rawQuery: string,
+  options: { market?: string, limit?: number } = {},
+): Promise<SearchHqTypeaheadHits | null> {
+  if (!isSearchHqConfigured())
+    return null
+  const q = String(rawQuery ?? '').trim()
+  if (q.length < 2)
+    return null
+  const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 5), 1), 10)
+  const filter = marketFilter(options.market)
+
+  const [placeHits, dishHits] = await Promise.all([
+    queryCollection(PLACES_COLLECTION, { q, limit, typos: 1, ...(filter ? { filter } : {}) }),
+    queryCollection(DISHES_COLLECTION, { q, limit, typos: 1, ...(filter ? { filter } : {}) }),
+  ])
+
+  if (!placeHits || !dishHits)
+    return null
+  if (placeHits.length === 0 && dishHits.length === 0)
+    return null
+
+  return {
+    places: placeHits.map(({ document: doc }) => ({
+      slug: String(doc.slug ?? ''),
+      name: String(doc.name ?? ''),
+      cuisine: String(doc.cuisine ?? ''),
+      city: String(doc.city ?? ''),
+      ratingAverage: Number(doc.rating_average ?? 0),
+      icon: String(doc.icon || 'restaurant-01'),
+    })).filter(place => place.slug && place.name),
+    dishes: dishHits.map(({ document: doc }) => ({
+      id: Number(doc.product_id ?? doc.id ?? 0),
+      businessId: Number(doc.business_id ?? 0),
+      categoryId: Number(doc.category_id ?? 0),
+      name: String(doc.name ?? ''),
+      businessSlug: String(doc.business_slug ?? ''),
+      businessName: String(doc.business_name ?? ''),
+      priceCents: Number(doc.price_cents ?? 0),
+      currency: String(doc.currency || 'usd'),
+    })).filter(dish => dish.businessSlug && dish.name),
+  }
+}
+
+/**
+ * Typo-tolerant SearchHQ lookup of matching business IDs (direct place matches
+ * + businesses with matching menu dishes) for `/discover?q=...`.
+ */
+export async function searchBusinessIdsViaSearchHq(
+  rawQuery: string,
+  limit = 80,
+): Promise<Set<number> | null> {
+  if (!isSearchHqConfigured())
+    return null
+  const q = String(rawQuery ?? '').trim()
+  if (q.length < 2)
+    return null
+
+  const [placeHits, dishHits] = await Promise.all([
+    queryCollection(PLACES_COLLECTION, { q, limit, typos: 1 }),
+    queryCollection(DISHES_COLLECTION, { q, limit, typos: 1 }),
+  ])
+
+  if (!placeHits || !dishHits)
+    return null
+
+  const ids = new Set<number>()
+  for (const { document: doc } of placeHits) {
+    const id = Number(doc.business_id ?? doc.id ?? 0)
+    if (id > 0)
+      ids.add(id)
+  }
+  for (const { document: doc } of dishHits) {
+    const id = Number(doc.business_id ?? 0)
+    if (id > 0)
+      ids.add(id)
+  }
+  return ids.size > 0 ? ids : null
+}

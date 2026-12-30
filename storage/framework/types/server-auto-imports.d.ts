@@ -294,6 +294,7 @@ declare global {
   const SendKitchenEscalation: typeof import('../../../app/Jobs/SendKitchenEscalation')['default']
   const SendKitchenOrderPush: typeof import('../../../app/Jobs/SendKitchenOrderPush')['default']
   const SendPasswordResetEmailJob: typeof import('../../../app/Jobs/SendPasswordResetEmailJob')['default']
+  const SyncSearchHqIndex: typeof import('../../../app/Jobs/SyncSearchHqIndex')['default']
   const PruneAnalyticsEventsJob: typeof import('@stacksjs/defaults/app/Jobs/Analytics/PruneAnalyticsEventsJob.ts')['default']
   const RollupDailyAnalyticsJob: typeof import('@stacksjs/defaults/app/Jobs/Analytics/RollupDailyAnalyticsJob.ts')['default']
   const CleanupAbandonedCartsJob: typeof import('@stacksjs/defaults/app/Jobs/Commerce/CleanupAbandonedCartsJob.ts')['default']

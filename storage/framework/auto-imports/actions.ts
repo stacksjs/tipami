@@ -250,6 +250,7 @@ export const actions = {
   'Actions/Review/rating-tags': '../../../app/Actions/Review/rating-tags.ts',
   'Actions/Review/write': '../../../app/Actions/Review/write.ts',
   'Actions/RobotsAction': '../../../app/Actions/RobotsAction.ts',
+  'Actions/Search/searchhq': '../../../app/Actions/Search/searchhq.ts',
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
   'Actions/Social/activity': '../../../app/Actions/Social/activity.ts',
   'Actions/Social/checkins': '../../../app/Actions/Social/checkins.ts',

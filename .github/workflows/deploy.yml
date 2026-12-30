@@ -248,6 +248,10 @@ jobs:
           COMMSHQ_READ_KEY: ${{ secrets.COMMSHQ_READ_KEY }}
           ANALYTICSHQ_READ_KEY: ${{ secrets.ANALYTICSHQ_READ_KEY }}
           ANALYTICSHQ_SITE_ID: ${{ secrets.ANALYTICSHQ_SITE_ID }}
+          SEARCHHQ_KEY: ${{ secrets.SEARCHHQ_KEY }}
+          SEARCHHQ_READ_KEY: ${{ secrets.SEARCHHQ_READ_KEY }}
+          SEARCHHQ_PROJECT_ID: ${{ secrets.SEARCHHQ_PROJECT_ID }}
+          SEARCHHQ_POOL_URL: ${{ vars.SEARCHHQ_POOL_URL }}
           MAIL_MAILER: ${{ vars.MAIL_MAILER }}
           MAIL_HOST: ${{ vars.MAIL_HOST }}
           MAIL_PORT: ${{ vars.MAIL_PORT }}
@@ -287,12 +291,15 @@ jobs:
             printf 'TIPAMI_DEMO_KITCHEN_ROSTER_BASE64=%s\n' "$TIPAMI_DEMO_KITCHEN_ROSTER_BASE64" >> .env
           fi
 
-          for hq_var in BUGHQ_KEY BUGHQ_READ_KEY BUGHQ_PROJECT_ID LOGHQ_KEY LOGHQ_READ_KEY LOGHQ_PROJECT_ID COMMSHQ_KEY COMMSHQ_READ_KEY ANALYTICSHQ_READ_KEY ANALYTICSHQ_SITE_ID; do
+          for hq_var in BUGHQ_KEY BUGHQ_READ_KEY BUGHQ_PROJECT_ID LOGHQ_KEY LOGHQ_READ_KEY LOGHQ_PROJECT_ID COMMSHQ_KEY COMMSHQ_READ_KEY ANALYTICSHQ_READ_KEY ANALYTICSHQ_SITE_ID SEARCHHQ_KEY SEARCHHQ_READ_KEY SEARCHHQ_PROJECT_ID SEARCHHQ_POOL_URL; do
             val=${!hq_var}
             if [ -n "$val" ]; then
               printf '%s=%s\n' "$hq_var" "$val" >> .env
             fi
           done
+          if [ -n "$SEARCHHQ_KEY$SEARCHHQ_READ_KEY" ]; then
+            echo "SEARCH_ENGINE_DRIVER=zig-search" >> .env
+          fi
 
           bun .github/scripts/write-social-env.ts
           bun .github/scripts/write-download-env.ts
