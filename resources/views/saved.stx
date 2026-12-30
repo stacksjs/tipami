@@ -21,6 +21,10 @@ const clientStrings = JSON.stringify({
   'activity.list_places': t('activity.list_places', { count: '{count}' }),
   'social.create_list_failed': t('social.create_list_failed'),
   'social.added_to_list': t('social.added_to_list'),
+  'user_stories.saved_list_date_night': t('user_stories.saved_list_date_night'),
+  'user_stories.saved_list_lunch': t('user_stories.saved_list_lunch'),
+  'user_stories.saved_list_coffee': t('user_stories.saved_list_coffee'),
+  'user_stories.saved_list_quick_dinner': t('user_stories.saved_list_quick_dinner'),
 })
 
 const pageTitle = t('meta.saved_title')
@@ -81,9 +85,19 @@ const savedPrefix = localePrefixFor(currentLocale())
             <span class="sr-only">{{ t('search.label') }}</span>
             <input type="search" placeholder="{{ t('tipami_features.saved_search_hint') }}" :value="savedQuery()" @input="savedQuery.set($event.target.value)">
           </label>
-          <div :if="savedCities().length > 1" class="flex flex-wrap gap-1.5" role="group" aria-label="{{ t('region.label') }}">
-            <button type="button" class="discover-mood-chip" :aria-pressed="savedCity() === '' ? 'true' : 'false'" @click="savedCity.set('')">{{ t('farms_page.all_regions') }}</button>
-            <button :for="city in savedCities()" :key="city" type="button" class="discover-mood-chip" :aria-pressed="savedCity() === city ? 'true' : 'false'" @click="savedCity.set(city)">{{ city }}</button>
+          <div class="flex flex-wrap gap-1.5 items-center">
+            <button
+              :if="hasMixedPartnerState()"
+              type="button"
+              class="discover-mood-chip"
+              data-testid="saved-partners-only"
+              :aria-pressed="orderableOnly() ? 'true' : 'false'"
+              @click="orderableOnly.set(!orderableOnly())"
+            >{{ t('user_stories.saved_orderable_only') }}</button>
+            <div :if="savedCities().length > 1" class="flex flex-wrap gap-1.5" role="group" aria-label="{{ t('region.label') }}">
+              <button type="button" class="discover-mood-chip" :aria-pressed="savedCity() === '' ? 'true' : 'false'" @click="savedCity.set('')">{{ t('farms_page.all_regions') }}</button>
+              <button :for="city in savedCities()" :key="city" type="button" class="discover-mood-chip" :aria-pressed="savedCity() === city ? 'true' : 'false'" @click="savedCity.set(city)">{{ city }}</button>
+            </div>
           </div>
         </div>
 
@@ -147,6 +161,15 @@ const savedPrefix = localePrefixFor(currentLocale())
           </div>
 
           <form :if="signedIn() && showListForm()" x-cloak class="mt-6 p-6 space-y-4 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card" @submit="$event.preventDefault(); createList()">
+            <div data-testid="saved-list-ideas">
+              <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.saved_list_ideas_label') }}</p>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="newListTitle.set(say('user_stories.saved_list_date_night', 'Date Night'))">{{ t('user_stories.saved_list_date_night') }}</button>
+                <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="newListTitle.set(say('user_stories.saved_list_lunch', 'Best Lunch Spots'))">{{ t('user_stories.saved_list_lunch') }}</button>
+                <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="newListTitle.set(say('user_stories.saved_list_coffee', 'Weekend Coffee'))">{{ t('user_stories.saved_list_coffee') }}</button>
+                <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="newListTitle.set(say('user_stories.saved_list_quick_dinner', 'Quick Dinner'))">{{ t('user_stories.saved_list_quick_dinner') }}</button>
+              </div>
+            </div>
             <label class="block">
               <span class="font-medium text-[14px]">{{ t('social.create_list_title') }}</span>
               <input type="text" maxlength="100" required placeholder="{{ t('social.create_list_placeholder') }}" class="mt-1.5 account-input" :value="newListTitle()" @input="newListTitle.set($event.target.value)">
@@ -232,16 +255,21 @@ const savedPrefix = localePrefixFor(currentLocale())
       const places = state<SavedPlace[]>([])
       const savedQuery = state('')
       const savedCity = state('')
+      const orderableOnly = state(false)
       const loading = state(true)
       const failed = state(false)
       const removing = state('')
       const removeFailed = state(false)
 
+      const hasMixedPartnerState = derived(() => places().some(p => p.isPartner) && places().some(p => !p.isPartner))
       const savedCities = derived(() => Array.from(new Set(places().map(p => String(p.city || '').trim()).filter(Boolean))).sort())
       const filteredPlaces = derived(() => {
         const needle = savedQuery().trim().toLowerCase()
         const city = savedCity()
+        const partnersOnly = orderableOnly()
         return places().filter((place) => {
+          if (partnersOnly && !place.isPartner)
+            return false
           if (city && String(place.city || '').trim() !== city)
             return false
           if (!needle)
@@ -253,6 +281,7 @@ const savedPrefix = localePrefixFor(currentLocale())
       function clearFilters() {
         savedQuery.set('')
         savedCity.set('')
+        orderableOnly.set(false)
       }
 
       const myLists = state<Awaited<ReturnType<typeof userCuratedLists>>>([])

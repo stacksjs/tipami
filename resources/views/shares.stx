@@ -226,11 +226,18 @@ const structuredDataJson = JSON.stringify({
             <div :if="share.status !== 'cancelled'" class="flex flex-wrap gap-2 items-center mt-5">
               <button type="button" :if="share.status === 'paused'" :disabled="actingOn() !== 0" @click="act(share.id, 'resume')" class="storefront-cta storefront-cta-small">{{ t('shares.start_again') }}</button>
 
-              <label :if="share.status !== 'paused'" class="flex gap-2 items-center text-[13px] web-text-ink-soft">
-                {{ t('shares.pause_until') }}
-                <input type="date" :value="until()" @input="until.set($event.target.value)" class="px-3 py-1.5 !w-auto text-[13px] rounded-full checkout-input">
-              </label>
-              <button type="button" :if="share.status !== 'paused'" :disabled="actingOn() !== 0" @click="act(share.id, 'pause')" class="pill">{{ t('shares.pause') }}</button>
+              <div :if="share.status !== 'paused'" class="flex flex-wrap gap-2 items-center" data-testid="shares-pause-presets">
+                <div class="flex flex-wrap gap-1.5 items-center" role="group" aria-label="{{ t('user_stories.shares_pause_quick_label') }}">
+                  <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="setPauseDays(7)">{{ t('user_stories.shares_pause_1w') }}</button>
+                  <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="setPauseDays(14)">{{ t('user_stories.shares_pause_2w') }}</button>
+                  <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="setPauseDays(30)">{{ t('user_stories.shares_pause_1m') }}</button>
+                </div>
+                <label class="flex gap-2 items-center text-[13px] web-text-ink-soft">
+                  {{ t('shares.pause_until') }}
+                  <input type="date" :value="until()" @input="until.set($event.target.value)" class="px-3 py-1.5 !w-auto text-[13px] rounded-full checkout-input">
+                </label>
+                <button type="button" :disabled="actingOn() !== 0" @click="act(share.id, 'pause')" class="pill">{{ t('shares.pause') }}</button>
+              </div>
 
               <button type="button" :disabled="actingOn() !== 0" :aria-expanded="leaving() === share.id ? 'true' : 'false'" @click="leaving.set(share.id)" class="ml-auto min-h-11 text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
             </div>
@@ -462,6 +469,12 @@ const structuredDataJson = JSON.stringify({
       const until = state('')
       const leaving = state(0)
       const actingOn = state(0)
+
+      function setPauseDays(days: number) {
+        const target = new Date()
+        target.setUTCDate(target.getUTCDate() + days)
+        until.set(target.toISOString().slice(0, 10))
+      }
       const loadFailed = state(false)
       const cityFilter = state('')
       const address = state<AddressDraft>({ id: 0, line: '', city: '', postalCode: '', busy: false, error: '', unavailable: false })

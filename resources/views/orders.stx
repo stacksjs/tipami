@@ -146,10 +146,10 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
         <div :if="!loading() && !failed() && hasHistory()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-6">
           <div :if="primaryTab() === 'all'" class="tonight-tabs" role="group" aria-label="{{ t('orders.title') }}">
-            <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}</button>
-            <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}</button>
-            <button type="button" :aria-pressed="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }}</button>
-            <button :if="reservations().length > 0" type="button" :aria-pressed="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }} ({{ orders().length + reservations().length }})</button>
+            <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }} ({{ activeOrderCount() }})</button>
+            <button type="button" :aria-pressed="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }} ({{ pastOrderCount() }})</button>
+            <button :if="reservations().length > 0" type="button" :aria-pressed="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }} ({{ reservations().length }})</button>
           </div>
           <label class="place-menu-search ml-auto !max-w-xs">
             <i class="flex-none h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
@@ -172,7 +172,14 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 <p class="text-sm web-text-ink-soft">{{ t('order.pickup') }} {{ reservation.pickupStart }} - {{ reservation.pickupEnd }}</p>
                 <p :if="reservation.collectedAt" class="inline-flex mt-3 locals-seal">{{ t('tipami_features.rescue_collected') }}</p>
                 <div :if="!reservation.collectedAt" class="grid gap-1 mt-3 text-sm">
-                  <p class="font-semibold">{{ t('tipami_features.rescue_history_code') }} <span class="font-mono">{{ reservation.pickupCode }}</span></p>
+                  <div class="flex flex-wrap gap-2 items-center">
+                    <p class="font-semibold">{{ t('tipami_features.rescue_history_code') }} <span class="font-mono">{{ reservation.pickupCode }}</span></p>
+                    <button type="button" class="!px-2.5 !min-h-8 text-[12px] pill" data-testid="rescue-copy-code" @click="copyPickupCode(reservation.pickupCode)">
+                      <i class="h-3.5 w-3.5 i-hugeicons-copy-01" aria-hidden="true"></i>
+                      <span :if="copiedCode() !== reservation.pickupCode">{{ t('user_stories.orders_copy_code') }}</span>
+                      <span :if="copiedCode() === reservation.pickupCode">{{ t('user_stories.orders_code_copied') }}</span>
+                    </button>
+                  </div>
                   <p class="web-text-ink-soft">{{ t('tipami_features.rescue_pay_at_pickup') }}</p>
                 </div>
               </div>
@@ -317,10 +324,12 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
     </main>
 
     <script client>
+      import { useDebounce } from '@stacksjs/stx/composables/use-timer'
       import type { ordersForBuyer } from '../../app/Actions/Order/api'
       import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
       import type { TableReservationView } from '../../app/Actions/Dine/reservations'
       import { placePath } from '../functions/activity'
+      import { copyPlainText } from '../functions/browser-actions'
       import { openReorderBasket } from '../functions/cart-badge'
       import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
       import { qrDataUri } from '../functions/qr'
@@ -375,6 +384,18 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       const paymentOpen = derived(() => selectedOrder() !== null)
       const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
       const hasHistory = derived(() => orders().length > 0 || reservations().length > 0)
+      const activeOrderCount = derived(() => orders().filter(order => isLive(order)).length)
+      const pastOrderCount = derived(() => orders().filter(order => !isLive(order)).length)
+      const copiedCode = state('')
+      const clearCopiedCode = useDebounce(() => copiedCode.set(''), 2500)
+      onDestroy(() => clearCopiedCode.cancel())
+
+      async function copyPickupCode(code: string) {
+        if (await copyPlainText(code)) {
+          copiedCode.set(code)
+          clearCopiedCode()
+        }
+      }
 
       function setStarHover(orderId: number, star: number) {
         hoverRatingOrderId.set(orderId)
