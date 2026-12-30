@@ -58,6 +58,8 @@ const clientStrings = JSON.stringify({
   'status.shipped': t('status.shipped'),
   'status.delivered': t('status.delivered'),
   'status.cancelled': t('status.cancelled'),
+  'simple_ops.kitchen_sound_on': t('simple_ops.kitchen_sound_on'),
+  'simple_ops.kitchen_sound_off': t('simple_ops.kitchen_sound_off'),
 })
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
@@ -165,8 +167,16 @@ defineClientPayload({ pageTitle })
                   @click="toggleSound()"
                 >
                   <i class="h-4 w-4" :class="soundOn() ? 'i-hugeicons-volume-high' : 'i-hugeicons-volume-off'" aria-hidden="true"></i>
-                  {{ t('kitchen.sound') }}
+                  <span>{{ soundOn() ? say('simple_ops.kitchen_sound_on', 'Sound: On') : say('simple_ops.kitchen_sound_off', 'Sound: Off') }}</span>
                 </button>
+                <a
+                  :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#manage-menu')"
+                  data-testid="kitchen-sold-out-shortcut"
+                  class="storefront-cta-small storefront-secondary"
+                >
+                  <i class="h-4 w-4 i-hugeicons-cancel-circle" aria-hidden="true"></i>
+                  {{ t('simple_ops.kitchen_sold_out_shortcut') }}
+                </a>
                 <a :if="board()?.business?.isHomeKitchen" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#home-kitchen-studio')" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
                   {{ t('studio.cooking_days_and_prep') }}
@@ -182,6 +192,7 @@ defineClientPayload({ pageTitle })
               </div>
             </div>
 
+            <p :if="!soundOn()" x-cloak class="mt-3 text-[13px] web-text-ink-soft">{{ t('simple_ops.kitchen_sound_muted_hint') }}</p>
             <p :if="soundOn() && soundBlocked()" x-cloak role="status" class="mt-3 text-[13px] web-text-accent">{{ t('kitchen.sound_blocked') }}</p>
 
             <div :if="!board()?.business.isFarm || (board()?.today.grossCents ?? 0) > 0" class="mt-6 console-stat-grid">
@@ -208,16 +219,41 @@ defineClientPayload({ pageTitle })
           <KitchenRescuePickup :slug="slug()" />
 
           <section class="mt-8">
-            <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">
-              <span :if="board()?.business.isFarm">{{ t('shares.packing_and_handoff') }}</span>
-              <span :if="!board()?.business.isFarm">{{ t('kitchen.cooking_now') }}</span>
-            </h2>
+            <div class="flex flex-wrap gap-3 items-center justify-between">
+              <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">
+                <span :if="board()?.business.isFarm">{{ t('shares.packing_and_handoff') }}</span>
+                <span :if="!board()?.business.isFarm">{{ t('kitchen.cooking_now') }}</span>
+              </h2>
+
+              <div
+                :if="(board()?.active.length ?? 0) > 0"
+                x-cloak
+                role="group"
+                aria-label="{{ t('simple_ops.kitchen_filter_label') }}"
+                data-testid="kitchen-stage-filters"
+                class="flex flex-wrap gap-1.5"
+              >
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'all' ? 'true' : 'false'" @click="stageFilter.set('all')">
+                  {{ t('simple_ops.kitchen_filter_all') }} ({{ board()?.active.length ?? 0 }})
+                </button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'new' ? 'true' : 'false'" @click="stageFilter.set('new')">
+                  {{ t('simple_ops.kitchen_filter_new') }} ({{ stageCounts().newCount }})
+                </button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'cooking' ? 'true' : 'false'" @click="stageFilter.set('cooking')">
+                  {{ t('simple_ops.kitchen_filter_cooking') }} ({{ stageCounts().cookingCount }})
+                </button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'ready' ? 'true' : 'false'" @click="stageFilter.set('ready')">
+                  {{ t('simple_ops.kitchen_filter_ready') }} ({{ stageCounts().readyCount }})
+                </button>
+              </div>
+            </div>
 
             <p :if="boardError()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ boardError() }}</p>
             <p :if="board()?.active.length === 0" class="mt-4 text-[15px] web-text-ink-soft">{{ t('kitchen.nothing_waiting') }}</p>
+            <p :if="(board()?.active.length ?? 0) > 0 && filteredActive().length === 0" x-cloak class="mt-4 text-[15px] web-text-ink-soft">{{ t('simple_ops.kitchen_filter_empty') }}</p>
 
             <div class="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 mt-4">
-              <article :for="order in board()?.active" :key="order.id" x-cloak :data-order-id="order.id" class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+              <article :for="order in filteredActive()" :key="order.id" x-cloak :data-order-id="order.id" class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="p-5 rounded-[calc(1.5rem-0.375rem)]">
                   <div class="flex gap-4 items-baseline justify-between">
                     <p class="font-semibold text-[15px]">
@@ -282,7 +318,7 @@ defineClientPayload({ pageTitle })
                       :if="nextStep(order)"
                       :disabled="needsPin(order) && !pinReady(order.id)"
                       @click="advance(order.id, nextStep(order)?.to)"
-                      class="storefront-cta storefront-cta-small"
+                      class="!px-5 !min-h-12 text-[15px] storefront-cta storefront-cta-small"
                     >{{ nextStep(order)?.label }}</button>
 
                     <span :if="order.awaitingSettlement" role="status" class="text-[13px] web-text-ink-soft">{{ t('kitchen.waiting_settlement') }}</span>
@@ -411,6 +447,26 @@ defineClientPayload({ pageTitle })
       }
       const board = state<MerchantBoard | null>(null)
       const boardError = state('')
+      const stageFilter = state<'all' | 'new' | 'cooking' | 'ready'>('all')
+      const stageCounts = derived(() => {
+        const list = board()?.active ?? []
+        return {
+          newCount: list.filter(order => order.status === 'PENDING').length,
+          cookingCount: list.filter(order => order.status === 'PROCESSING').length,
+          readyCount: list.filter(order => order.status === 'SHIPPED' || order.status === 'OUT_FOR_DELIVERY').length,
+        }
+      })
+      const filteredActive = derived(() => {
+        const list = board()?.active ?? []
+        const filter = stageFilter()
+        if (filter === 'new')
+          return list.filter(order => order.status === 'PENDING')
+        if (filter === 'cooking')
+          return list.filter(order => order.status === 'PROCESSING')
+        if (filter === 'ready')
+          return list.filter(order => order.status === 'SHIPPED' || order.status === 'OUT_FOR_DELIVERY')
+        return list
+      })
       const currency = derived(() => board()?.business.currency ?? 'usd')
 
       /* The line somebody is asking the buyer about; see KitchenSoldOut.stx. */

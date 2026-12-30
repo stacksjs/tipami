@@ -7,11 +7,14 @@ const kitchenBarStrings = JSON.stringify({
   'kitchen_bar.update_error': t('kitchen_bar.update_error'),
   'kitchen_bar.kitchen_live': t('kitchen_bar.kitchen_live', { minutes: '{minutes}' }),
   'kitchen_bar.prep_breakdown': t('kitchen_bar.prep_breakdown', { base: '{base}', bump: '{bump}' }),
+  'simple_ops.kitchen_busy_customer_sees': t('simple_ops.kitchen_busy_customer_sees', { minutes: '{minutes}' }),
+  'simple_ops.kitchen_busy_paused_until': t('simple_ops.kitchen_busy_paused_until', { time: '{time}' }),
+  'simple_ops.kitchen_busy_paused_today': t('simple_ops.kitchen_busy_paused_today'),
 })
 </script>
 
 <script client lang="ts">
-import { say } from '../functions/i18n'
+import { pageLocale, say } from '../functions/i18n'
 import { apiGet, send } from '../functions/session'
 
 const slug = useReactiveProp<string>('slug', '')
@@ -77,6 +80,25 @@ function liveLabel(): string {
     .replace('{minutes}', String(status()?.effectivePrepMinutes ?? 0))
 }
 
+function customerSeesLabel(): string {
+  const current = status()
+  if (!current)
+    return ''
+  if (current.ordersPaused) {
+    if (current.ordersPausedUntil) {
+      const parsed = new Date(current.ordersPausedUntil)
+      if (!Number.isNaN(parsed.getTime())) {
+        const until = parsed.toLocaleTimeString(pageLocale(), { hour: 'numeric', minute: '2-digit' })
+        return say('simple_ops.kitchen_busy_paused_until', 'Orders are paused until {time}. Tap Resume orders when you are ready.')
+          .replace('{time}', until)
+      }
+    }
+    return say('simple_ops.kitchen_busy_paused_today', 'Orders are paused for now. Customers cannot order until you tap Resume orders.')
+  }
+  return say('simple_ops.kitchen_busy_customer_sees', 'Customers see about {minutes} min wait time right now.')
+    .replace('{minutes}', String(current.effectivePrepMinutes ?? 0))
+}
+
 function breakdownLabel(): string {
   return say('kitchen_bar.prep_breakdown', 'Base {base}m + {bump}m busy buffer')
     .replace('{base}', String(status()?.basePrepMinutes ?? 0))
@@ -99,9 +121,11 @@ effect(() => {
             <span :if="status()?.ordersPaused" class="web-text-accent">{{ t('kitchen_bar.orders_paused') }}</span>
             <span :if="!status()?.ordersPaused">{{ liveLabel() }}</span>
           </p>
-          <p class="text-[12px] web-text-ink-soft">
-            <span :if="status()?.ordersPaused">{{ t('kitchen_bar.paused_hint') }}</span>
-            <span :if="!status()?.ordersPaused">{{ breakdownLabel() }}</span>
+          <p class="text-[13px] web-text-ink-soft" data-testid="kitchen-busy-summary">
+            {{ customerSeesLabel() }}
+          </p>
+          <p :if="!status()?.ordersPaused" class="text-[12px] web-text-ink-soft">
+            {{ breakdownLabel() }}
           </p>
         </div>
       </div>
@@ -148,7 +172,7 @@ effect(() => {
           type="button"
           :disabled="saving()"
           @click="applyBusy({ pauseMinutes: 0 })"
-          class="storefront-cta storefront-cta-small"
+          class="!px-5 !min-h-11 text-[14px] storefront-cta storefront-cta-small"
         >{{ t('kitchen_bar.resume') }}</button>
       </div>
     </div>
