@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { overdueSubscriptions } from '../../Queries/Loyalty/membership-pass'
 import { config } from '@stacksjs/config'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { env } from '@stacksjs/env'
@@ -383,12 +384,7 @@ export async function syncMembershipSubscription(
  * written off here would go on being billed with nothing left to cancel it by.
  */
 export async function syncOverduePasses(now = Date.now(), stripe?: MembershipStripe): Promise<{ synced: number, unresolved: number }> {
-  const overdue = await db.unsafe(`
-    SELECT id, stripe_subscription_id AS subscriptionId FROM membership_passes
-    WHERE status = 'active' AND stripe_subscription_id IS NOT NULL
-      AND (current_period_end IS NULL OR julianday(current_period_end) IS NULL OR julianday(current_period_end) < julianday(?))
-    ORDER BY julianday(updated_at) LIMIT 20
-  `, [sqlNow(now)]).execute() as Array<{ id: number, subscriptionId: string }>
+  const overdue = await overdueSubscriptions(sqlNow(now))
   if (!overdue.length || (!stripe && !shareBillingConfigured()))
     return { synced: 0, unresolved: 0 }
 

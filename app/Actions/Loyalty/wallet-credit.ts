@@ -1,17 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import type { WalletEntry } from '../../Queries/Loyalty/wallet-credit'
+import { capturedWalletRemainders, walletEntries } from '../../Queries/Loyalty/wallet-credit'
 import { customerIdsForBuyer } from '../Visitor/identity'
-
-type WalletEntry = {
-  id: number
-  customerId: number
-  businessId: number | null
-  amountCents: number
-  isExpiring: number
-  expiresAt: number | null
-  createdAt: number | null
-  availableNow: number
-  allocatedCents: number
-}
 
 type WalletBuyer = { visitorToken: unknown, userId: number | null }
 
@@ -27,22 +17,7 @@ function bySpendPriority(a: WalletEntry, b: WalletEntry): number {
 async function availableGrants(customerIds: number[], currency: string, businessId: number | null) {
   if (!customerIds.length)
     return []
-
-  const placeholders = customerIds.map(() => '?').join(',')
-  const rows = await db.unsafe(`
-    SELECT credit.id, credit.customer_id AS customerId, credit.business_id AS businessId,
-      credit.amount_cents AS amountCents, credit.expires_at IS NOT NULL AS isExpiring,
-      julianday(credit.expires_at) AS expiresAt, julianday(credit.created_at) AS createdAt,
-      credit.expires_at IS NULL OR julianday(credit.expires_at) > julianday('now') AS availableNow,
-      COALESCE((SELECT SUM(allocation.amount_cents - COALESCE((
-          SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-          WHERE restoration.order_wallet_allocation_id = allocation.id
-        ), 0)) FROM order_wallet_allocations AS allocation
-        WHERE allocation.store_credit_id = credit.id AND allocation.released_at IS NULL), 0) AS allocatedCents
-    FROM store_credits AS credit
-    WHERE credit.customer_id IN (${placeholders}) AND LOWER(credit.currency) = ?
-    ORDER BY credit.id
-  `, [...customerIds, currency.toLowerCase()]).execute() as WalletEntry[]
+  const rows = await walletEntries(customerIds, currency.toLowerCase())
 
   const grants: WalletEntry[] = []
   for (const row of rows) {
@@ -153,13 +128,7 @@ export async function restoreOrderWalletCredit(orderId: number, issueId: number,
   if (existing.length)
     return existing.every(row => row.order_id === orderId) && existing.reduce((sum, row) => sum + Number(row.amount_cents), 0) === cents
 
-  const allocations = await db.unsafe(`
-    SELECT allocation.id, allocation.amount_cents - COALESCE(SUM(restoration.amount_cents), 0) AS remaining
-    FROM order_wallet_allocations AS allocation
-    LEFT JOIN order_wallet_restorations AS restoration ON restoration.order_wallet_allocation_id = allocation.id
-    WHERE allocation.order_id = ? AND allocation.captured_at IS NOT NULL AND allocation.released_at IS NULL
-    GROUP BY allocation.id ORDER BY allocation.id
-  `, [orderId]).execute() as Array<{ id: number, remaining: number }>
+  const allocations = await capturedWalletRemainders(orderId)
   if (allocations.some(row => !Number.isSafeInteger(row.remaining) || row.remaining < 0)
     || allocations.reduce((sum, row) => sum + row.remaining, 0) < cents)
     return false

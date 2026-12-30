@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database/runtime'
 import { linkBundleAddOnOrder } from '../../app/Actions/Order/bundle'
+import { buyersShareInstrumentOrAddress } from '../../app/Actions/Order/buyer-identity'
 import { inviteReferredRestaurant, merchantReferralSummary, qualifyMerchantReferral } from '../../app/Actions/Merchant/referrals'
 import { submitPartnerInquiry } from '../../app/Actions/Merchant/inquiries'
 import { refreshDatabase } from '../support/database'
@@ -11,6 +12,11 @@ import { seedMarketAndBusiness, seedUser, seedCustomer, seedKitchens } from '../
 const database = refreshDatabase()
 
 describe('referrals and bundles', () => {
+  test('a missing buyer on either side provides no evidence of self-referral', async () => {
+    expect(await buyersShareInstrumentOrAddress([], [1])).toBe(false)
+    expect(await buyersShareInstrumentOrAddress([1], [])).toBe(false)
+  })
+
   test('merchant referral blocks self-referrals', async () => {
     const { businessId } = seedMarketAndBusiness(database, 'ref-cafe')
     // Named by its slug, as the route does. Passing the id found no business

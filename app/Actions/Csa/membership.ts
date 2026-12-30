@@ -1,3 +1,5 @@
+import type { MembershipFarm } from '../../Queries/Csa/membership'
+import { boxesBeingPacked, farmPlanRows, latestPackedBox, membershipFarm } from '../../Queries/Csa/membership'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { visualFor } from '../Business/identity'
 import { validAddressPoint } from '../Customer/address-registry'
@@ -100,30 +102,7 @@ export interface PublicFarmPlan {
 /** Public catalog of active seasonal CSA farm boxes for the /shares discovery showcase. */
 export async function publicFarmPlans(options: { market?: string, limit?: number } = {}): Promise<PublicFarmPlan[]> {
   const limit = Math.min(24, Math.max(1, Number(options.limit) || 12))
-  const params: unknown[] = []
-  let marketClause = ''
-  if (options.market) {
-    marketClause = ' AND m.slug = ?'
-    params.push(String(options.market))
-  }
-  params.push(limit)
-
-  const rawRows = await db.unsafe(`
-    SELECT
-      cp.id, cp.name AS plan_name, cp.description, cp.price_cents, cp.cadence,
-      cp.feeds, cp.day_of_week, cp.offers_delivery AS plan_delivery,
-      b.slug AS farm_slug, b.name AS farm_name, b.city, b.cuisine, b.type,
-      b.offers_pickup, b.offers_delivery AS farm_delivery,
-      m.slug AS market_slug, m.currency
-    FROM csa_plans cp
-    JOIN businesses b ON b.id = cp.business_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE cp.is_active = 1
-      AND b.deleted_at IS NULL
-      ${marketClause}
-    ORDER BY cp.price_cents ASC, cp.id ASC
-    LIMIT ?
-  `, params).execute() as unknown as Array<Record<string, unknown>>
+  const rawRows = await farmPlanRows(limit, options.market)
 
   return rawRows.map((row) => {
     const visual = visualFor({ name: row.farm_name, slug: row.farm_slug, type: 'farm', cuisine: row.cuisine })
@@ -232,22 +211,6 @@ export async function prepareEnrollment(input: JoinInput) {
   return { plan, farm, delivery, customerId, customerIds }
 }
 
-interface MembershipFarm extends Record<string, unknown> {
-  slug: string
-  market: string
-  timezone: string
-  currency: string
-}
-
-async function membershipFarm(businessId: number): Promise<MembershipFarm | undefined> {
-  const [farm] = await db.unsafe(`
-    SELECT b.*, m.slug AS market, m.timezone, m.currency, m.orders_paused FROM businesses AS b
-    JOIN markets AS m ON m.id = b.market_id WHERE b.id = ? AND b.is_partner = 1
-      AND b.deleted_at IS NULL AND m.is_active = 1
-  `, [businessId]).execute() as MembershipFarm[]
-  return farm
-}
-
 async function membershipDelivery(
   plan: Record<string, unknown>, farm: MembershipFarm,
   input: Pick<JoinInput, 'deliveryAddressId' | 'deliveryAddressToken' | 'visitorToken' | 'userId'>,
@@ -346,12 +309,7 @@ export async function membershipsFor(visitorToken: unknown, userId?: number | nu
       .executeTakeFirst() as Record<string, unknown> | undefined
 
     const farm = plan ? await membershipFarm(Number(plan.business_id)) : undefined
-    const [latestBox] = await db.unsafe(`
-      SELECT b.packing_date AS packingDate, o.tracking_token AS trackingToken
-      FROM csa_boxes AS b JOIN orders AS o ON o.id = b.order_id
-      WHERE b.csa_subscription_id = ? AND o.customer_id = ?
-      ORDER BY b.packing_date DESC LIMIT 1
-    `, [Number(row.id), Number(row.customer_id)]).execute() as Array<NonNullable<MembershipRow['latestBox']>>
+    const latestBox = await latestPackedBox(Number(row.id), Number(row.customer_id))
     const point = { latitude: row.delivery_latitude, longitude: row.delivery_longitude }
     const distance = farm && validAddressPoint(point) ? distanceToDestination(farm, point) : null
     const enrollment = billing.get(Number(row.id))
@@ -587,15 +545,11 @@ export async function seasonFor(businessSlug: string, now = new Date()): Promise
     }
   })
 
-  const [packing] = await db.unsafe(`
-    SELECT COUNT(*) AS count FROM csa_boxes AS box JOIN orders ON orders.id = box.order_id
-    WHERE orders.business_id = ? AND orders.status IN ('PENDING', 'PROCESSING')
-  `, [Number(business.id)]).execute() as Array<{ count: number }>
   return {
     market,
     plans: planRows,
     members: members.filter(member => member.status !== 'cancelled'),
-    boxesNext: Number(packing?.count ?? 0),
+    boxesNext: await boxesBeingPacked(Number(business.id)),
     activeMembers: planRows.reduce((total, plan) => total + plan.active, 0),
     pausedMembers: planRows.reduce((total, plan) => total + plan.paused, 0),
   }

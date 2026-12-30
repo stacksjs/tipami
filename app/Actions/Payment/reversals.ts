@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { cancelledOrderPayments, reversalLedgerTotal, stripePaymentOwner, withdrawnOrderReversal } from '../../Queries/Payment/reversals'
 import type { LedgerDescriptionKey } from '../Money/entry-description'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { ledgerDescription } from '../Money/entry-description'
@@ -126,8 +127,7 @@ type CarriedReversal = { kind: string, stripe_reference: string, order_id: numbe
 /** Write the difference between what the platform carries for a reversal and what it should. */
 async function carryReversal(reversal: CarriedReversal, withdrawnCents: number, carriedCents: number): Promise<void> {
   const reference = `payment-reversal:${reversal.stripe_reference}`
-  const [written] = await db.unsafe('SELECT COALESCE(SUM(amount_cents), 0) AS cents FROM ledger_entries WHERE external_reference = ?', [reference])
-    .execute() as Array<{ cents: number }>
+  const [written] = await reversalLedgerTotal(reference)
   const change = carriedCents + Number(written?.cents ?? 0)
   if (!change)
     return
@@ -145,16 +145,7 @@ async function carryReversal(reversal: CarriedReversal, withdrawnCents: number, 
 
 /** What each payment of a cancelled order still owes the buyer, before any dispute. */
 async function owedToBuyer(orderId: number, reversals: Array<{ kind: string, stripe_payment_id: string | null, withdrawn_cents: number }>): Promise<Map<string, number>> {
-  const payments = await db.unsafe(`
-    SELECT transaction_id AS reference, amount AS paid, COALESCE(refund_amount, 0) AS refunded, (
-      SELECT COALESCE(-SUM(amount_cents), 0) FROM ledger_entries
-      WHERE ledger_entries.order_id = payments.order_id AND kind = 'refund' AND external_reference LIKE 'support-refund:%'
-    ) AS supported
-    FROM payments WHERE order_id = ? AND payment_provider = 'stripe' AND transaction_id IS NOT NULL
-    UNION ALL
-    SELECT payment_reference, amount_cents, CASE WHEN json_valid(payload) THEN COALESCE(json_extract(payload, '$.refund.cents'), 0) ELSE 0 END, 0
-    FROM order_adjustments WHERE order_id = ? AND payment_reference <> ''
-  `, [orderId, orderId]).execute() as Array<{ reference: string, paid: number, refunded: number, supported: number }>
+  const payments = await cancelledOrderPayments(orderId)
   return new Map(payments.map((payment) => {
     const outside = reversals.reduce((sum, reversal) => sum
       + (reversal.kind === 'refund' && reversal.stripe_payment_id === payment.reference ? Number(reversal.withdrawn_cents) : 0), 0)
@@ -167,63 +158,18 @@ async function owedToBuyer(orderId: number, reversals: Array<{ kind: string, str
 /** The order or table share a Stripe payment was for. Neither for a subscription's payment. */
 async function paymentOwner(paymentId: string | null): Promise<{ order_id: number | null, dine_tab_share_id: number | null }> {
   const [row] = paymentId
-    ? await db.unsafe(`
-        SELECT order_id, NULL AS dine_tab_share_id FROM payments WHERE payment_provider = 'stripe' AND transaction_id = ?
-        UNION ALL SELECT order_id, NULL FROM order_adjustments WHERE payment_reference = ?
-        UNION ALL SELECT NULL, id FROM dine_tab_shares WHERE stripe_payment_id = ?
-        LIMIT 1
-      `, [paymentId, paymentId, paymentId]).execute() as Array<{ order_id: number | null, dine_tab_share_id: number | null }>
+    ? await stripePaymentOwner(paymentId)
     : []
   return { order_id: row?.order_id ?? null, dine_tab_share_id: row?.dine_tab_share_id ?? null }
 }
 
 /** Whether Stripe has already taken back some of what was paid for this order, or for the table it was part of. */
 export async function paymentWasReversed(orderId: number): Promise<boolean> {
-  const [row] = await db.unsafe(`
-    SELECT 1 FROM payment_reversals AS reversal
-    LEFT JOIN dine_tab_shares AS share ON share.id = reversal.dine_tab_share_id
-    WHERE reversal.withdrawn_cents > 0
-      AND (reversal.order_id = ? OR share.tab_id = (SELECT tab_id FROM orders WHERE id = ?))
-    LIMIT 1
-  `, [orderId, orderId]).execute() as unknown[]
+  const [row] = await withdrawnOrderReversal(orderId)
   return row !== undefined
 }
 
-/** Reversals nobody has marked handled. */
-export const openReversalRows = `
-  FROM payment_reversals AS reversal
-  LEFT JOIN dine_tab_shares AS share ON share.id = reversal.dine_tab_share_id
-  LEFT JOIN tabs ON tabs.id = share.tab_id
-  LEFT JOIN orders ON orders.id = reversal.order_id
-  LEFT JOIN businesses ON businesses.id = COALESCE(orders.business_id, tabs.business_id)
-  WHERE reversal.handled_at IS NULL
-`
-
-export interface OpenReversal {
-  id: number
-  kind: 'dispute' | 'refund'
-  status: string
-  reason: string | null
-  reference: string
-  orderId: number | null
-  tabId: number | null
-  businessName: string | null
-  amountCents: number
-  withdrawnCents: number
-  currency: string
-  evidenceDueAt: number | null
-}
-
-export async function openPaymentReversals(): Promise<OpenReversal[]> {
-  return await db.unsafe(`
-    SELECT reversal.id, reversal.kind, reversal.status, reversal.reason, reversal.stripe_reference AS reference,
-      reversal.order_id AS orderId, share.tab_id AS tabId, businesses.name AS businessName,
-      reversal.amount_cents AS amountCents, reversal.withdrawn_cents AS withdrawnCents, reversal.currency,
-      reversal.evidence_due_at AS evidenceDueAt
-    ${openReversalRows}
-    ORDER BY reversal.evidence_due_at IS NULL, reversal.evidence_due_at, reversal.id
-  `).execute() as unknown as OpenReversal[]
-}
+export { openReversalRows, openPaymentReversals } from '../../Queries/Payment/reversals'
 
 export async function markReversalHandled(id: number, userId: number): Promise<boolean> {
   const row = await db.updateTable('payment_reversals')
@@ -231,3 +177,5 @@ export async function markReversalHandled(id: number, userId: number): Promise<b
     .where('id', '=', id).where('handled_at', 'is', null).returning('id').executeTakeFirst()
   return row !== undefined
 }
+
+export type { OpenReversal } from '../../Queries/Payment/reversals'

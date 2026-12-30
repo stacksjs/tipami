@@ -1,6 +1,7 @@
 import type { OrderConnectPayment } from './order-connect'
 import type { WalletReversal, WalletReversalProvider, WalletTransfer } from './wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { walletReversalAttempts } from '../../Queries/Payment/wallet-support-refund'
 import { merchantTransferGroup } from './order-connect'
 import { readWalletRecipient, walletTransferFunding, walletTransferMatches, walletTransferObjectId } from './wallet-transfer'
 import { verifyWalletTransferReversal } from './wallet-transfer-reversal'
@@ -9,24 +10,8 @@ type Unverified = { state: 'pending' } | { state: 'review' }
 type IssueReference = { id: number, uuid: string, order_id: number }
 type ReadWalletReversals = Omit<WalletReversalProvider, 'reverse'>
 
-type WalletSupportAttempt = {
-  uuid: string
-  order_id: number
-  order_issue_id: number
-  source_cents: number
-  merchant_cents: number
-  wallet_cents: number
-  stripe_refund_id: string | null
-}
-
 export async function walletSupportAttempts(plan: OrderConnectPayment) {
-  return await db.unsafe(`
-    SELECT issue.uuid, issue.order_id, reversal.order_issue_id, reversal.source_cents, reversal.merchant_cents,
-      reversal.wallet_cents, reversal.stripe_refund_id
-    FROM order_wallet_transfer_reversals AS reversal
-    JOIN order_issues AS issue ON issue.id = reversal.order_issue_id
-    WHERE reversal.order_connect_payment_id = ?
-  `, [plan.id]).execute() as WalletSupportAttempt[]
+  return await walletReversalAttempts(plan.id)
 }
 
 export async function inspectWalletReversals(

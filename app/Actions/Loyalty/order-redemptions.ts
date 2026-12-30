@@ -1,4 +1,5 @@
 import { db } from '@stacksjs/database/runtime'
+import { markRedemptionRestored, returnRedeemedStamps, spendAvailableStamps } from '../../Queries/Loyalty/order-redemptions'
 
 export interface OrderLoyaltyReward {
   cardId: number
@@ -8,12 +9,7 @@ export interface OrderLoyaltyReward {
 
 /** Called in the same transaction that writes the discounted order. */
 export async function spendOrderLoyaltyReward(orderId: number, reward: OrderLoyaltyReward): Promise<boolean> {
-  const changed = await db.unsafe(`
-    UPDATE loyalty_cards
-    SET stamps = stamps - ?, lifetime_redemptions = lifetime_redemptions + 1
-    WHERE id = ? AND stamps >= ?
-    RETURNING id
-  `, [reward.stamps, reward.cardId, reward.stamps]).execute()
+  const changed = await spendAvailableStamps(reward.cardId, reward.stamps)
   if (!changed.length)
     return false
 
@@ -28,18 +24,11 @@ export async function spendOrderLoyaltyReward(orderId: number, reward: OrderLoya
 
 /** Called inside cancellation so the order and its stamp restoration agree. */
 export async function restoreOrderLoyaltyReward(orderId: number): Promise<void> {
-  const [redemption] = await db.unsafe(`
-    UPDATE order_loyalty_redemptions SET restored_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-    WHERE order_id = ? AND restored_at IS NULL
-    RETURNING loyalty_card_id, stamps_spent
-  `, [orderId]).execute() as { loyalty_card_id: number, stamps_spent: number }[]
+  const [redemption] = await markRedemptionRestored(orderId)
   if (!redemption)
     return
 
-  await db.unsafe(`
-    UPDATE loyalty_cards SET stamps = stamps + ?, lifetime_redemptions = lifetime_redemptions - 1
-    WHERE id = ?
-  `, [redemption.stamps_spent, redemption.loyalty_card_id]).execute()
+  await returnRedeemedStamps(redemption.loyalty_card_id, redemption.stamps_spent)
 }
 
 export async function orderLoyaltyDiscount(orderId: number): Promise<number> {

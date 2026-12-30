@@ -2080,6 +2080,11 @@ describe('Stripe destination checkout', () => {
     try {
       expect(await deliver({ payment_intent: 'pi_anotherorder' })).toBe(200)
       expect(retrieve).not.toHaveBeenCalled()
+      // Ask Stripe to retry if its history does not yet corroborate the failure.
+      providerRefunds = [support]
+      expect(await deliver()).toBe(503)
+      assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'refunded' })
+      providerRefunds = [failure, support, replacement]
       expect(await deliver()).toBe(200)
       assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'refunded' })
 
@@ -2964,6 +2969,8 @@ describe('Stripe destination checkout', () => {
     assertDatabaseHas('order_issues', { id: issueId, status: 'refund_processing' })
     expect(database.connection().query('SELECT COUNT(*) AS n FROM ledger_entries WHERE order_id = ?').get(orderId)).toEqual({ n: 0 })
 
+    expect((await deliver({ id: 're_excess1', payment_intent: intentId, amount: 1201, currency: 'eur', status: 'succeeded', metadata: { tipamiCancellationId: cancelUuid } })).status).toBe(200)
+    assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'review' })
     expect((await deliver({ id: 're_okcancel1', payment_intent: intentId, amount: 800, currency: 'eur', status: 'succeeded', metadata: { tipamiCancellationId: cancelUuid } })).status).toBe(200)
     assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'pending' })
   })

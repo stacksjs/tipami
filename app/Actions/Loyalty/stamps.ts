@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { dineShareRefundCounts } from '../../Queries/Loyalty/stamps'
 import { getMarketplaceConfig, parseBusinessFeatures, stampsExpired } from '../Config/marketplace'
 import { foodFullyCompensated, issueAmounts } from '../Order/issue-allocation'
 import { substitutionCredits } from '../Order/substitution-credit'
@@ -137,12 +138,7 @@ export async function fullyRefunded(orderId: number): Promise<boolean> {
     return false
 
   if (order.tab_id != null) {
-    const [tab] = await db.unsafe(`
-      SELECT COUNT(*) AS paid, SUM(CASE WHEN refunds.state = 'refunded' AND shares.closed_outside IS NULL THEN 1 ELSE 0 END) AS refunded
-      FROM dine_tab_shares AS shares
-      LEFT JOIN dine_share_refunds AS refunds ON refunds.dine_tab_share_id = shares.id
-      WHERE shares.tab_id = ? AND (shares.paid_at IS NOT NULL OR shares.closed_outside = 'paid_directly')
-    `, [Number(order.tab_id)]).execute() as Array<{ paid: number, refunded: number | null }>
+    const [tab] = await dineShareRefundCounts(Number(order.tab_id))
     if (Number(tab?.paid ?? 0) > 0 && Number(tab?.refunded ?? 0) === Number(tab?.paid))
       return true
   }

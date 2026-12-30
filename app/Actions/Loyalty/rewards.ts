@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { firstDeliveredPurchase } from '../../Queries/Loyalty/rewards'
 import { log } from '@stacksjs/logging'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures, stampsExpired } from '../Config/marketplace'
 import { formatMoney } from '../../Shared/money'
@@ -6,7 +7,7 @@ import { currentLocale, t } from '../Locale/translate'
 import { ledgerDescription } from '../Money/entry-description'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { buyersShareInstrumentOrAddress, linkedBuyerCustomers } from '../Order/buyer-identity'
-import { orderPaymentSettled, settledOrderPayment } from '../Order/settled-payment'
+import { orderPaymentSettled } from '../Order/settled-payment'
 import { activePass } from './membership-pass'
 import { fullyRefunded } from './stamps'
 import { walletCreditBalance } from './wallet-credit'
@@ -277,13 +278,7 @@ function openReferralCodes(customerIds: number[]) {
 async function firstReferralOrder(customerIds: number[], minimumSubtotalCents: number) {
   if (!customerIds.length)
     return undefined
-  const marks = customerIds.map(() => '?').join(',')
-  const [first] = await db.unsafe(`
-    SELECT orders.id, orders.customer_id, orders.currency, orders.subtotal_cents, businesses.name AS businessName
-    FROM orders LEFT JOIN businesses ON businesses.id = orders.business_id
-    WHERE orders.customer_id IN (${marks}) AND orders.status = 'DELIVERED' AND ${settledOrderPayment}
-    ORDER BY orders.id ASC LIMIT 1
-  `, customerIds).execute() as Array<{ id: number, customer_id: number, currency: string | null, subtotal_cents: number, businessName: string | null }>
+  const [first] = await firstDeliveredPurchase(customerIds)
   return first && Number(first.subtotal_cents) >= minimumSubtotalCents ? first : undefined
 }
 
@@ -327,9 +322,11 @@ export async function sendReferralVerification(userId: number): Promise<boolean>
 }
 
 async function verifiedCustomer(customerId: number): Promise<boolean> {
-  const [row] = await db.unsafe(`
-    SELECT users.email_verified_at FROM customers JOIN users ON users.id = customers.user_id WHERE customers.id = ?
-  `, [customerId]).execute() as Array<{ email_verified_at: string | null }>
+  const row = await db.selectFrom('customers')
+    .innerJoin('users', 'users.id', '=', 'customers.user_id')
+    .where('customers.id', '=', customerId)
+    .select('users.email_verified_at')
+    .executeTakeFirst()
   return row?.email_verified_at != null && row.email_verified_at !== ''
 }
 
@@ -512,17 +509,18 @@ export async function buyerLoyaltyOverview(
 
   const cards: LoyaltyCardView[] = []
   if (customerIds.length > 0) {
-    const rows = await db.unsafe(`
-      SELECT
-        lc.uuid, lc.business_id, lc.stamps, lc.lifetime_redemptions, lc.updated_at,
-        b.slug, b.name, b.loyalty_target_stamps, b.loyalty_reward_cents, b.loyalty_reward_percent, b.loyalty_min_order_cents
-      FROM loyalty_cards lc
-      JOIN businesses b ON b.id = lc.business_id
-      WHERE lc.customer_id IN (${customerIds.map(() => '?').join(',')})
-        AND b.loyalty_target_stamps > 0
-        AND b.deleted_at IS NULL
-      ORDER BY lc.updated_at DESC
-    `, customerIds).execute() as Array<Record<string, unknown>>
+    const rows = await db.selectFrom('loyalty_cards')
+      .innerJoin('businesses', 'businesses.id', '=', 'loyalty_cards.business_id')
+      .where('loyalty_cards.customer_id', 'in', customerIds)
+      .where('businesses.loyalty_target_stamps', '>', 0)
+      .where('businesses.deleted_at', 'is', null)
+      .select([
+        'loyalty_cards.uuid', 'loyalty_cards.business_id', 'loyalty_cards.stamps', 'loyalty_cards.lifetime_redemptions', 'loyalty_cards.updated_at',
+        'businesses.slug', 'businesses.name', 'businesses.loyalty_target_stamps', 'businesses.loyalty_reward_cents',
+        'businesses.loyalty_reward_percent', 'businesses.loyalty_min_order_cents',
+      ])
+      .orderBy('loyalty_cards.updated_at', 'desc')
+      .execute() as Array<Record<string, unknown>>
 
     const config = await getMarketplaceConfig()
     const now = new Date()

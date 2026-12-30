@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { supportConnectRefundTotal } from '../../Queries/Payment/order-connect'
 import type { Pricing } from '../Order/pricing'
 import process from 'node:process'
 import { db } from '@stacksjs/database/runtime'
@@ -262,12 +263,7 @@ export async function verifyConnectFunds(
 }
 
 export async function supportConnectPayoutReversals(orderId: number): Promise<number> {
-  const [row] = await db.unsafe(`
-    SELECT COALESCE(SUM(amount_cents), 0) AS cents
-    FROM ledger_entries
-    WHERE order_id = ? AND kind = 'payout' AND party_type = 'business'
-      AND external_reference LIKE 'support-connect-refund:%'
-  `, [orderId]).execute() as Array<{ cents: number }>
+  const [row] = await supportConnectRefundTotal(orderId)
   return Number(row?.cents ?? 0)
 }
 
