@@ -641,3 +641,93 @@ describe('round 6 user story upgrades', () => {
     expect(words()).not.toContain('Marisol Cocina')
   })
 })
+
+describe('round 7 user story upgrades', () => {
+  test('partner savings calculator applies 1-tap kitchen presets and exposes claim CTA', async () => {
+    await render(`<main><PartnerSavingsCalculator /></main>`)
+    await until(() => Boolean(document.querySelector('[data-testid="calculator-presets"]')), 'calculator presets')
+    expect(document.querySelector('[data-testid="calculator-claim-cta"]')?.getAttribute('href')).toBe('#claim')
+
+    press(/Busy takeout kitchen/)
+    await settle()
+    expect(words()).toContain('900')
+    expect(words()).toContain('30%')
+  })
+
+  test('loyalty stamp card shows plain-language remaining orders nudge', async () => {
+    answers((url) => {
+      if (url.startsWith('/api/loyalty')) {
+        return Response.json({
+          data: {
+            cards: [{ businessSlug: 'nonna-pia', stamps: 3, readyToRedeem: false, redeemAtCheckout: false, minOrderCents: 0 }],
+          },
+        })
+      }
+      return undefined
+    })
+
+    await render(`<main><PlaceLoyaltyCard slug="nonna-pia" :targetStamps="5" :rewardCents="0" :rewardPercent="25" currency="usd" locale="en" /></main>`)
+    await until(() => Boolean(document.querySelector('[data-testid="loyalty-progress-nudge"]')), 'loyalty nudge')
+    expect(document.querySelector('[data-testid="loyalty-progress-nudge"]')?.textContent).toContain('Only 2 more orders')
+  })
+
+  test('review moderation queue shows live count badges and filters by search text', async () => {
+    await render(`
+      <main>
+        <MarketplaceReviewQueue
+          :flags="[{ id: 1, businessName: 'Nonna Pia', reason: 'spam', reviewTitle: 'Promo link', reviewBody: 'Spam text', details: '', createdAt: '2026-12-29T18:00:00Z' }]"
+          :held="[{ id: 2, businessName: 'Marisol Cocina', authorName: 'Alex', rating: 5, title: 'Great tacos', body: 'Loved the salsa', heldAt: '2026-12-29T18:05:00Z' }]"
+          :working="false"
+          :reasons="{ spam: 'Spam' }"
+          locale="en"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="review-flags-count"]')), 'review queue badges')
+    expect(document.querySelector('[data-testid="review-flags-count"]')?.textContent?.trim()).toBe('1')
+    expect(document.querySelector('[data-testid="review-holds-count"]')?.textContent?.trim()).toBe('1')
+
+    const input = document.querySelector<HTMLInputElement>('[data-testid="review-queue-search"]')!
+    input.value = 'Marisol'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    expect(words()).toContain('Marisol Cocina')
+    expect(words()).not.toContain('Nonna Pia')
+  })
+
+  test('market status panel displays live markets summary and status badges', async () => {
+    await render(`
+      <main>
+        <MarketplaceMarketStatus
+          :markets="[
+            { id: 1, name: 'Los Angeles', active: true, ordersPaused: false },
+            { id: 2, name: 'NRW', active: true, ordersPaused: true }
+          ]"
+          :can-manage="true"
+          :labels="{ pauseOrders: 'Pause', resumeOrders: 'Resume' }"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="markets-live-summary"]')), 'markets summary')
+    expect(document.querySelector('[data-testid="markets-live-summary"]')?.textContent).toContain('1 of 2 markets live')
+    expect(words()).toContain('Live')
+    expect(words()).toContain('Paused')
+  })
+
+  test('forgot password confirmation echoes the address entered and spam hint', async () => {
+    answers((url) => {
+      if (url === '/password/forgot')
+        return Response.json({ ok: true })
+      return undefined
+    })
+
+    await page('forgot-password.stx')
+    const emailInput = document.querySelector<HTMLInputElement>('input[name="email"]')!
+    emailInput.value = 'chef@nonna.test'
+    emailInput.dispatchEvent(new Event('input', { bubbles: true }))
+    press(/Send the link/)
+    await until(() => Boolean(document.querySelector('[data-testid="forgot-sent-address"]')), 'forgot sent address')
+    expect(document.querySelector('[data-testid="forgot-sent-address"]')?.textContent).toContain('chef@nonna.test')
+    expect(words()).toContain('spam')
+  })
+})

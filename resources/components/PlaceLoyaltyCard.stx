@@ -25,8 +25,11 @@ const redeemFailedMsg = t('tipami_features.stamps_redeem_failed')
 const loadFailedText = t('tipami_features.stamps_load_failed')
 const retryLabel = t('common.retry')
 const checkoutTemplateText = t('buyer_loyalty.redeem_at_checkout', { minimum: '{minimum}' })
+const stampsRemainingOneText = t('user_stories.stamps_remaining_one')
+const stampsRemainingManyTemplate = t('user_stories.stamps_remaining_many', { count: '{count}' })
+const stampsReadyNudgeText = t('user_stories.stamps_ready_nudge')
 
-defineClientPayload({ slug, targetStamps, currency, redeemedMsg, stampFilledTemplate, stampEmptyTemplate, redeemFailedMsg, checkoutTemplateText })
+defineClientPayload({ slug, targetStamps, currency, redeemedMsg, stampFilledTemplate, stampEmptyTemplate, redeemFailedMsg, checkoutTemplateText, stampsRemainingOneText, stampsRemainingManyTemplate, stampsReadyNudgeText })
 </script>
 
 <script client lang="ts">
@@ -41,6 +44,9 @@ const filledTemplate = {{ stampFilledTemplate }}
 const emptyTemplate = {{ stampEmptyTemplate }}
 const redeemFailedText = {{ redeemFailedMsg }}
 const checkoutTemplate = {{ checkoutTemplateText }}
+const remainingOneText = {{ stampsRemainingOneText }}
+const remainingManyTemplate = {{ stampsRemainingManyTemplate }}
+const readyNudgeText = {{ stampsReadyNudgeText }}
 
 /** Each dot names its number and whether it is collected, which the fill alone only shows. */
 function stampLabel(n: number): string {
@@ -54,6 +60,20 @@ const redeeming = state(false)
 const statusMsg = state('')
 const loadFailed = state(false)
 const loadingCard = state(false)
+
+const progressNudge = derived(() => {
+  if (loadFailed())
+    return ''
+  if (readyToRedeem())
+    return readyNudgeText
+  const current = stamps()
+  if (current <= 0)
+    return ''
+  const left = Math.max(0, target - current)
+  if (left === 0)
+    return readyNudgeText
+  return left === 1 ? remainingOneText : remainingManyTemplate.replace('{count}', String(left))
+})
 
 /*
  * A signed-out visitor gets 401 and simply has no stamps yet. A server or
@@ -148,7 +168,8 @@ void loadCard()
     </div>
 
     <div class="stamp-card-foot">
-      <p :if="!readyToRedeem() && !redeemAtCheckout() && !statusMsg() && !loadFailed()" class="stamp-card-hint">{{ signInHint }}</p>
+      <p :if="progressNudge() && !statusMsg()" x-cloak class="font-medium stamp-card-hint" data-testid="loyalty-progress-nudge">{{ progressNudge() }}</p>
+      <p :if="!progressNudge() && !readyToRedeem() && !redeemAtCheckout() && !statusMsg() && !loadFailed()" class="stamp-card-hint">{{ signInHint }}</p>
       <p :if="redeemAtCheckout()" x-cloak class="stamp-card-hint">{{ redeemAtCheckout() }}</p>
       <p :if="statusMsg()" x-cloak class="stamp-card-ok">{{ statusMsg() }}</p>
       <button

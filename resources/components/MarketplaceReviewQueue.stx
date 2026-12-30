@@ -23,6 +23,18 @@ const locale = useReactiveProp('locale', 'en')
 const emit = defineEmits(['flag', 'held'])
 
 const issueDate = derived(() => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }))
+const searchTerm = state('')
+
+function matchesQuery(parts: Array<string | null | undefined>): boolean {
+  const q = searchTerm().trim().toLowerCase()
+  if (!q)
+    return true
+  return parts.filter(Boolean).join(' ').toLowerCase().includes(q)
+}
+
+const visibleFlags = derived(() => flags().filter(flag => matchesQuery([flag.businessName, flag.reviewTitle, flag.reviewBody, flag.details, reasons()[flag.reason] ?? flag.reason])))
+const visibleHeld = derived(() => held().filter(entry => matchesQuery([entry.businessName, entry.authorName, entry.title, entry.body])))
+const totalQueueCount = derived(() => flags().length + held().length)
 
 function issueTime(value: string | null | undefined) {
   const date = new Date(value ?? '')
@@ -31,10 +43,26 @@ function issueTime(value: string | null | undefined) {
 </script>
 
 <section class="mt-7" aria-labelledby="marketplace-review-flags">
-  <h2 id="marketplace-review-flags" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_flag.queue') }}</h2>
+  <div :if="totalQueueCount() > 0" class="mb-5" data-testid="review-queue-search-wrap">
+    <input
+      type="search"
+      :value="searchTerm()"
+      @input="searchTerm.set($event.target.value)"
+      placeholder="{{ t('user_stories.ops_reviews_search') }}"
+      aria-label="{{ t('user_stories.ops_reviews_search') }}"
+      class="px-3 py-1.5 min-h-9 w-full sm:w-80 text-gray-900 text-sm dark:text-white bg-white dark:bg-gray-900 border border-gray-300 rounded-lg dark:border-gray-700"
+      data-testid="review-queue-search"
+    >
+  </div>
+
+  <div class="flex flex-wrap gap-2 items-center">
+    <h2 id="marketplace-review-flags" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_flag.queue') }}</h2>
+    <span :if="flags().length > 0" class="px-2.5 py-0.5 font-semibold text-amber-900 text-xs dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 rounded-full" data-testid="review-flags-count">{{ flags().length }}</span>
+  </div>
   <p :if="!flags().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_flag.empty') }}</p>
-  <ul :if="flags().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-    <li :for="flag in flags()" :key="flag.id" x-cloak class="py-4">
+  <p :if="flags().length > 0 && !visibleFlags().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('user_stories.ops_reviews_empty_filter') }}</p>
+  <ul :if="visibleFlags().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
+    <li :for="flag in visibleFlags()" :key="flag.id" x-cloak class="py-4">
       <div class="flex flex-wrap gap-3 items-start justify-between">
         <div class="min-w-0 break-words">
           <h3 class="font-semibold text-gray-900 dark:text-white">{{ flag.businessName }}</h3>
@@ -53,10 +81,14 @@ function issueTime(value: string | null | undefined) {
     </li>
   </ul>
 
-  <h2 id="marketplace-review-holds" class="mt-10 font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_hold.queue') }}</h2>
+  <div class="flex flex-wrap gap-2 items-center mt-10">
+    <h2 id="marketplace-review-holds" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_hold.queue') }}</h2>
+    <span :if="held().length > 0" class="px-2.5 py-0.5 font-semibold text-amber-900 text-xs dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 rounded-full" data-testid="review-holds-count">{{ held().length }}</span>
+  </div>
   <p :if="!held().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_hold.empty') }}</p>
-  <ul :if="held().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-labelledby="marketplace-review-holds">
-    <li :for="entry in held()" :key="entry.id" x-cloak class="py-4">
+  <p :if="held().length > 0 && !visibleHeld().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('user_stories.ops_reviews_empty_filter') }}</p>
+  <ul :if="visibleHeld().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-labelledby="marketplace-review-holds">
+    <li :for="entry in visibleHeld()" :key="entry.id" x-cloak class="py-4">
       <div class="flex flex-wrap gap-3 items-start justify-between">
         <div class="min-w-0 break-words">
           <h3 class="font-semibold text-gray-900 dark:text-white">{{ entry.businessName }}</h3>
