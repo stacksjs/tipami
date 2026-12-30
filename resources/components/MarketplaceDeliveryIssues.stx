@@ -38,6 +38,38 @@ const labels = useReactiveProp<DeliveryWords>('labels', {
 const emit = defineEmits(['refresh', 'handover', 'retry', 'cancel'])
 
 const issueDate = derived(() => new Intl.DateTimeFormat(labels().numberLocale, { dateStyle: 'medium', timeStyle: 'short' }))
+const filterKind = state<'all' | 'handovers' | 'pickup' | 'dropoff'>('all')
+const searchTerm = state('')
+
+function matchesSearch(businessName: string, orderId: number, extra = ''): boolean {
+  const q = searchTerm().trim().toLowerCase()
+  if (!q)
+    return true
+  return `${businessName} #${orderId} ${orderId} ${extra}`.toLowerCase().includes(q)
+}
+
+const visibleHandovers = derived(() => {
+  if (filterKind() !== 'all' && filterKind() !== 'handovers')
+    return []
+  return handovers().filter(h => matchesSearch(h.businessName, h.orderId))
+})
+
+const visibleIssues = derived(() => {
+  const kind = filterKind()
+  if (kind === 'handovers')
+    return []
+  return issues().filter((issue) => {
+    if (kind === 'pickup' && issue.type !== 'pickup')
+      return false
+    if (kind === 'dropoff' && issue.type !== 'dropoff')
+      return false
+    return matchesSearch(issue.businessName, issue.orderId, `${issue.courierName} ${issue.reason ?? ''}`)
+  })
+})
+
+const totalCount = derived(() => handovers().length + issues().length)
+const pickupIssueCount = derived(() => issues().filter(issue => issue.type === 'pickup').length)
+const dropoffIssueCount = derived(() => issues().filter(issue => issue.type === 'dropoff').length)
 
 function issueTime(value: string | null | undefined) {
   const date = new Date(value ?? '')
@@ -47,12 +79,33 @@ function issueTime(value: string | null | undefined) {
 
 <section class="mt-7" aria-labelledby="marketplace-delivery-issues">
   <div class="flex flex-wrap gap-3 items-center justify-between">
-    <h2 id="marketplace-delivery-issues" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.delivery_issues') }}</h2>
+    <div class="flex flex-wrap gap-2 items-center">
+      <h2 id="marketplace-delivery-issues" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.delivery_issues') }}</h2>
+      <span :if="totalCount() > 0" class="px-2.5 py-0.5 font-semibold text-amber-900 text-xs dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 rounded-full" data-testid="delivery-issues-total">{{ totalCount() }}</span>
+    </div>
     <Button type="button" variant="secondary" :disabled="working() || refreshing()" @click="emit('refresh')">{{ t('support_queue.refresh') }}</Button>
   </div>
+  <div :if="totalCount() > 0" class="flex flex-wrap gap-2 items-center mt-3" data-testid="delivery-issues-controls">
+    <input
+      type="search"
+      :value="searchTerm()"
+      @input="searchTerm.set($event.target.value)"
+      placeholder="{{ t('user_stories.ops_issues_search') }}"
+      aria-label="{{ t('user_stories.ops_issues_search') }}"
+      class="px-3 py-1.5 min-h-9 w-full sm:w-64 text-gray-900 text-sm dark:text-white bg-white dark:bg-gray-900 border border-gray-300 rounded-lg dark:border-gray-700"
+      data-testid="delivery-issues-search"
+    >
+    <div class="flex flex-wrap gap-1.5" role="group">
+      <button type="button" class="px-3 py-1.5 min-h-9 font-medium text-xs border rounded-full" :class="filterKind() === 'all' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300'" :aria-pressed="filterKind() === 'all' ? 'true' : 'false'" @click="filterKind.set('all')">{{ t('user_stories.ops_issues_all') }} ({{ totalCount() }})</button>
+      <button type="button" class="px-3 py-1.5 min-h-9 font-medium text-xs border rounded-full" :class="filterKind() === 'handovers' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300'" :aria-pressed="filterKind() === 'handovers' ? 'true' : 'false'" @click="filterKind.set('handovers')">{{ t('user_stories.ops_issues_handovers') }} ({{ handovers().length }})</button>
+      <button type="button" class="px-3 py-1.5 min-h-9 font-medium text-xs border rounded-full" :class="filterKind() === 'pickup' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300'" :aria-pressed="filterKind() === 'pickup' ? 'true' : 'false'" @click="filterKind.set('pickup')">{{ t('user_stories.ops_issues_pickups') }} ({{ pickupIssueCount() }})</button>
+      <button type="button" class="px-3 py-1.5 min-h-9 font-medium text-xs border rounded-full" :class="filterKind() === 'dropoff' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300'" :aria-pressed="filterKind() === 'dropoff' ? 'true' : 'false'" @click="filterKind.set('dropoff')">{{ t('user_stories.ops_issues_dropoffs') }} ({{ dropoffIssueCount() }})</button>
+    </div>
+  </div>
   <p :if="refreshing()" role="status" class="mt-2 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
-  <div :if="handovers().length" class="mt-3 border border-amber-200 divide-amber-200 divide-y rounded-xl dark:border-amber-900 dark:divide-amber-900">
-    <article :for="handover in handovers()" :key="handover.orderId + ':' + handover.round" x-cloak class="p-4">
+  <p :if="totalCount() > 0 && !visibleHandovers().length && !visibleIssues().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400" data-testid="delivery-issues-filter-empty">{{ t('user_stories.ops_issues_empty_filter') }}</p>
+  <div :if="visibleHandovers().length" class="mt-3 border border-amber-200 divide-amber-200 divide-y rounded-xl dark:border-amber-900 dark:divide-amber-900">
+    <article :for="handover in visibleHandovers()" :key="handover.orderId + ':' + handover.round" x-cloak class="p-4">
       <h3 class="font-medium text-gray-900 dark:text-white">{{ handover.businessName }} · {{ labels().orderReference.replace('{id}', String(handover.orderId)) }}</h3>
       <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.handover_locked') }}</p>
       <div class="flex flex-wrap gap-2 items-center mt-3">
@@ -62,8 +115,8 @@ function issueTime(value: string | null | undefined) {
     </article>
   </div>
   <p :if="!issues().length && !handovers().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.no_delivery_issues') }}</p>
-  <div :if="issues().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-    <article :for="issue in issues()" :key="issue.stopId" :data-delivery-stop="issue.stopId" x-cloak class="py-4">
+  <div :if="visibleIssues().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
+    <article :for="issue in visibleIssues()" :key="issue.stopId" :data-delivery-stop="issue.stopId" x-cloak class="py-4">
       <div class="flex flex-wrap gap-x-4 gap-y-1 justify-between">
         <h3 class="font-medium text-gray-900 dark:text-white">{{ issue.businessName }} · {{ labels().orderReference.replace('{id}', String(issue.orderId)) }}</h3>
         <time :if="issue.reportedAt" :datetime="issue.reportedAt" class="text-gray-600 text-sm dark:text-gray-400">{{ issueTime(issue.reportedAt) }}</time>

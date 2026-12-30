@@ -520,3 +520,124 @@ describe('round 5 user story upgrades', () => {
     expect(checks()[1]).toContain('web-text-mint-ink')
   })
 })
+
+describe('round 6 user story upgrades', () => {
+  test('merchant payout connect shows clear status badge and 3-minute checklist', async () => {
+    answers((url) => {
+      if (url.includes('/api/manage/nonna-pia/stripe-connect'))
+        return Response.json({ data: { state: 'onboarding', connected: true, canOnboard: true } })
+      return undefined
+    })
+
+    await render(`<main><ManageStripeConnect slug="nonna-pia" :owner="true" :resume="false" /></main>`)
+    await until(() => Boolean(document.querySelector('[data-testid="merchant-payout-badge"]')), 'merchant payout badge')
+    expect(document.querySelector('[data-testid="merchant-payout-badge"]')?.textContent).toContain('Action needed')
+    expect(document.querySelector('[data-testid="merchant-payout-checklist"]')?.textContent).toContain('3 min')
+  })
+
+  test('owner analytics highlights busiest hour and provides print summary button', async () => {
+    answers((url) => {
+      if (url.includes('/api/merchant/nonna-pia/analytics')) {
+        return Response.json({
+          data: {
+            slug: 'nonna-pia',
+            windowDays: 30,
+            grossRevenueCents: 125000,
+            orderCount: 42,
+            averageOrderCents: 2976,
+            repeatBuyerRatePercent: 38,
+            estimatedCommissionSavedCents: 31250,
+            topDishes: [],
+            peakHours: [
+              { hour: 12, orders: 6 },
+              { hour: 19, orders: 14 },
+            ],
+          },
+        })
+      }
+      return undefined
+    })
+
+    await render(`
+      <main>
+        <OwnerAnalytics
+          slug="nonna-pia"
+          currency="usd"
+          :ui="{ rangeDays: '{days}d', reportLoading: 'Loading', reportError: 'Error', reportRetry: 'Retry', revenue: 'Revenue {days}d', orders: 'Orders {days}d', avgOrder: 'Avg', repeat: 'Repeat', savedComm: 'Saved', topDishes: 'Top dishes', dishesEmpty: 'No dishes', unitsSold: '{count} sold', approval: '{percent}%', peakHours: 'Peak hours', peakEmpty: 'No hours' }"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="analytics-busiest-tip"]')), 'busiest hour tip')
+    expect(document.querySelector('[data-testid="analytics-busiest-tip"]')?.textContent).toContain('19:00')
+    expect(document.querySelector('[data-testid="analytics-busiest-tip"]')?.textContent).toContain('14')
+    expect(Boolean(document.querySelector('[data-testid="analytics-print-btn"]'))).toBe(true)
+  })
+
+  test('food profile displays selected count badge and 1-tap clear all button', async () => {
+    await render(`
+      <main>
+        <AccountFoodProfile
+          :dietary-tags="['vegan', 'halal']"
+          :allergens="['peanuts']"
+          :cuisines="['italian']"
+          status="ready"
+          :busy="false"
+          :saved="false"
+          :save-failed="false"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="food-profile-count"]')), 'food profile count')
+    expect(document.querySelector('[data-testid="food-profile-count"]')?.textContent).toContain('4 selected')
+    expect(Boolean(document.querySelector('[data-testid="food-profile-clear"]'))).toBe(true)
+  })
+
+  test('place claim confirmation offers 1-tap copy reference button', async () => {
+    await render(`
+      <main>
+        <PlaceClaimCard
+          notPartnerBody="Unclaimed"
+          claimBody="Claim this listing"
+          :claim="{ open: true, intent: 'claim_orders', role: 'owner', name: 'Nonna', email: 'owner@nonna.test', phone: '', website: '', message: '', error: '', busy: false, sent: true, referenceCode: 'CLM-2026-42', verificationSent: true }"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="claim-copy-ref"]')), 'copy ref button')
+    expect(words()).toContain('CLM-2026-42')
+    expect(document.querySelector('[data-testid="claim-copy-ref"]')?.textContent).toContain('Copy reference')
+  })
+
+  test('marketplace delivery issues filters by issue type and search text', async () => {
+    await render(`
+      <main>
+        <MarketplaceDeliveryIssues
+          :handovers="[{ orderId: 101, round: 1, businessName: 'Nonna Pia' }]"
+          :issues="[
+            { stopId: 1, orderId: 202, type: 'pickup', source: 'stop', businessName: 'Marisol Cocina', courierName: 'Alex', marketName: 'LA', reason: 'Kitchen closed', reportedAt: '2026-12-29T18:00:00Z', canRetry: true, canReopen: false, canCancel: true, retrying: false, paymentState: null },
+            { stopId: 2, orderId: 303, type: 'dropoff', source: 'stop', businessName: 'Oma Berta', courierName: 'Sam', marketName: 'NRW', reason: 'No bell', reportedAt: '2026-12-29T18:10:00Z', canRetry: false, canReopen: true, canCancel: true, retrying: false, paymentState: null }
+          ]"
+          :can-recover="true"
+          :refreshing="false"
+          :working="false"
+          :labels="{ numberLocale: 'en', orderReference: 'Order #{id}', assignmentReleased: 'Released', pickupFailed: 'Pickup failed', dropoffFailed: 'Drop-off failed', reopenDispatch: 'Reopen', retryPickup: 'Retry', dispatchReplacement: 'Replace' }"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="delivery-issues-total"]')), 'delivery issues total')
+    expect(document.querySelector('[data-testid="delivery-issues-total"]')?.textContent?.trim()).toBe('3')
+
+    press(/Failed pickups/)
+    await settle()
+    expect(words()).toContain('Marisol Cocina')
+    expect(words()).not.toContain('Oma Berta')
+
+    press(/All \(3\)/)
+    await settle()
+    const searchInput = document.querySelector<HTMLInputElement>('[data-testid="delivery-issues-search"]')!
+    searchInput.value = '303'
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    expect(words()).toContain('Oma Berta')
+    expect(words()).not.toContain('Marisol Cocina')
+  })
+})

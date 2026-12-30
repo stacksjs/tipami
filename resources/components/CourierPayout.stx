@@ -91,11 +91,17 @@ onDestroy(() => {
 </script>
 
 <section :if="payoutStatus() && payoutStatus()?.state !== 'disabled'" class="mt-5 p-5 rounded-2xl web-bg-paper-raised web-bordered-panel" aria-labelledby="courier-payout-title">
-  <h2 id="courier-payout-title" class="font-semibold text-[17px]">{{ t('courier_payout.title') }}</h2>
+  <div class="flex flex-wrap gap-2 items-center justify-between">
+    <h2 id="courier-payout-title" class="font-semibold text-[17px]">{{ t('courier_payout.title') }}</h2>
+    <span :if="payoutStatus()?.state === 'ready'" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink" data-testid="courier-payout-badge">{{ t('user_stories.payout_badge_ready') }}</span>
+    <span :if="payoutStatus()?.state === 'onboarding'" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-accent-soft web-text-accent" data-testid="courier-payout-badge">{{ t('user_stories.payout_badge_action') }}</span>
+    <span :if="payoutStatus()?.state === 'new'" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-paper-sunken web-text-ink-soft" data-testid="courier-payout-badge">{{ t('user_stories.payout_badge_new') }}</span>
+  </div>
   <p :if="payoutStatus()?.state === 'new'" role="status" class="mt-2 text-sm">{{ t('courier_payout.new') }}</p>
   <p :if="payoutStatus()?.state === 'onboarding'" role="status" class="mt-2 text-sm">{{ t('courier_payout.onboarding') }}</p>
   <p :if="payoutStatus()?.state === 'ready'" role="status" class="mt-2 text-sm">{{ t('courier_payout.ready') }}</p>
   <p :if="payoutStatus()?.state === 'unavailable'" role="status" class="mt-2 text-sm">{{ t('courier_payout.unavailable') }}</p>
+  <p :if="payoutStatus()?.state === 'new' || payoutStatus()?.state === 'onboarding'" class="mt-2 text-[13px] web-text-ink-soft" data-testid="courier-payout-checklist">{{ t('user_stories.payout_what_needed') }}</p>
   <p :if="payoutError()" role="alert" class="mt-2 text-sm">{{ payoutError() }}</p>
   <div class="flex flex-wrap gap-3 mt-3">
     <button :if="payoutStatus()?.state === 'new' || payoutStatus()?.state === 'onboarding'" type="button" :disabled="payoutWorking()" @click="openCourierStripe()" class="px-4 min-h-11 storefront-cta">

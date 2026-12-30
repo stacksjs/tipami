@@ -13,7 +13,11 @@
 import { courierHandoverStrings } from '../../app/Actions/Locale/delivery-strings'
 import { t } from '../../app/Actions/Locale/translate'
 
-const clientStrings = JSON.stringify(courierHandoverStrings())
+const clientStrings = JSON.stringify({
+  ...courierHandoverStrings(),
+  'user_stories.courier_quick_bell': t('user_stories.courier_quick_bell'),
+  'user_stories.courier_quick_entrance': t('user_stories.courier_quick_entrance'),
+})
 </script>
 
 <template>
@@ -160,6 +164,8 @@ function quickReplies() {
   return [
     { key: 'on_my_way', text: say('order_messages.quick_on_my_way', 'On my way') },
     { key: 'outside', text: say('order_messages.quick_outside', 'I\'m outside') },
+    { key: 'bell', text: say('user_stories.courier_quick_bell', 'Ringing your bell now') },
+    { key: 'entrance', text: say('user_stories.courier_quick_entrance', 'Waiting at the main entrance') },
     { key: 'left', text: say('order_messages.quick_left', 'I left it at your door') },
   ]
 }
