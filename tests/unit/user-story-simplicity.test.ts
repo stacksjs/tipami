@@ -433,3 +433,90 @@ describe('round 4 user story upgrades', () => {
     expect(words()).not.toContain('Old Cafe')
   })
 })
+
+describe('round 5 user story upgrades', () => {
+  test('community Q&A offers 1-tap popular question chips for signed-in diners', async () => {
+    const account = signedIn()
+    answers((url) => {
+      if (url === '/api/me')
+        return Response.json({ data: account })
+      if (url.startsWith('/api/businesses/bella-roma/questions'))
+        return Response.json({ data: { questions: [], total: 0, nextOffset: null } })
+      return undefined
+    })
+
+    await render('<main><PlaceCommunity slug="bella-roma" name="Bella Roma" /></main>')
+    await until(() => Boolean(document.querySelector('[data-testid="community-quick-questions"]')), 'quick question chips')
+    press(/Is there outdoor patio seating\?/)
+    await settle()
+    const input = document.querySelector<HTMLInputElement>('input[id$="community-question"], #community-question')!
+    expect(input.value).toBe('Is there outdoor patio seating?')
+  })
+
+  test('discover filter panel shows live active filter count badge', async () => {
+    await render(`
+      <main>
+        <DiscoverFilterPanel
+          :cuisineFilters="[{ value: 'italian', label: 'Italian', count: 5 }]"
+          :cuisines="['italian']"
+          :priceHistogram="[]"
+          averagePrice="$$"
+          :maxPrice="2"
+          :minRating="4.5"
+          :dietary="[]"
+          :maxEta="0"
+          :total="12"
+          currency="$"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="discover-active-filters"]')), 'active filter badge')
+    expect(document.querySelector('[data-testid="discover-active-filters"]')?.textContent).toContain('3 active')
+  })
+
+  test('search hub displays a helpful no-instant-matches card with clear button', async () => {
+    const calls = answers((url) => {
+      if (url.startsWith('/api/discover/search-hub'))
+        return Response.json({ data: { orderAgain: [], dishesYoullLove: [], topCategories: [] } })
+      if (url.startsWith('/api/search/typeahead'))
+        return Response.json({ data: { places: [], dishes: [] } })
+      return undefined
+    })
+
+    await page('search.stx')
+    const input = document.querySelector<HTMLInputElement>('[data-testid="search-hub-input"]')!
+    input.value = 'zzznomatch'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await until(() => calls.some(call => call.url.startsWith('/api/search/typeahead')), 'typeahead fetch')
+    await until(() => Boolean(document.querySelector('[data-testid="search-hub-no-instant"]')), 'no instant matches card')
+    expect(words()).toContain('No instant matches yet')
+
+    document.querySelector<HTMLButtonElement>('[data-testid="search-hub-no-instant"] button')?.click()
+    await until(() => input.value === '', 'cleared search input')
+    expect(input.value).toBe('')
+  })
+
+  test('password reset displays live length and match checklist as user types', async () => {
+    answers((url) => {
+      if (url === '/password/verify-token')
+        return Response.json({ ok: true })
+      return undefined
+    })
+
+    await page('reset-password.stx', '/reset-password#token=abc123&email=owner%40tipami.test')
+    await until(() => Boolean(document.querySelector('input[name="password"]')), 'reset password form')
+    const checks = () => Array.from(document.querySelectorAll('[data-testid="password-live-checks"] li')).map(li => li.className)
+    expect(checks()[0]).not.toContain('web-text-mint-ink')
+    expect(checks()[1]).not.toContain('web-text-mint-ink')
+
+    const pw = document.querySelector<HTMLInputElement>('input[name="password"]')!
+    const rep = document.querySelector<HTMLInputElement>('input[name="password_confirmation"]')!
+    pw.value = 'FreshKitchen2026!'
+    pw.dispatchEvent(new Event('input', { bubbles: true }))
+    rep.value = 'FreshKitchen2026!'
+    rep.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    expect(checks()[0]).toContain('web-text-mint-ink')
+    expect(checks()[1]).toContain('web-text-mint-ink')
+  })
+})

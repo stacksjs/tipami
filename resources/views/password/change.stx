@@ -111,6 +111,21 @@ const clientStrings = JSON.stringify({
               >
             </label>
 
+            <ul class="space-y-1.5 text-[13px]" data-testid="password-live-checks">
+              <li class="flex gap-2 items-center" :class="meetsLength() ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'">
+                <i class="h-4 w-4" :class="meetsLength() ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'" aria-hidden="true"></i>
+                <span>{{ t('user_stories.password_check_length') }}</span>
+              </li>
+              <li class="flex gap-2 items-center" :class="differsFromCurrent() ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'">
+                <i class="h-4 w-4" :class="differsFromCurrent() ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'" aria-hidden="true"></i>
+                <span>{{ t('user_stories.password_check_different') }}</span>
+              </li>
+              <li class="flex gap-2 items-center" :class="passwordsMatch() ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'">
+                <i class="h-4 w-4" :class="passwordsMatch() ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'" aria-hidden="true"></i>
+                <span>{{ t('user_stories.password_check_match') }}</span>
+              </li>
+            </ul>
+
             <p :if="error()" role="alert" class="font-medium text-[14px] web-text-accent">{{ error() }}</p>
             <button type="submit" :disabled="busy()" class="w-full storefront-cta">
               {{ busy() ? say('account.one_moment', 'One moment…') : say('password_reset.save', 'Save the password') }}
@@ -143,6 +158,9 @@ const clientStrings = JSON.stringify({
       const showPassword = state(false)
       const error = state('')
       const busy = state(false)
+      const meetsLength = derived(() => [...password()].length >= 8)
+      const differsFromCurrent = derived(() => password().length > 0 && password() !== current())
+      const passwordsMatch = derived(() => password().length > 0 && password() === repeated())
 
       const signedInLabel = derived(() => say('password_change.signed_in_as', 'Signed in as {email}.').replace('{email}', email()))
 
