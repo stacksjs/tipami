@@ -81,21 +81,33 @@ const includeMerchantStyles = true
           <fieldset :disabled="working()" class="grid gap-4 min-w-0">
             <label>
               {{ t('menu_item.name') }}
-              <input :value="draft().name" @input="edit('name', $event.target.value)" type="text" maxlength="100" required>
+              <input :value="draft().name" @input="edit('name', $event.target.value)" type="text" maxlength="100" placeholder="{{ t('simple_ops.item_name_placeholder') }}" required>
             </label>
             <label>
               {{ t('menu_item.description') }}
-              <textarea :value="draft().description" @input="edit('description', $event.target.value)" maxlength="500" rows="3"></textarea>
+              <textarea :value="draft().description" @input="edit('description', $event.target.value)" maxlength="500" rows="3" placeholder="{{ t('simple_ops.item_desc_placeholder') }}"></textarea>
             </label>
             <div class="grid gap-4 sm:grid-cols-2">
               <label>
                 <span>{{ t('menu_item.price') }} ({{ view()?.business.currency.toUpperCase() }})</span>
-                <input :value="draft().price" @input="edit('price', $event.target.value)" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" required>
+                <input :value="draft().price" @input="edit('price', $event.target.value)" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" placeholder="{{ t('simple_ops.item_price_placeholder') }}" required>
               </label>
-              <label>
-                {{ t('menu_item.prep') }}
-                <input :value="draft().prepMinutes" @input="edit('prepMinutes', $event.target.value)" type="number" inputmode="numeric" min="1" max="240" step="1" required>
-              </label>
+              <div>
+                <label>
+                  {{ t('menu_item.prep') }}
+                  <input :value="draft().prepMinutes" @input="edit('prepMinutes', $event.target.value)" type="number" inputmode="numeric" min="1" max="240" step="1" required>
+                </label>
+                <div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label="{{ t('simple_ops.item_prep_quick_label') }}" data-testid="menu-item-prep-presets">
+                  <button
+                    :for="mins in prepPresets"
+                    :key="mins"
+                    type="button"
+                    class="!px-3 !min-h-9 text-[12px] pill"
+                    :aria-pressed="String(draft().prepMinutes) === String(mins) ? 'true' : 'false'"
+                    @click="edit('prepMinutes', String(mins))"
+                  >{{ mins }} min</button>
+                </div>
+              </div>
             </div>
             <label>
               <span id="menu-item-section-label">{{ t('menu_item.section') }}</span>
@@ -156,7 +168,8 @@ const requestId = crypto.randomUUID()
 const itemId = state(query.get('item'))
 const editing = derived(() => itemId() !== null)
 const endpoint = '/api/manage/' + encoded + '/items'
-const blankDraft = { name: '', description: '', price: '', prepMinutes: '', section: '', newSection: '' }
+const prepPresets = [5, 10, 15, 20, 30]
+const blankDraft = { name: '', description: '', price: '', prepMinutes: '15', section: '', newSection: '' }
 const draft = state(blankDraft)
 const original = state(blankDraft)
 const dirty = derived(() => JSON.stringify(draft()) !== JSON.stringify(original()))

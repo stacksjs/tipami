@@ -5,7 +5,24 @@ const pageTitle = t('menu_options.title')
 const pageDescription = t('menu_options.empty')
 const canonicalPath = '/menu-options'
 const editorLocale = currentLocale()
-defineClientPayload({ editorLocale })
+const optionTemplates = {
+  sizeName: t('simple_ops.options_tpl_size_name'),
+  sizeSmall: t('simple_ops.options_tpl_size_small'),
+  sizeMedium: t('simple_ops.options_tpl_size_medium'),
+  sizeLarge: t('simple_ops.options_tpl_size_large'),
+  extrasName: t('simple_ops.options_tpl_extras_name'),
+  extrasCheese: t('simple_ops.options_tpl_extras_cheese'),
+  extrasSauce: t('simple_ops.options_tpl_extras_sauce'),
+  spiceName: t('simple_ops.options_tpl_spice_name'),
+  spiceMild: t('simple_ops.options_tpl_spice_mild'),
+  spiceMedium: t('simple_ops.options_tpl_spice_medium'),
+  spiceHot: t('simple_ops.options_tpl_spice_hot'),
+  summaryExactOne: t('simple_ops.options_summary_exact_one'),
+  summaryRequiredRange: t('simple_ops.options_summary_required_range', { min: '{min}', max: '{max}' }),
+  summaryOptionalOne: t('simple_ops.options_summary_optional_one'),
+  summaryOptionalMany: t('simple_ops.options_summary_optional_many', { max: '{max}' }),
+}
+defineClientPayload({ editorLocale, optionTemplates })
 // The floor plan, owner figures and menu editors live in merchant.css.
 const includeMerchantStyles = true
 </script>
@@ -46,6 +63,16 @@ const includeMerchantStyles = true
             <h2 class="font-semibold text-base">{{ group.name || t('menu_options.new_group') }}</h2>
             <button type="button" @click="removeGroup(groupIndex)" :disabled="saving()" class="min-h-11 text-sm underline underline-offset-4">{{ t('menu_options.remove_group') }}</button>
           </div>
+          <div class="mt-3" data-testid="option-rule-presets">
+            <p class="font-medium text-xs menu-options-muted">{{ t('simple_ops.options_rule_label') }}</p>
+            <div class="flex flex-wrap gap-2 mt-1.5">
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="Number(group.min) === 1 && Number(group.max) === 1 ? 'true' : 'false'" :disabled="saving()" @click="applyGroupRule(groupIndex, 1, 1)">{{ t('simple_ops.options_rule_pick_one') }}</button>
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="Number(group.min) === 0 && Number(group.max) === 5 ? 'true' : 'false'" :disabled="saving()" @click="applyGroupRule(groupIndex, 0, 5)">{{ t('simple_ops.options_rule_optional_extras') }}</button>
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="Number(group.min) === 0 && Number(group.max) === 3 ? 'true' : 'false'" :disabled="saving()" @click="applyGroupRule(groupIndex, 0, 3)">{{ t('simple_ops.options_rule_up_to_three') }}</button>
+            </div>
+            <p class="mt-1.5 text-xs menu-options-muted">{{ groupRuleSummary(group) }}</p>
+          </div>
+
           <div class="grid gap-3 sm:grid-cols-2 mt-3">
             <label class="grid gap-1 text-sm">
               {{ t('menu_options.group_name') }}
@@ -97,6 +124,15 @@ const includeMerchantStyles = true
           </fieldset>
           <button type="button" @click="addOption(groupIndex)" :disabled="saving() || group.options.length >= 50" class="mt-4 storefront-cta-small storefront-secondary">{{ t('menu_options.add_choice') }}</button>
         </article>
+
+        <div class="mt-5 p-4 rounded-2xl menu-options-panel" data-testid="option-group-templates">
+          <p class="font-medium text-xs menu-options-muted">{{ t('simple_ops.options_quick_add_label') }}</p>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :disabled="saving() || groups().length >= 40" @click="addPresetGroup('size')">{{ t('simple_ops.options_tpl_size') }}</button>
+            <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :disabled="saving() || groups().length >= 40" @click="addPresetGroup('extras')">{{ t('simple_ops.options_tpl_extras') }}</button>
+            <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :disabled="saving() || groups().length >= 40" @click="addPresetGroup('spice')">{{ t('simple_ops.options_tpl_spice') }}</button>
+          </div>
+        </div>
 
         <div class="flex flex-wrap gap-3 items-center mt-5">
           <button type="button" @click="addGroup()" :disabled="saving() || groups().length >= 40" class="storefront-secondary">{{ t('menu_options.add_group') }}</button>
@@ -214,6 +250,72 @@ function changeGroups(value: EditedGroup[]) {
 
 function addGroup() {
   changeGroups([...groups(), { key: crypto.randomUUID(), name: '', description: '', min: '0', max: '1', allowsQuantity: false, options: [newOption()] }])
+}
+
+function addPresetGroup(kind: 'size' | 'extras' | 'spice') {
+  const makeOption = (name: string, price: string, selected = false): EditedOption => ({
+    key: crypto.randomUUID(), name, price, available: true, selected,
+  })
+  if (kind === 'size') {
+    changeGroups([...groups(), {
+      key: crypto.randomUUID(),
+      name: optionTemplates.sizeName,
+      description: '',
+      min: '1',
+      max: '1',
+      allowsQuantity: false,
+      options: [
+        makeOption(optionTemplates.sizeSmall, '0.00'),
+        makeOption(optionTemplates.sizeMedium, '2.00', true),
+        makeOption(optionTemplates.sizeLarge, '4.00'),
+      ],
+    }])
+    return
+  }
+  if (kind === 'extras') {
+    changeGroups([...groups(), {
+      key: crypto.randomUUID(),
+      name: optionTemplates.extrasName,
+      description: '',
+      min: '0',
+      max: '5',
+      allowsQuantity: false,
+      options: [
+        makeOption(optionTemplates.extrasCheese, '1.50'),
+        makeOption(optionTemplates.extrasSauce, '1.00'),
+      ],
+    }])
+    return
+  }
+  changeGroups([...groups(), {
+    key: crypto.randomUUID(),
+    name: optionTemplates.spiceName,
+    description: '',
+    min: '1',
+    max: '1',
+    allowsQuantity: false,
+    options: [
+      makeOption(optionTemplates.spiceMild, '0.00', true),
+      makeOption(optionTemplates.spiceMedium, '0.00'),
+      makeOption(optionTemplates.spiceHot, '0.00'),
+    ],
+  }])
+}
+
+function applyGroupRule(index: number, min: number, max: number) {
+  changeGroups(groups().map((group, position) => position === index ? { ...group, min: String(min), max: String(max) } : group))
+}
+
+function groupRuleSummary(group: EditedGroup): string {
+  const min = Math.max(0, Number(group.min) || 0)
+  const max = Math.max(1, Number(group.max) || 1)
+  if (min === 1 && max === 1)
+    return optionTemplates.summaryExactOne
+  if (min > 0)
+    return optionTemplates.summaryRequiredRange.replace('{min}', String(min)).replace('{max}', String(max))
+  if (max === 1)
+    return optionTemplates.summaryOptionalOne
+  return optionTemplates.summaryOptionalMany.replace('{max}', String(max))
 }
 
 function removeGroup(index: number) {

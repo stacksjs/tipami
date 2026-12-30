@@ -453,7 +453,8 @@ effect(() => {
     {{-- Thermal printer --}}
     <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.printer_title') }}</h2>
-      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.printer_hint') }}</p>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('simple_ops.printer_optional_note') }}</p>
+      <p class="mt-1 text-[12px] web-text-ink-soft">{{ t('merchant_growth.printer_hint') }}</p>
       <p :if="printerFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-3 text-[13px]">
         <span>{{ t('merchant_growth.printer_load_failed') }}</span>
         <button type="button" class="storefront-cta-small storefront-secondary" @click="loadPrinter()">{{ t('common.retry') }}</button>

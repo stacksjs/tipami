@@ -113,6 +113,10 @@ const clientStrings = JSON.stringify({
   'studio.tab_menu': t('studio.tab_menu'),
   'table_management.total_tables': t('table_management.total_tables'),
   'merchant_tabs.title': t('merchant_tabs.title'),
+  'simple_ops.hours_copying': t('simple_ops.hours_copying'),
+  'simple_ops.hours_copied_weekdays': t('simple_ops.hours_copied_weekdays'),
+  'simple_ops.hours_copied_all': t('simple_ops.hours_copied_all'),
+  'simple_ops.hours_copy_failed': t('simple_ops.hours_copy_failed'),
 })
 
 const farmPanelLabels = {
@@ -245,12 +249,24 @@ const includeMerchantStyles = true
               >{{ place.name }}</a>
             </div>
 
-            <div class="flex flex-wrap gap-2 text-[13px]">
+            <div class="flex flex-wrap gap-2 text-[13px]" aria-label="{{ t('simple_ops.manage_jump_label') }}">
               <a :href="localPath('/kitchen?business=' + (view()?.business?.slug || ''))" class="storefront-cta storefront-cta-small">
                 <i class="h-4 w-4 i-hugeicons-chef-hat" aria-hidden="true"></i>
                 <span :if="!season()">{{ t('kitchen.orders') }}</span>
                 <span :if="season()">{{ t('manage.orders_and_boxes') }}</span>
                 {{ (view()?.counts?.openOrders ?? 0) > 0 ? ' (' + (view()?.counts?.openOrders ?? 0) + ')' : '' }}
+              </a>
+              <a href="#manage-menu" class="storefront-cta-small storefront-secondary">
+                <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+                {{ t('simple_ops.manage_jump_menu') }}
+              </a>
+              <a href="#opening-hours" class="storefront-cta-small storefront-secondary">
+                <i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>
+                {{ t('simple_ops.manage_jump_hours') }}
+              </a>
+              <a href="#ordering-options" class="storefront-cta-small storefront-secondary">
+                <i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
+                {{ t('simple_ops.manage_jump_ordering') }}
               </a>
               <a :if="view()?.business?.type === 'home_kitchen'" href="#home-kitchen-studio" class="storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
@@ -262,7 +278,7 @@ const includeMerchantStyles = true
               </a>
               <a :if="view()?.business?.offersDineIn" href="#table-setup" class="storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-grid-table" aria-hidden="true"></i>
-                {{ t('table_management.title') }}
+                {{ t('simple_ops.manage_jump_tables') }}
               </a>
               <a :if="view()?.business?.offersDineIn" :href="localPath('/codes/' + (view()?.business?.slug || ''))" class="storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-qr-code" aria-hidden="true"></i>
@@ -273,12 +289,47 @@ const includeMerchantStyles = true
               <a :href="localPath('/earnings?party=business:' + (view()?.business?.id || ''))" class="storefront-cta-small storefront-secondary">{{ t('earnings.title') }}</a>
               <a href="#owner-dashboard" class="storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-analytics-up" aria-hidden="true"></i>
-                {{ t('tipami_features.dash_title') }}
+                {{ t('simple_ops.manage_jump_growth') }}
               </a>
             </div>
           </div>
 
-          <MerchantOwnerDashboard :slug="slug()" :currency="view()?.business?.currency || 'usd'" />
+          <section
+            :if="setupStepsPending()"
+            x-cloak
+            data-testid="merchant-setup-checklist"
+            aria-labelledby="merchant-setup-checklist-title"
+            class="mt-6 p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-selected"
+          >
+            <h2 id="merchant-setup-checklist-title" class="font-semibold text-[16px]">{{ t('simple_ops.manage_checklist_title') }}</h2>
+            <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('simple_ops.manage_checklist_hint') }}</p>
+            <ul class="mt-4 space-y-2">
+              <li class="flex flex-wrap gap-3 items-center justify-between p-3 rounded-xl web-bg-paper web-bordered-panel">
+                <span class="flex gap-2.5 items-center text-[14px]">
+                  <i class="h-5 w-5" :class="hasActiveDishes() ? 'i-hugeicons-checkmark-circle-02 web-text-mint-ink' : 'i-hugeicons-circle web-text-ink-soft'" aria-hidden="true"></i>
+                  <span :class="hasActiveDishes() ? 'line-through web-text-ink-soft' : 'font-medium'">{{ t('simple_ops.manage_checklist_menu') }}</span>
+                </span>
+                <a :if="!hasActiveDishes()" :href="menuItemPath()" class="storefront-cta storefront-cta-small">{{ t('simple_ops.manage_checklist_menu_cta') }}</a>
+                <span :if="hasActiveDishes()" class="font-semibold text-[12px] web-text-mint-ink">{{ t('simple_ops.manage_checklist_done') }}</span>
+              </li>
+              <li class="flex flex-wrap gap-3 items-center justify-between p-3 rounded-xl web-bg-paper web-bordered-panel">
+                <span class="flex gap-2.5 items-center text-[14px]">
+                  <i class="h-5 w-5" :class="hasOpenHours() ? 'i-hugeicons-checkmark-circle-02 web-text-mint-ink' : 'i-hugeicons-circle web-text-ink-soft'" aria-hidden="true"></i>
+                  <span :class="hasOpenHours() ? 'line-through web-text-ink-soft' : 'font-medium'">{{ t('simple_ops.manage_checklist_hours') }}</span>
+                </span>
+                <a :if="!hasOpenHours()" href="#opening-hours" class="storefront-cta-small storefront-secondary">{{ t('simple_ops.manage_checklist_hours_cta') }}</a>
+                <span :if="hasOpenHours()" class="font-semibold text-[12px] web-text-mint-ink">{{ t('simple_ops.manage_checklist_done') }}</span>
+              </li>
+              <li class="flex flex-wrap gap-3 items-center justify-between p-3 rounded-xl web-bg-paper web-bordered-panel">
+                <span class="flex gap-2.5 items-center text-[14px]">
+                  <i class="h-5 w-5" :class="hasOrderingMode() ? 'i-hugeicons-checkmark-circle-02 web-text-mint-ink' : 'i-hugeicons-circle web-text-ink-soft'" aria-hidden="true"></i>
+                  <span :class="hasOrderingMode() ? 'line-through web-text-ink-soft' : 'font-medium'">{{ t('simple_ops.manage_checklist_ordering') }}</span>
+                </span>
+                <a :if="!hasOrderingMode()" href="#ordering-options" class="storefront-cta-small storefront-secondary">{{ t('simple_ops.manage_checklist_ordering_cta') }}</a>
+                <span :if="hasOrderingMode()" class="font-semibold text-[12px] web-text-mint-ink">{{ t('simple_ops.manage_checklist_done') }}</span>
+              </li>
+            </ul>
+          </section>
 
           <div :if="view()?.business?.type === 'home_kitchen'">
             <HomeKitchenControls
@@ -337,11 +388,40 @@ const includeMerchantStyles = true
             </div>
 
             <p :if="!activeItems().length" class="mt-4 text-sm web-text-ink-soft">{{ t('menu_item.empty') }}</p>
+            <div :if="activeItems().length > 0" class="flex flex-wrap gap-2 items-center justify-between mt-4" data-testid="manage-menu-controls">
+              <label class="flex flex-1 gap-2 items-center px-3.5 py-2 min-w-[200px] rounded-full web-bg-paper web-bordered-panel">
+                <i class="shrink-0 h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
+                <span class="sr-only">{{ t('simple_ops.menu_search_label') }}</span>
+                <input
+                  type="search"
+                  :value="menuQuery()"
+                  @input="menuQuery.set($event.target.value)"
+                  placeholder="{{ t('simple_ops.menu_search_placeholder') }}"
+                  class="min-w-0 w-full text-[14px] bg-transparent outline-none"
+                >
+              </label>
+              <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ t('simple_ops.menu_search_label') }}">
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'all' ? 'true' : 'false'" @click="menuFilter.set('all')">
+                  {{ t('simple_ops.menu_filter_all') }} ({{ activeItems().length }})
+                </button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'available' ? 'true' : 'false'" @click="menuFilter.set('available')">
+                  {{ t('simple_ops.menu_filter_available') }}
+                </button>
+                <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'sold_out' ? 'true' : 'false'" @click="menuFilter.set('sold_out')">
+                  {{ t('simple_ops.menu_filter_sold_out') }} ({{ view().counts.unavailable }})
+                </button>
+              </div>
+            </div>
+            <p :if="activeItems().length > 0" class="mt-2 text-[12px] web-text-ink-soft">{{ t('simple_ops.menu_price_enter_hint') }}</p>
+            <p :if="activeItems().length > 0 && filteredMenuItems().length === 0" x-cloak class="mt-4 text-sm web-text-ink-soft">{{ t('simple_ops.menu_filter_empty') }}</p>
             <div class="mt-4 space-y-2">
-              <div :for="item in activeItems()" :key="item.id" x-cloak class="p-1.5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+              <div :for="item in filteredMenuItems()" :key="item.id" x-cloak class="p-1.5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
                 <div class="flex flex-wrap gap-4 items-center p-4 rounded-[calc(1.25rem-0.375rem)]">
-                  <div class="flex-1 min-w-[200px]" :class="item.isAvailable ? '' : 'opacity-50'">
-                    <p class="font-medium text-[15px]">{{ item.name }}</p>
+                  <div class="flex-1 min-w-[200px]" :class="item.isAvailable ? '' : 'opacity-65'">
+                    <p class="flex flex-wrap gap-2 items-center font-medium text-[15px]">
+                      <span>{{ item.name }}</span>
+                      <span :if="!item.isAvailable" class="px-2 py-0.5 font-semibold text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ t('simple_ops.menu_sold_out_badge') }}</span>
+                    </p>
                     <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ item.section }}</p>
                   </div>
 
@@ -357,6 +437,7 @@ const includeMerchantStyles = true
                       :aria-invalid="menuEdits()[item.id]?.invalid || undefined"
                       :aria-describedby="menuEdits()[item.id]?.error ? 'menu-item-error-' + item.id : undefined"
                       @input="editItemPrice(item, $event.target.value)"
+                      @keydown.enter.prevent="savePrice(item)"
                       class="px-3 py-1.5 w-24 tabular-nums text-[14px] rounded-full web-bg-paper web-bordered-panel"
                     >
                   </label>
@@ -452,12 +533,16 @@ const includeMerchantStyles = true
                       </fieldset>
                     </div>
 
-                    <div class="flex flex-wrap gap-x-4 gap-y-2 items-center mt-2">
+                    <div class="flex flex-wrap gap-x-3 gap-y-2 items-center mt-2">
                       <button :if="!day.isClosed" type="button" @click="addShift(day)"
                         class="storefront-cta-small storefront-secondary">{{ t('manage.hours_add') }}</button>
                       <button type="submit" :disabled="(day.recorded && !day.dirty) || Boolean(day.conflict)" class="storefront-cta storefront-cta-small">
                         {{ day.saving ? say('manage.hours_saving', 'Saving hours') : say('manage.hours_save', 'Save hours') }}
                       </button>
+                      <button type="button" :disabled="hoursCopying() || Boolean(day.conflict)" @click="copyHoursTo(day, 'weekdays')"
+                        class="storefront-cta-small storefront-secondary">{{ t('simple_ops.hours_copy_weekdays') }}</button>
+                      <button type="button" :disabled="hoursCopying() || Boolean(day.conflict)" @click="copyHoursTo(day, 'all')"
+                        class="storefront-cta-small storefront-secondary">{{ t('simple_ops.hours_copy_all') }}</button>
                       <span :if="day.saved" role="status" class="text-sm">{{ t('common.saved') }}</span>
                       <button :if="day.conflict" type="button" @click="loadSavedHours(day)"
                         class="storefront-cta-small storefront-secondary">{{ t('manage.hours_load_saved') }}</button>
@@ -467,6 +552,7 @@ const includeMerchantStyles = true
                 </form>
               </details>
             </div>
+            <p :if="hoursCopyNotice()" x-cloak role="status" class="mt-3 text-sm web-text-ink-soft" data-testid="hours-copy-notice">{{ hoursCopyNotice() }}</p>
           </section>
 
           <section id="ordering-options" class="mt-12 scroll-mt-24">
@@ -506,6 +592,8 @@ const includeMerchantStyles = true
 
           <ManageDinePayments :slug="slug()" :enabled="dineInManaged()" :lookup="paymentsLookup()" />
           <ManageStripeConnect :slug="slug()" :owner="ownsBusiness()" :resume="resumeConnect" />
+
+          <MerchantOwnerDashboard :slug="slug()" :currency="view()?.business?.currency || 'usd'" />
 
           <MerchantGrowthTools :slug="view().business.slug" :currency="view().business.currency" />
         </div>
@@ -587,6 +675,25 @@ const includeMerchantStyles = true
       const businessCurrency = derived(() => view()?.business.currency ?? 'usd')
       const activeItems = derived(() => (view()?.items ?? []).filter(item => !item.archived))
       const archivedItems = derived(() => (view()?.items ?? []).filter(item => item.archived))
+      const menuQuery = state('')
+      const menuFilter = state<'all' | 'available' | 'sold_out'>('all')
+      const filteredMenuItems = derived(() => {
+        const needle = menuQuery().trim().toLowerCase()
+        const filter = menuFilter()
+        return activeItems().filter((item) => {
+          if (filter === 'available' && !item.isAvailable)
+            return false
+          if (filter === 'sold_out' && item.isAvailable)
+            return false
+          if (!needle)
+            return true
+          return item.name.toLowerCase().includes(needle) || String(item.section ?? '').toLowerCase().includes(needle)
+        })
+      })
+      const hasActiveDishes = derived(() => activeItems().length > 0)
+      const hasOpenHours = derived(() => hasRecordedHours() && openCookingDays().length > 0)
+      const hasOrderingMode = derived(() => Boolean(view()?.business.offersDelivery || view()?.business.offersPickup || view()?.business.offersDineIn))
+      const setupStepsPending = derived(() => Boolean(view()) && (!hasActiveDishes() || !hasOpenHours() || !hasOrderingMode()))
 
       function menuHoursPath() {
         return localPath('/menu-availability?business=' + encodeURIComponent(view()?.business.slug ?? ''))
@@ -799,6 +906,8 @@ const includeMerchantStyles = true
       let menuActive = true
       onDestroy(() => { menuActive = false })
       const hourDrafts = state<Record<number, HoursDraft>>({})
+      const hoursCopying = state(false)
+      const hoursCopyNotice = state('')
       const hasRecordedHours = derived(() => (view()?.hours ?? []).some(day => day.recorded))
       const hourDays = derived<EditableHoursDay[]>(() => (view()?.hours ?? []).map(day => ({
         ...day,
@@ -1287,6 +1396,49 @@ const includeMerchantStyles = true
         }
         catch {
           hourState(day, { saving: false, error: say('manage.hours_failed', 'Hours could not be saved. Try again.') })
+        }
+      }
+
+      async function copyHoursTo(sourceDay: EditableHoursDay, scope: 'weekdays' | 'all') {
+        if (hoursCopying() || !view())
+          return
+        const targets = scope === 'weekdays' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 0]
+        const intervals = sourceDay.isClosed ? [] : sourceDay.shifts.map(({ opensAt, closesAt }) => ({ opensAt, closesAt }))
+        hoursCopying.set(true)
+        hoursCopyNotice.set(say('simple_ops.hours_copying', 'Copying hours...'))
+        let failed = false
+        try {
+          for (const dayOfWeek of targets) {
+            const target = view()?.hours.find(entry => entry.dayOfWeek === dayOfWeek)
+            if (!target)
+              continue
+            const response = await send(`/api/manage/${encodeURIComponent(slug())}/hours`, {
+              dayOfWeek,
+              revision: target.revision,
+              isClosed: Boolean(sourceDay.isClosed),
+              intervals,
+            }).catch(() => null)
+            const body = response ? await response.json().catch(() => ({})) : {}
+            if (response?.ok && body?.data?.day) {
+              applySavedHours(body.data.day, true)
+            }
+            else {
+              failed = true
+              hourState({ dayOfWeek }, {
+                saving: false,
+                conflict: response?.status === 409 ? body.day : null,
+                error: say('manage.hours_failed', 'Hours could not be saved. Try again.'),
+              })
+            }
+          }
+          hoursCopyNotice.set(failed
+            ? say('simple_ops.hours_copy_failed', 'Some days could not be updated. Check any day marked with an error.')
+            : scope === 'weekdays'
+              ? say('simple_ops.hours_copied_weekdays', 'Copied these hours to Monday through Friday.')
+              : say('simple_ops.hours_copied_all', 'Copied these hours to every day of the week.'))
+        }
+        finally {
+          hoursCopying.set(false)
         }
       }
 

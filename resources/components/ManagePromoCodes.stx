@@ -38,6 +38,18 @@ function setPromoDraft(field: PromoDraftField, value: string) {
   promoDraft.set({ ...promoDraft(), [field]: value, error: '' })
 }
 
+function applyPromoTemplate(code: string, type: 'percentage' | 'fixed_amount', value: string, minimum: string) {
+  promoDraft.set({
+    ...promoDraft(),
+    code,
+    type,
+    value,
+    minimum,
+    perCustomer: '1',
+    error: '',
+  })
+}
+
 function centsOf(text: string) {
   const amount = Number(String(text).trim().replace(',', '.'))
   return Number.isFinite(amount) ? Math.round(amount * 100) : Number.NaN
@@ -111,6 +123,7 @@ effect(() => {
 <section id="promo-codes" class="mt-12 scroll-mt-24" aria-labelledby="promo-codes-title">
   <h2 id="promo-codes-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('promos.title') }}</h2>
   <p class="mt-2 max-w-[60ch] text-[14px] web-text-ink-soft">{{ t('promos.body') }}</p>
+  <p class="mt-1 max-w-[60ch] text-[13px] web-text-ink-soft">{{ t('simple_ops.promo_listed_hint') }}</p>
 
   <ul :if="promos().length" class="mt-4 space-y-2">
     <li :for="promo in promos()" :key="promo.id" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
@@ -131,7 +144,16 @@ effect(() => {
     </li>
   </ul>
 
-  <form class="grid gap-3 sm:grid-cols-2 mt-5 max-w-xl" @submit.prevent="addPromo()">
+  <div class="mt-5" data-testid="promo-templates">
+    <p class="font-medium text-[12px] web-text-ink-soft">{{ t('simple_ops.promo_templates_label') }}</p>
+    <div class="flex flex-wrap gap-2 mt-2">
+      <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPromoTemplate('WELCOME10', 'percentage', '10', '')">{{ t('simple_ops.promo_tpl_welcome') }}</button>
+      <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPromoTemplate('SAVE15', 'percentage', '15', '30')">{{ t('simple_ops.promo_tpl_save15') }}</button>
+      <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="applyPromoTemplate('FIVEOFF', 'fixed_amount', '5', '25')">{{ t('simple_ops.promo_tpl_fiveoff') }}</button>
+    </div>
+  </div>
+
+  <form class="grid gap-3 sm:grid-cols-2 mt-4 max-w-xl" @submit.prevent="addPromo()">
     <label class="block text-[13px]" for="promo-new-code">{{ t('promos.code') }}
       <input id="promo-new-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" :value="promoDraft().code" @input="setPromoDraft('code', $event.target.value)" class="mt-1 uppercase checkout-input">
     </label>
