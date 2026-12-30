@@ -30,9 +30,9 @@ function fakeHost(
 }
 
 describe('native card scanner integration (#227)', () => {
-  test('config/mobile.ts keeps cardScanner disabled while craft-native is pinned at 0.0.600 (craft-native/craft#690)', () => {
-    expect(mobileConfig.ios?.capabilities?.cardScanner).toBe(false)
-    expect(mobileConfig.android?.capabilities?.cardScanner).toBe(false)
+  test('config/mobile.ts enables cardScanner for both iOS and Android on craft-native >= 0.0.617', () => {
+    expect(mobileConfig.ios?.capabilities?.cardScanner).toBe(true)
+    expect(mobileConfig.android?.capabilities?.cardScanner).toBe(true)
   })
 
   test('degrades cleanly to unsupported when the native bridge is absent or reports unsupported', async () => {

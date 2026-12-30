@@ -127,10 +127,9 @@ const tipamiShell = {
     // A buyer shows the courier their door: a photo taken or chosen on the
     // device, sent from tracking (resources/native/Track.stx).
     camera: true,
-    // On-device camera card entry (#227) requires craft-native >= 0.0.605;
-    // held off while craft-native is pinned at 0.0.600 for Xcode 16.4
-    // (craft-native/craft#690).
-    cardScanner: false,
+    // On-device camera card entry (#227), shipped in craft-native >= 0.0.617
+    // with the Xcode 16.4 compiler guard fix (craft-native/craft#690).
+    cardScanner: true,
     filePicker: true,
     // An order on its way is a Live Activity, and a tap on it comes back in
     // as a `tipami://` link (resources/lib/order-activity.ts).
