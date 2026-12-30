@@ -157,6 +157,38 @@ effect(() => {
   composerOpen.set(false)
 })
 
+function applyBoxTemplate(kind: 'veggie' | 'family' | 'pantry') {
+  nameError.set('')
+  priceError.set('')
+  if (kind === 'veggie') {
+    draftName.set(L('farm_tpl_veggie', 'Weekly Veggie Box'))
+    draftPrice.set('34.00')
+    draftFeeds.set(L('farm_tpl_veggie_feeds', '2-3 people, 8 seasonal items'))
+    draftCadence.set('weekly')
+    draftDay.set(3)
+    draftDelivery.set(true)
+    draftDescription.set(L('farm_tpl_veggie_desc', 'Freshly harvested seasonal greens, roots, and herbs.'))
+  }
+  else if (kind === 'family') {
+    draftName.set(L('farm_tpl_family', 'Family Harvest Box'))
+    draftPrice.set('52.00')
+    draftFeeds.set(L('farm_tpl_family_feeds', '4-5 people, 12 seasonal items'))
+    draftCadence.set('weekly')
+    draftDay.set(5)
+    draftDelivery.set(true)
+    draftDescription.set(L('farm_tpl_family_desc', 'Generous weekly harvest share for a full family table.'))
+  }
+  else {
+    draftName.set(L('farm_tpl_pantry', 'Biweekly Pantry & Eggs'))
+    draftPrice.set('29.00')
+    draftFeeds.set(L('farm_tpl_pantry_feeds', '2-4 people, eggs & staples'))
+    draftCadence.set('biweekly')
+    draftDay.set(6)
+    draftDelivery.set(true)
+    draftDescription.set(L('farm_tpl_pantry_desc', 'Pasture eggs, sourdough, honey, and seasonal farm produce.'))
+  }
+}
+
 function submitPlan() {
   if (isSaving())
     return
@@ -394,6 +426,15 @@ function onTogglePlan(plan: any) {
     <p :if="okMsg()" role="status" class="mt-4 font-medium text-[13px] web-text-mint-ink" :text="okMsg()"></p>
 
     <form :if="composerOpen()" novalidate @submit.prevent="submitPlan()" class="mt-5 p-5 space-y-4 rounded-2xl web-bg-paper web-bordered-panel">
+      <div data-testid="farm-box-templates">
+        <p class="font-semibold text-[11.5px] tracking-[0.06em] uppercase web-text-ink-soft">{{ L('farm_tpl_label', 'Quick starter boxes (tap to fill)') }}</p>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="applyBoxTemplate('veggie')">{{ L('farm_tpl_veggie', 'Weekly Veggie Box') }}</button>
+          <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="applyBoxTemplate('family')">{{ L('farm_tpl_family', 'Family Harvest Box') }}</button>
+          <button type="button" class="!px-3 !min-h-9 text-[12.5px] pill" @click="applyBoxTemplate('pantry')">{{ L('farm_tpl_pantry', 'Biweekly Pantry & Eggs') }}</button>
+        </div>
+      </div>
+
       <div class="grid gap-3 sm:grid-cols-3">
         <label class="block font-medium text-[13px]">
           {{ L('box_name', 'Box name') }}

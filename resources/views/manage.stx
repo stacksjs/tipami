@@ -128,6 +128,16 @@ const farmPanelLabels = {
   paused_members: t('studio.paused_members'),
   packing_holds: t('studio.packing_holds'),
   held: t('studio.held'),
+  farm_tpl_label: t('user_stories.farm_tpl_label'),
+  farm_tpl_veggie: t('user_stories.farm_tpl_veggie'),
+  farm_tpl_family: t('user_stories.farm_tpl_family'),
+  farm_tpl_pantry: t('user_stories.farm_tpl_pantry'),
+  farm_tpl_veggie_feeds: t('user_stories.farm_tpl_veggie_feeds'),
+  farm_tpl_veggie_desc: t('user_stories.farm_tpl_veggie_desc'),
+  farm_tpl_family_feeds: t('user_stories.farm_tpl_family_feeds'),
+  farm_tpl_family_desc: t('user_stories.farm_tpl_family_desc'),
+  farm_tpl_pantry_feeds: t('user_stories.farm_tpl_pantry_feeds'),
+  farm_tpl_pantry_desc: t('user_stories.farm_tpl_pantry_desc'),
   all: t('studio.all'),
   csa_share_plans: t('studio.csa_share_plans'),
   new_box: t('studio.new_box'),
@@ -348,6 +358,8 @@ const includeMerchantStyles = true
               radiusLabel="{{ t('studio.delivery_radius') }}"
               studioLabel="{{ t('studio.home_kitchen_studio') }}"
               publicNeighborhoodLabel="{{ t('studio.public_neighborhood') }}"
+              summaryOpenLabel="{{ t('user_stories.hk_summary_open', { count: '{count}', days: '{days}', prep: '{prep}', radius: '{radius}' }) }}"
+              summaryClosedLabel="{{ t('user_stories.hk_summary_closed') }}"
               @toggleDay="toggleCookingDay($event)"
               @selectPrep="saveKitchenProfile({ prepTimeMinutes: $event })"
               @selectRadius="saveKitchenProfile({ deliveryRadiusMeters: $event })"

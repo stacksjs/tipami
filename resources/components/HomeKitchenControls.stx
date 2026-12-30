@@ -14,10 +14,12 @@ export const radiusLabel = $props.radiusLabel || 'Neighborhood delivery radius'
 export const studioLabel = $props.studioLabel || 'Home kitchen studio'
 export const publicAreaLabel = $props.publicAreaLabel || 'Public area'
 export const publicNeighborhoodLabel = $props.publicNeighborhoodLabel || 'Public neighborhood'
+export const summaryOpenLabel = $props.summaryOpenLabel || 'Open {count} days ({days}) · {prep} min prep · {radius} delivery'
+export const summaryClosedLabel = $props.summaryClosedLabel || 'No cooking days selected yet. Tap a day above to open your kitchen.'
 export const locale = $props.locale || 'en'
 export const testID = $props.testID || ''
 // The props the client script starts its reactive props from.
-defineClientPayload({ busy, city, cookingDaysHint, cookingDaysLabel, deliveryRadiusMeters, locale, notice, openDays, prepLabel, prepTimeMinutes, privacyBody, privacyTitle, publicAreaLabel, publicNeighborhoodLabel, radiusLabel, studioLabel })
+defineClientPayload({ busy, city, cookingDaysHint, cookingDaysLabel, deliveryRadiusMeters, locale, notice, openDays, prepLabel, prepTimeMinutes, privacyBody, privacyTitle, publicAreaLabel, publicNeighborhoodLabel, radiusLabel, studioLabel, summaryClosedLabel, summaryOpenLabel })
 </script>
 
 <script client>
@@ -39,6 +41,8 @@ const radiusHeading = useReactiveProp('radiusLabel', {{ radiusLabel }})
 const studioBadge = useReactiveProp('studioLabel', {{ studioLabel }})
 const publicAreaHeading = useReactiveProp('publicAreaLabel', {{ publicAreaLabel }})
 const publicHoodHeading = useReactiveProp('publicNeighborhoodLabel', {{ publicNeighborhoodLabel }})
+const summaryOpenCopy = useReactiveProp('summaryOpenLabel', {{ summaryOpenLabel }})
+const summaryClosedCopy = useReactiveProp('summaryClosedLabel', {{ summaryClosedLabel }})
 
 const dayLocale = useReactiveProp('locale', {{ locale }})
 /** Monday first, named in the reader's language. 5 January 2026 was a Monday. */
@@ -55,6 +59,20 @@ const radiusOptions = [
   { meters: 5000, label: '5 km' },
   { meters: 8000, label: '8 km' },
 ]
+
+const openDayChips = derived(() => dayChips().filter(day => isDayOpen(day.dayOfWeek)))
+const scheduleSummary = derived(() => {
+  const open = openDayChips()
+  if (!open.length)
+    return summaryClosedCopy()
+  const meters = Number(radiusMeters() || 3000)
+  const radiusLabelText = radiusOptions.find(opt => opt.meters === meters)?.label ?? `${(meters / 1000).toFixed(1)} km`
+  return summaryOpenCopy()
+    .replace('{count}', String(open.length))
+    .replace('{days}', open.map(day => day.short).join(', '))
+    .replace('{prep}', String(Number(prepMinutes() || 45)))
+    .replace('{radius}', radiusLabelText)
+})
 
 function isDayOpen(dayOfWeek: number): boolean {
   const list = activeDays()
@@ -227,5 +245,11 @@ function onSelectRadius(meters: number) {
         </div>
       </div>
     </div>
+
+    <p
+      class="mt-5 px-4 py-2.5 font-medium text-[13.5px] rounded-xl"
+      :class="openDayChips().length > 0 ? 'web-bg-paper web-bordered-panel web-text-ink' : 'web-bg-accent-soft web-text-accent'"
+      data-testid="home-kitchen-summary"
+    >{{ scheduleSummary() }}</p>
   </section>
 @endif

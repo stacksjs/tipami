@@ -4,6 +4,12 @@ import { t } from '../../app/Actions/Locale/translate'
 const soldOutStrings = JSON.stringify({
   'substitutions.failed': t('substitutions.failed'),
 })
+const soldOutQuickNotes = [
+  t('user_stories.sold_out_note_tonight'),
+  t('user_stories.sold_out_note_batch'),
+  t('user_stories.sold_out_note_recommend'),
+]
+defineClientPayload({ soldOutQuickNotes })
 </script>
 
 <script client lang="ts">
@@ -125,6 +131,18 @@ async function ask(): Promise<void> {
       <label class="grid gap-1 text-[13px]">{{ t('substitutions.note') }}
         <input type="text" maxlength="300" autocomplete="off" class="checkout-input" :value="note()" @input="note.set($event.target.value)">
       </label>
+      <div class="pt-1" data-testid="sold-out-quick-notes">
+        <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.sold_out_quick_label') }}</p>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <button
+            :for="phrase in soldOutQuickNotes"
+            :key="phrase"
+            type="button"
+            class="!px-3 !min-h-9 text-[12px] pill"
+            @click="note.set(phrase)"
+          >{{ phrase }}</button>
+        </div>
+      </div>
     </fieldset>
 
     <p :if="error()" role="alert" class="mt-3 text-[14px] web-text-accent">{{ error() }}</p>
