@@ -27,4 +27,25 @@ describe('GitHub Actions workflows', () => {
       .map(({ file, line, text }) => `${file}:${line} ${text}`)
     expect(unpinned).toEqual([])
   })
+
+  test('keep pantry action input versions aligned with the pinned action tag and buddy script', () => {
+    const buddy = readFileSync(join(workflows, '../../buddy'), 'utf8')
+    const buddyVersion = buddy.match(/PANTRY_VERSION="\$\{PANTRY_VERSION:-([^}]+)\}"/)?.[1]
+    expect(buddyVersion).toBeTruthy()
+
+    const mismatches: string[] = []
+    for (const file of readdirSync(workflows).filter(name => name.endsWith('.yml') || name.endsWith('.yaml'))) {
+      const lines = readFileSync(join(workflows, file), 'utf8').split('\n')
+      for (let i = 0; i < lines.length; i++) {
+        const tag = lines[i]!.match(/uses:\s*pantry-pm\/pantry\/packages\/action@[0-9a-f]{40} # v(\d[\w.-]*)/)?.[1]
+        if (!tag)
+          continue
+        const block = lines.slice(i + 1, i + 6).join('\n')
+        const inputVersion = block.match(/^\s*version:\s*['"]?([\d.]+)['"]?/m)?.[1]
+        if (inputVersion !== tag || inputVersion !== buddyVersion)
+          mismatches.push(`${file}:${i + 1} tag=${tag} input=${inputVersion ?? 'missing'} buddy=${buddyVersion}`)
+      }
+    }
+    expect(mismatches).toEqual([])
+  })
 })
