@@ -5,7 +5,7 @@ import type { MenuSection } from '../../resources/lib/native-place-menu'
 import { describe, expect, test } from 'bun:test'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { billReadyToPlace, groupBannerCopy, groupCodeFrom, groupLineCents } from '../../resources/lib/native-group-order'
-import { appendUnseen, removalTarget, removedBefore, repliesOf, replyPage } from '../../resources/lib/native-place-community'
+import { appendUnseen, nativePlaceCommunity, removalTarget, removedBefore, repliesOf, replyPage } from '../../resources/lib/native-place-community'
 import { basketQuantities, basketWithOneLess, basketWithOneMore, filterMenuSections, lastLineOf, proofLabel } from '../../resources/lib/native-place-menu'
 import { readReviewsAnswer, reviewsPath } from '../../resources/lib/native-place-reviews'
 import { nativeInputText } from '../../resources/lib/native-signal'
@@ -104,6 +104,74 @@ describe('native place questions', () => {
     expect(removalTarget({ before: 5 })).toBeNull()
     expect(removedBefore({ before: null }, null)).toBe(true)
     expect(removedBefore({ id: 4 }, 4)).toBe(false)
+  })
+
+  test('loadQuestions retries once on transient 502/504 or transport drop, but does not retry 503', async () => {
+    function signal<T>(initial: T) {
+      let value = initial
+      const read = (() => value) as (() => T) & { set: (next: T) => void }
+      read.set = (next: T) => { value = next }
+      return read
+    }
+
+    function createFixture(send: (path: string) => Promise<any>, isActive = () => true) {
+      const questions = signal<any[]>([])
+      const communityError = signal('')
+      const communityLoading = signal(false)
+      const controller = nativePlaceCommunity({
+        craft: {} as any,
+        api: { send, readToken: async () => '' } as any,
+        copy: copy as any,
+        slug: 'nonna-pia',
+        active: isActive,
+        send: async () => ({ ok: true, status: 200, body: {} }),
+        signedIn: signal(false),
+        questions,
+        questionOffset: signal<number | null>(null),
+        thread: signal<any>(null),
+        askDraft: signal(''),
+        answeringId: signal<number | null>(null),
+        answerDraft: signal(''),
+        questionRemoval: signal<any>(null),
+        communityBusy: signal(false),
+        communityLoading,
+        communityError,
+      })
+      return { controller, questions, communityError, communityLoading }
+    }
+
+    let attempts502 = 0
+    const recovered502 = createFixture(async () => {
+      attempts502++
+      if (attempts502 === 1)
+        return { ok: false, status: 502, body: null }
+      return { ok: true, status: 200, body: { data: { questions: [{ id: 1, body: 'Any vegan pasta?' }], nextOffset: null } } }
+    })
+    await recovered502.controller.loadQuestions()
+    expect(attempts502).toBe(2)
+    expect(recovered502.communityError()).toBe('')
+    expect(recovered502.questions()).toHaveLength(1)
+
+    let attemptsDrop = 0
+    const recoveredDrop = createFixture(async () => {
+      attemptsDrop++
+      if (attemptsDrop === 1)
+        throw new TypeError('Load failed')
+      return { ok: true, status: 200, body: { data: { questions: [{ id: 2, body: 'Patio open?' }], nextOffset: null } } }
+    })
+    await recoveredDrop.controller.loadQuestions()
+    expect(attemptsDrop).toBe(2)
+    expect(recoveredDrop.communityError()).toBe('')
+    expect(recoveredDrop.questions()).toHaveLength(1)
+
+    let attempts503 = 0
+    const outage503 = createFixture(async () => {
+      attempts503++
+      return { ok: false, status: 503, body: null }
+    })
+    await outage503.controller.loadQuestions()
+    expect(attempts503).toBe(1)
+    expect(outage503.communityError()).toBe('community.load_failed')
   })
 })
 

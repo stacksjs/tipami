@@ -91,6 +91,27 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
     return page.active() && version === communityVersion
   }
 
+  /** One bounded retry for idempotent GET reads on transient gateway/socket drops. */
+  async function readCommunity(path: string, isCurrent: () => boolean) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await api.send(path)
+        if (attempt === 0 && (response.status === 502 || response.status === 504)) {
+          if (!isCurrent())
+            return response
+          continue
+        }
+        return response
+      }
+      catch (err) {
+        if (attempt === 0 && isCurrent())
+          continue
+        throw err
+      }
+    }
+    throw new Error('Could not load community data')
+  }
+
   async function loadQuestions(offset = 0) {
     const version = communityVersion
     const request = ++communityRequest
@@ -100,7 +121,7 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
     communityError.set('')
     try {
       const [response, token] = await Promise.all([
-        api.send(`${questionPath}?limit=5${offset ? '&offset=' + offset : ''}`),
+        readCommunity(`${questionPath}?limit=5${offset ? '&offset=' + offset : ''}`, isCurrent),
         api.readToken(),
       ])
       if (!isCurrent())
@@ -134,8 +155,8 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
       void loadQuestions(offset)
   }
 
-  async function readReplies(id: number, offset = 0) {
-    const response = await api.send(`/api/questions/${id}/answers?limit=${REPLY_PAGE_SIZE + 1}&offset=${offset}`)
+  async function readReplies(id: number, offset = 0, isCurrent: () => boolean = () => page.active()) {
+    const response = await readCommunity(`/api/questions/${id}/answers?limit=${REPLY_PAGE_SIZE + 1}&offset=${offset}`, isCurrent)
     const replies: CommunityAnswer[] = response.body?.data
     if (!response.ok || !Array.isArray(replies))
       throw new Error('Could not load answers')
@@ -169,7 +190,7 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
         thread.set(null)
         return
       }
-      const replies = await readReplies(id)
+      const replies = await readReplies(id, 0, isCurrent)
       if (isCurrent())
         thread.set(replies)
     })
@@ -181,7 +202,7 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
     if (current?.id !== id || offset == null)
       return
     void communityAction('community.answers_failed', async (isCurrent) => {
-      const next = await readReplies(id, offset)
+      const next = await readReplies(id, offset, isCurrent)
       if (!isCurrent())
         return
       thread.set({ ...next, replies: appendUnseen(current.replies, next.replies) })
@@ -189,7 +210,7 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
   }
 
   async function refreshReplies(id: number, isCurrent: () => boolean, open: boolean) {
-    const replies = await readReplies(id)
+    const replies = await readReplies(id, 0, isCurrent)
     if (!isCurrent())
       return
     questions.set(questions().map(question => question.id === id
