@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { compileNativeScreen, mountNativeScreen } from '@stacksjs/stx/native/testing'
 import mobileConfig from '../../config/mobile'
 import type {
   CraftCardScanOptions,
@@ -199,4 +200,74 @@ describe('native card scanner integration (#227)', () => {
     expect(expired.valid).toBe(false)
     expect(expired.invalid).toContain('expiry')
   })
+
+  test('integrates end-to-end with @stacksjs/stx craft.cardScanner bridge capability gating and AbortSignal stripping', async () => {
+    const compiled = await compileNativeScreen('<template><View><Text text="card-scanner-bridge-probe" /></View></template>', {
+      name: 'CardScannerBridgeProbe',
+    })
+    const calls: Array<{ module: string, method: string, args: unknown[] }> = []
+
+    const withoutCapability = mountNativeScreen(compiled.code, 'CardScannerBridgeProbe', {
+      platform: 'ios',
+      capabilities: [],
+    })
+    expect(withoutCapability.context.craft.capabilities.cardScanner).toBe(false)
+    expect(withoutCapability.context.craft.cardScanner).toBeUndefined()
+    const unsupported = await scanCardIntoDraft(withoutCapability.context.craft, emptyCardDraft({ cardholderName: 'Ada' }))
+    expect(unsupported.status).toBe('unsupported')
+    expect(unsupported.draft.cardholderName).toBe('Ada')
+
+    const withCapability = mountNativeScreen(compiled.code, 'CardScannerBridgeProbe', {
+      platform: 'ios',
+      capabilities: ['cardScanner'],
+      native(module: string, method: string, args: unknown[]) {
+        calls.push({ module, method, args })
+        if (module === 'CardScanner' && method === 'isSupported') {
+          return { supported: true, fields: ['number', 'expiry'], supportsBackSideCvc: false }
+        }
+        if (module === 'CardScanner' && method === 'scan') {
+          return {
+            cancelled: false,
+            number: TEST_CARD_PAN,
+            expiryMonth: 9,
+            expiryYear: 2029,
+            capturedFields: ['number', 'expiry'],
+            partial: true,
+          }
+        }
+        return undefined
+      },
+    })
+
+    expect(withCapability.context.craft.capabilities.cardScanner).toBe(true)
+    expect(typeof withCapability.context.craft.cardScanner?.isSupported).toBe('function')
+    expect(typeof withCapability.context.craft.cardScanner?.scan).toBe('function')
+
+    const liveController = new AbortController()
+    const outcome = await scanCardIntoDraft(
+      withCapability.context.craft,
+      emptyCardDraft({ cardholderName: 'Ada Lovelace', postalCode: '90401' }),
+      { signal: liveController.signal },
+    )
+    expect(outcome.status).toBe('partial')
+    expect(outcome.draft.number).toBe(TEST_CARD_PAN)
+    expect(outcome.draft.expiryMonth).toBe('09')
+    expect(outcome.draft.expiryYear).toBe('2029')
+    expect(outcome.draft.cvc).toBe('')
+    expect(calls[0]).toEqual({ module: 'CardScanner', method: 'isSupported', args: [] })
+    expect(calls[1]?.module).toBe('CardScanner')
+    expect(calls[1]?.method).toBe('scan')
+    expect((calls[1]?.args[0] as Record<string, unknown>)?.signal).toBeUndefined()
+    expect((calls[1]?.args[0] as Record<string, unknown>)?.allowManualFallback).toBe(true)
+
+    const aborted = new AbortController()
+    aborted.abort('backgrounded')
+    const interrupted = await scanCardIntoDraft(
+      withCapability.context.craft,
+      emptyCardDraft({ cardholderName: 'Ada Lovelace' }),
+      { signal: aborted.signal },
+    )
+    expect(interrupted.status).toBe('interrupted')
+    expect(interrupted.draft.cardholderName).toBe('Ada Lovelace')
+  }, 30_000)
 })

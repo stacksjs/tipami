@@ -1,7 +1,7 @@
 /**
- * Craft native card-scanner bridge contract (matches `craft-native/window` from
- * `craft-native/craft#662`; kept local until `craft-native` fixes Xcode 16.4
- * compilation of `ActivityState.pending` in `CraftLiveActivities.swift`).
+ * Craft native card-scanner bridge contract (matches `craft.cardScanner` in
+ * `@stacksjs/stx >= 0.2.1103` (`stacksjs/stx#2386`) and `craft-native >= 0.0.618`
+ * (`craft-native/craft#662`)).
  */
 export type CraftCardScannerField = 'number' | 'expiry' | 'cvc'
 
