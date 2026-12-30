@@ -11,7 +11,8 @@ import { envLine } from './env-line'
  * here, where somebody is watching, and on the operations dashboard.
  */
 export function mailEnv(env: Record<string, string | undefined>): { lines: string[], warning: string | null } {
-  const mailer = env.MAIL_MAILER || 'stacks-mail'
+  const mailer = env.MAIL_MAILER
+    || (env.STACKS_MAIL_API_KEY ? 'stacks-mail' : env.COMMSHQ_KEY ? 'commshq' : env.MAIL_USERNAME ? 'smtp' : 'stacks-mail')
   const values: Record<string, string | undefined> = {
     MAIL_MAILER: mailer,
     MAIL_HOST: env.MAIL_HOST || 'mail.stacksjs.com',
@@ -34,10 +35,12 @@ export function mailEnv(env: Record<string, string | undefined>): { lines: strin
   if (Boolean(env.MAIL_USERNAME) !== Boolean(env.MAIL_PASSWORD))
     throw new Error('Set MAIL_USERNAME and MAIL_PASSWORD together.')
 
-  const sends = env.STACKS_MAIL_API_KEY && mailer === 'stacks-mail' ? true : Boolean(env.MAIL_USERNAME)
+  const sends = (mailer === 'commshq' && Boolean(env.COMMSHQ_KEY))
+    || (mailer === 'stacks-mail' && Boolean(env.STACKS_MAIL_API_KEY))
+    || Boolean(env.MAIL_USERNAME && env.MAIL_PASSWORD)
   return {
     lines: Object.entries(values).flatMap(([name, value]) => value ? [envLine(name, value)] : []),
-    warning: sends ? null : 'No mail can be sent: set STACKS_MAIL_API_KEY, or MAIL_USERNAME and MAIL_PASSWORD.',
+    warning: sends ? null : 'No mail can be sent: set COMMSHQ_KEY, STACKS_MAIL_API_KEY, or MAIL_USERNAME and MAIL_PASSWORD.',
   }
 }
 

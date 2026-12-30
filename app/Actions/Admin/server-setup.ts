@@ -27,7 +27,9 @@ function configured(read: () => unknown): boolean {
 }
 
 export function mailConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  const mailer = env.MAIL_MAILER || 'stacks-mail'
+  const mailer = env.MAIL_MAILER || (env.COMMSHQ_KEY && !env.STACKS_MAIL_API_KEY ? 'commshq' : 'stacks-mail')
+  if (mailer === 'commshq')
+    return Boolean(env.COMMSHQ_KEY)
   if (mailer === 'stacks-mail' && env.STACKS_MAIL_API_URL)
     return Boolean(env.STACKS_MAIL_API_KEY)
   return Boolean(env.MAIL_USERNAME && env.MAIL_PASSWORD)

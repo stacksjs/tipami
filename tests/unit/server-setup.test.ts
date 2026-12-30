@@ -14,7 +14,7 @@ import { routeHarness } from '../support/route-harness'
 
 const { get, signIn } = routeHarness()
 
-const names = ['MAIL_MAILER', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'STACKS_MAIL_API_URL', 'STACKS_MAIL_API_KEY', 'ANDROID_APP_LINK_CERT_SHA256']
+const names = ['MAIL_MAILER', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'STACKS_MAIL_API_URL', 'STACKS_MAIL_API_KEY', 'COMMSHQ_KEY', 'ANDROID_APP_LINK_CERT_SHA256']
 let before: Record<string, string | undefined>
 beforeEach(() => {
   before = Object.fromEntries(names.map(name => [name, process.env[name]]))
@@ -37,6 +37,13 @@ describe('the mail settings a deploy writes', () => {
     expect(lines).toContain('STACKS_MAIL_API_KEY=key-for-a-test')
     expect(lines).toContain('STACKS_MAIL_API_URL=https://mail.stacksjs.com')
     expect(mailConfigured(Object.fromEntries(lines.map(line => line.split('='))))).toBe(true)
+  })
+
+  test('route through CommsHQ automatically when COMMSHQ_KEY is connected', () => {
+    const { lines, warning } = mailEnv({ COMMSHQ_KEY: 'commshq_test_key' })
+    expect(warning).toBeNull()
+    expect(lines).toContain('MAIL_MAILER=commshq')
+    expect(mailConfigured({ ...Object.fromEntries(lines.map(line => line.split('='))), COMMSHQ_KEY: 'commshq_test_key' })).toBe(true)
   })
 
   test('say so when nothing can be sent', () => {
