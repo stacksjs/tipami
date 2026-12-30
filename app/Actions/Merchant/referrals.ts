@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { businessForReferral, referralByCode } from '../../Queries/Merchant/referrals'
 import { getMarketplaceConfig } from '../Config/marketplace'
 
 /**
@@ -51,13 +52,7 @@ function makeCode(slug: string): string {
 }
 
 async function resolveBusiness(slug: string): Promise<{ id: number, slug: string, name: string, currency: string } | null> {
-  const rows = await db.unsafe(`
-    SELECT b.id, b.slug, b.name, COALESCE(m.currency, 'usd') AS currency
-    FROM businesses b
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.slug = ? AND b.deleted_at IS NULL
-    LIMIT 1
-  `, [slug]).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await businessForReferral(slug)
   const row = rows[0]
   if (!row)
     return null
@@ -74,29 +69,27 @@ export async function merchantReferralSummary(businessSlug: string): Promise<Mer
   if (!biz)
     return null
 
-  let rows = await db.unsafe(`
-    SELECT *
-    FROM merchant_referrals
-    WHERE referrer_business_id = ?
-    ORDER BY id DESC
-  `, [biz.id]).execute() as unknown as Array<Record<string, unknown>>
+  const referrals = () => db.selectFrom('merchant_referrals')
+    .where('referrer_business_id', '=', biz.id)
+    .orderBy('id', 'desc')
+    .selectAll().execute()
+  let rows = await referrals()
 
   let openRow = rows.find(r => String(r.status) === 'open')
   const bonusCents = await configuredBonusCents(biz.currency)
   if (!openRow) {
     const code = makeCode(biz.slug)
-    await db.unsafe(`
-      INSERT INTO merchant_referrals
-        (uuid, referrer_business_id, code, referred_business_name, bonus_cents, currency, status)
-      VALUES (?, ?, ?, '', ?, ?, 'open')
-    `, [crypto.randomUUID(), biz.id, code, bonusCents, biz.currency]).execute()
+    await db.insertInto('merchant_referrals').values({
+      uuid: crypto.randomUUID(),
+      referrer_business_id: biz.id,
+      code,
+      referred_business_name: '',
+      bonus_cents: bonusCents,
+      currency: biz.currency,
+      status: 'open',
+    }).execute()
 
-    rows = await db.unsafe(`
-      SELECT *
-      FROM merchant_referrals
-      WHERE referrer_business_id = ?
-      ORDER BY id DESC
-    `, [biz.id]).execute() as unknown as Array<Record<string, unknown>>
+    rows = await referrals()
     openRow = rows.find(r => String(r.status) === 'open')
   }
 
@@ -150,39 +143,29 @@ export async function inviteReferredRestaurant(
     if (referredBusinessId === biz.id)
       return { ok: false, status: 422, reason: 'A restaurant cannot refer itself.' }
 
-    const existingRef = await db.unsafe(
-      'SELECT id FROM merchant_referrals WHERE referred_business_id = ? LIMIT 1',
-      [referredBusinessId],
-    ).execute() as unknown as Array<{ id: number }>
-    if (existingRef.length > 0)
+    const existingRef = await db.selectFrom('merchant_referrals').select('id')
+      .where('referred_business_id', '=', referredBusinessId).executeTakeFirst()
+    if (existingRef)
       return { ok: false, status: 409, reason: 'This restaurant has already been referred.' }
 
-    const priorDelivered = await db.unsafe(
-      `SELECT id FROM orders WHERE business_id = ? AND status = 'DELIVERED' LIMIT 1`,
-      [referredBusinessId],
-    ).execute() as unknown as Array<{ id: number }>
-    if (priorDelivered.length > 0)
+    const priorDelivered = await db.selectFrom('orders').select('id')
+      .where('business_id', '=', referredBusinessId).where('status', '=', 'DELIVERED').executeTakeFirst()
+    if (priorDelivered)
       return { ok: false, status: 409, reason: 'Only newly joining restaurants without prior delivered orders can be referred.' }
   }
 
   const code = makeCode(biz.slug)
   const bonusCents = await configuredBonusCents(biz.currency)
-  await db.unsafe(`
-    INSERT INTO merchant_referrals
-      (uuid, referrer_business_id, code, referred_business_name, referred_business_id, bonus_cents, currency, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
-  `, [
-    crypto.randomUUID(),
-    biz.id,
+  const row = await db.insertInto('merchant_referrals').values({
+    uuid: crypto.randomUUID(),
+    referrer_business_id: biz.id,
     code,
-    referredBusinessName,
-    referredBusinessId,
-    bonusCents,
-    biz.currency,
-  ]).execute()
-
-  const inserted = await db.unsafe('SELECT * FROM merchant_referrals WHERE code = ? LIMIT 1', [code]).execute() as unknown as Array<Record<string, unknown>>
-  const row = inserted[0]!
+    referred_business_name: referredBusinessName,
+    referred_business_id: referredBusinessId,
+    bonus_cents: bonusCents,
+    currency: biz.currency,
+    status: 'pending',
+  }).returning(['id', 'code', 'referred_business_name', 'referred_business_id', 'bonus_cents', 'currency', 'created_at']).executeTakeFirstOrThrow()
   return {
     ok: true,
     referral: {
@@ -205,28 +188,22 @@ export async function recordPartnerReferralCodeUse(referralCode: string, referre
   if (!clean)
     return false
 
-  const rows = await db.unsafe(
-    'SELECT id, referrer_business_id, bonus_cents, currency, status FROM merchant_referrals WHERE UPPER(code) = ? LIMIT 1',
-    [clean],
-  ).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await referralByCode(clean)
   const source = rows[0]
   if (!source)
     return false
 
   if (String(source.status) === 'open') {
     const inviteCode = `${clean}-${crypto.randomUUID().replaceAll('-', '').slice(0, 4).toUpperCase()}`
-    await db.unsafe(`
-      INSERT INTO merchant_referrals
-        (uuid, referrer_business_id, code, referred_business_name, bonus_cents, currency, status)
-      VALUES (?, ?, ?, ?, ?, ?, 'pending')
-    `, [
-      crypto.randomUUID(),
-      Number(source.referrer_business_id),
-      inviteCode,
-      referredBusinessName.trim().slice(0, 140),
-      Number(source.bonus_cents ?? DEFAULT_MERCHANT_REFERRAL_BONUS_CENTS),
-      String(source.currency ?? 'usd'),
-    ]).execute()
+    await db.insertInto('merchant_referrals').values({
+      uuid: crypto.randomUUID(),
+      referrer_business_id: Number(source.referrer_business_id),
+      code: inviteCode,
+      referred_business_name: referredBusinessName.trim().slice(0, 140),
+      bonus_cents: Number(source.bonus_cents ?? DEFAULT_MERCHANT_REFERRAL_BONUS_CENTS),
+      currency: String(source.currency ?? 'usd'),
+      status: 'pending',
+    }).execute()
     return true
   }
 
@@ -253,32 +230,21 @@ export async function qualifyMerchantReferral(
     return { qualified: false, bonusCents: 0, ledgerCredited: false }
 
   return await db.transaction(async () => {
-    const alreadyQualified = await db.unsafe(`
-      SELECT id FROM merchant_referrals
-      WHERE referred_business_id = ? AND status = 'qualified'
-      LIMIT 1
-    `, [referredBusinessId]).execute() as unknown as Array<{ id: number }>
-    if (alreadyQualified.length > 0)
+    const alreadyQualified = await db.selectFrom('merchant_referrals').select('id')
+      .where('referred_business_id', '=', referredBusinessId).where('status', '=', 'qualified').executeTakeFirst()
+    if (alreadyQualified)
       return { qualified: false, bonusCents: 0, ledgerCredited: false }
 
-    const earlierDelivered = await db.unsafe(`
-      SELECT id FROM orders
-      WHERE business_id = ? AND status = 'DELIVERED' AND id != ?
-      LIMIT 1
-    `, [referredBusinessId, firstOrderId]).execute() as unknown as Array<{ id: number }>
-    if (earlierDelivered.length > 0)
+    const earlierDelivered = await db.selectFrom('orders').select('id')
+      .where('business_id', '=', referredBusinessId).where('status', '=', 'DELIVERED').where('id', '!=', firstOrderId).executeTakeFirst()
+    if (earlierDelivered)
       return { qualified: false, bonusCents: 0, ledgerCredited: false }
 
-    const rows = await db.unsafe(`
-      SELECT id, referrer_business_id, referred_business_id, code, bonus_cents, currency
-      FROM merchant_referrals
-      WHERE referred_business_id = ?
-        AND status = 'pending'
-      ORDER BY id ASC
-      LIMIT 1
-    `, [referredBusinessId]).execute() as unknown as Array<Record<string, unknown>>
-
-    const row = rows[0]
+    const row = await db.selectFrom('merchant_referrals')
+      .select(['id', 'referrer_business_id', 'code', 'bonus_cents', 'currency'])
+      .where('referred_business_id', '=', referredBusinessId)
+      .where('status', '=', 'pending')
+      .orderBy('id', 'asc').executeTakeFirst()
     if (!row || Number(row.referrer_business_id) === referredBusinessId)
       return { qualified: false, bonusCents: 0, ledgerCredited: false }
 
@@ -289,38 +255,35 @@ export async function qualifyMerchantReferral(
 
     let ledgerCredited = false
     if (cfg.referrals.autoCreditLedger && bonusCents > 0) {
-      const orderExists = await db.unsafe('SELECT id FROM orders WHERE id = ? LIMIT 1', [firstOrderId]).execute() as unknown as Array<{ id: number }>
-      const ledgerOrderId = orderExists[0] ? firstOrderId : null
+      const orderExists = await db.selectFrom('orders').select('id')
+        .where('id', '=', firstOrderId).executeTakeFirst()
+      const ledgerOrderId = orderExists ? firstOrderId : null
       for (const targetBusinessId of [Number(row.referrer_business_id), referredBusinessId]) {
         const label = targetBusinessId === Number(row.referrer_business_id)
           ? `Restaurant referral bonus (${code})`
           : `Welcome restaurant referral bonus (${code})`
-        await db.unsafe(`
-          INSERT INTO ledger_entries
-            (uuid, order_id, party_type, party_id, kind, amount_cents, currency, description, created_at, updated_at)
-          VALUES (?, ?, 'business', ?, 'adjustment', ?, ?, ?, ?, ?)
-        `, [
-          crypto.randomUUID(),
-          ledgerOrderId,
-          targetBusinessId,
-          bonusCents,
+        await db.insertInto('ledger_entries').values({
+          uuid: crypto.randomUUID(),
+          order_id: ledgerOrderId,
+          party_type: 'business',
+          party_id: targetBusinessId,
+          kind: 'adjustment',
+          amount_cents: bonusCents,
           currency,
-          label,
-          now,
-          now,
-        ]).execute()
+          description: label,
+          created_at: now,
+          updated_at: now,
+        }).execute()
       }
       ledgerCredited = true
     }
 
-    await db.unsafe(`
-      UPDATE merchant_referrals
-      SET status = 'qualified',
-          qualified_order_id = ?,
-          qualified_at = ?,
-          ledger_credited_at = ?
-      WHERE id = ?
-    `, [firstOrderId, now, ledgerCredited ? now : null, Number(row.id)]).execute()
+    await db.updateTable('merchant_referrals').set({
+      status: 'qualified',
+      qualified_order_id: firstOrderId,
+      qualified_at: now,
+      ledger_credited_at: ledgerCredited ? now : null,
+    }).where('id', '=', Number(row.id)).execute()
 
     return {
       qualified: true,

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setSystemTime, test } from 'bun:test'
 import { db } from '@stacksjs/database/runtime'
 import { getMarketplaceConfig, saveMarketplaceConfigOverride, invalidateMarketplaceConfigCache, saveBusinessFeatureSettings } from '../../app/Actions/Config/marketplace'
 import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
@@ -178,13 +178,19 @@ describe('running the marketplace', () => {
     const listResv = await businessSurplusReservations('baeckerei-morgenrot')
     expect(listResv.some(r => r.pickupCode === reserved.reservation.pickupCode)).toBe(true)
 
-    const pickedUp = await redeemSurplusReservation('baeckerei-morgenrot', reserved.reservation.pickupCode, world.userId)
-    expect(pickedUp.ok).toBe(true)
-    if (pickedUp.ok)
-      expect(pickedUp.reservation.status).toBe('picked_up')
+    setSystemTime(pickupDay)
+    try {
+      const pickedUp = await redeemSurplusReservation('baeckerei-morgenrot', reserved.reservation.pickupCode, world.userId)
+      expect(pickedUp.ok).toBe(true)
+      if (pickedUp.ok)
+        expect(pickedUp.reservation.status).toBe('picked_up')
 
-    const dupPickup = await redeemSurplusReservation('baeckerei-morgenrot', reserved.reservation.pickupCode, world.userId)
-    expect(dupPickup.ok).toBe(false)
+      const dupPickup = await redeemSurplusReservation('baeckerei-morgenrot', reserved.reservation.pickupCode, world.userId)
+      expect(dupPickup.ok).toBe(false)
+    }
+    finally {
+      setSystemTime()
+    }
 
     // Simulate next morning for scheduler republish
     await db.unsafe('UPDATE surplus_bags SET is_active = 0, updated_at = ? WHERE id = ?', ['2026-01-01T00:00:00Z', recurring.bag.id]).execute()

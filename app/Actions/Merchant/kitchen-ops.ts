@@ -1,15 +1,22 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import {
+  ordersAwaitingKitchenAlert,
+  kitchenAlertDetails,
+  overdueKitchenOrders,
+  kitchenSalesOrders,
+  topKitchenDishes,
+  topKitchenCoupons,
+} from '../../Queries/Merchant/kitchen-ops'
 import { itemOptionLabels } from '../Order/item-options'
 import { JobPermanentFailError } from '@stacksjs/queue'
 import { storeJob } from '@stacksjs/queue/utils'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { emailKitchenEscalation, notifyKitchenOrder } from '../Notify/dispatch'
-import { kitchenPrepMinutesSql, scheduledHandoff } from '../Order/order-times'
-import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
+import { scheduledHandoff } from '../Order/order-times'
 import { removedItemIds } from '../Order/substitution-credit'
-import { AWAITING_PAYMENT, kitchenActionAt } from './board'
+import { kitchenActionAt } from './board'
 
 /**
  * Kitchen operations toolkit for busy restaurants:
@@ -304,22 +311,7 @@ export async function kitchenTicketForOrder(
  * needs none, and a farm box is packed on its day rather than on a bell.
  */
 export async function announceKitchenOrders(now = new Date()): Promise<{ announcedOrderIds: number[] }> {
-  const waiting = await db.unsafe(`
-    SELECT orders.id, orders.status, orders.order_type, orders.scheduled_for, businesses.prep_time_minutes, businesses.busy_prep_bump_minutes,
-      EXISTS (
-        SELECT 1 FROM push_device_kitchens AS kitchen JOIN push_devices AS device ON device.id = kitchen.push_device_id
-        WHERE kitchen.business_id = orders.business_id AND device.active = 1
-      ) AS has_device
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
-    WHERE orders.status = 'PENDING'
-      AND orders.kitchen_notified_at IS NULL
-      AND orders.kitchen_acknowledged_at IS NULL
-      AND COALESCE((${AWAITING_PAYMENT}), 0) = 0
-      AND NOT EXISTS (SELECT 1 FROM csa_boxes WHERE csa_boxes.order_id = orders.id)
-    ORDER BY orders.id ASC
-  `).execute() as Array<{ id: number, status: string, order_type: string | null, scheduled_for: unknown, prep_time_minutes: number | null, busy_prep_bump_minutes: number | null, has_device: number }>
+  const waiting = await ordersAwaitingKitchenAlert()
 
   const announcedOrderIds: number[] = []
   for (const order of waiting) {
@@ -328,12 +320,11 @@ export async function announceKitchenOrders(now = new Date()): Promise<{ announc
       continue
 
     const claimed = await db.transaction(async () => {
-      const rows = await db.unsafe(`
-        UPDATE orders SET kitchen_notified_at = ?
-        WHERE id = ? AND status = 'PENDING' AND kitchen_notified_at IS NULL AND kitchen_acknowledged_at IS NULL
-        RETURNING id
-      `, [now.toISOString(), Number(order.id)]).execute() as unknown[]
-      if (rows.length === 0)
+      const updated = await db.updateTable('orders').set({ kitchen_notified_at: now.toISOString() })
+        .where('id', '=', Number(order.id)).where('status', '=', 'PENDING')
+        .where('kitchen_notified_at', 'is', null).where('kitchen_acknowledged_at', 'is', null)
+        .returning('id').executeTakeFirst()
+      if (!updated)
         return false
       // Claimed with no device too: one signed up later is not rung for orders already on the board.
       if (Number(order.has_device) === 1) {
@@ -354,13 +345,7 @@ export async function announceKitchenOrders(now = new Date()): Promise<{ announc
 
 /** An order still waiting for the kitchen, with what an alert about it says. */
 async function unacknowledgedOrder(orderId: number): Promise<{ id: number, businessId: number, orderType: string, itemCount: number, farmBox: boolean } | null> {
-  const [order] = await db.unsafe(`
-    SELECT orders.id, orders.business_id, orders.order_type,
-      (SELECT COALESCE(SUM(quantity), 1) FROM order_items WHERE order_id = orders.id) AS item_count,
-      EXISTS (SELECT 1 FROM csa_boxes WHERE csa_boxes.order_id = orders.id) AS farm_box
-    FROM orders
-    WHERE orders.id = ? AND orders.status = 'PENDING' AND orders.kitchen_acknowledged_at IS NULL
-  `, [Number(orderId)]).execute() as Array<{ id: number, business_id: number, order_type: string | null, item_count: number | null, farm_box: number }>
+  const [order] = await kitchenAlertDetails(Number(orderId))
   return order
     ? {
         id: Number(order.id),
@@ -399,23 +384,7 @@ export async function escalateUnacknowledgedOrders(
   const nowIso = now.toISOString()
   const cutoffIso = new Date(now.getTime() - thresholdSeconds * 1000).toISOString()
 
-  const stale = await db.unsafe(`
-    SELECT orders.id
-    FROM orders
-    LEFT JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
-    WHERE orders.status = 'PENDING'
-      AND orders.kitchen_acknowledged_at IS NULL
-      AND orders.kitchen_escalated_at IS NULL
-      AND orders.order_type IN ('DELIVERY', 'PICKUP')
-      AND julianday(orders.created_at) <= julianday(?)
-      AND (orders.scheduled_for IS NULL OR orders.scheduled_for = ''
-        OR julianday(orders.scheduled_for) - ${kitchenPrepMinutesSql} / 1440.0 <= julianday(?))
-      AND NOT (destination.id IS NOT NULL AND destination.stripe_transfer_id IS NULL)
-      AND COALESCE((${unconfirmedOrderPayment}), 0) = 0
-    ORDER BY orders.id ASC
-    LIMIT 25
-  `, [cutoffIso, cutoffIso]).execute() as Array<{ id: number }>
+  const stale = await overdueKitchenOrders(cutoffIso)
 
   const escalatedOrderIds: number[] = []
 
@@ -431,13 +400,11 @@ export async function escalateUnacknowledgedOrders(
    */
   for (const order of stale) {
     const claimed = await db.transaction(async () => {
-      const rows = await db.unsafe(`
-        UPDATE orders SET kitchen_escalated_at = ?
-        WHERE id = ? AND status = 'PENDING'
-          AND kitchen_acknowledged_at IS NULL AND kitchen_escalated_at IS NULL
-        RETURNING id
-      `, [nowIso, Number(order.id)]).execute() as unknown[]
-      if (rows.length === 0)
+      const updated = await db.updateTable('orders').set({ kitchen_escalated_at: nowIso })
+        .where('id', '=', Number(order.id)).where('status', '=', 'PENDING')
+        .where('kitchen_escalated_at', 'is', null).where('kitchen_acknowledged_at', 'is', null)
+        .returning('id').executeTakeFirst()
+      if (!updated)
         return false
 
       await storeJob('SendKitchenEscalation', {
@@ -520,22 +487,7 @@ export async function merchantAnalytics(slug: string, windowDays = 30, now = new
   // and the texts do not sort as the instants do.
   const since = new Date(now.getTime() - days * 86_400_000).toISOString()
 
-  const orders = await db.unsafe(`
-    SELECT id, customer_id, subtotal_cents, discount_amount, total_amount, coupon_id, created_at
-    FROM orders
-    WHERE business_id = ?
-      AND status NOT IN ('CANCELLED', 'REFUNDED')
-      AND COALESCE((${unconfirmedOrderPayment}), 0) = 0
-      AND julianday(created_at) >= julianday(?)
-  `, [biz.id, since]).execute() as Array<{
-    id: number
-    customer_id: number | null
-    subtotal_cents: number
-    discount_amount: number
-    total_amount: number
-    coupon_id: number | null
-    created_at: string
-  }>
+  const orders = await kitchenSalesOrders(Number(biz.id), since)
 
   const orderCount = orders.length
   const grossRevenueCents = orders.reduce((sum, o) => sum + Math.max(0, Number(o.subtotal_cents ?? 0) - Number(o.discount_amount ?? 0)), 0)
@@ -567,31 +519,7 @@ export async function merchantAnalytics(slug: string, windowDays = 30, now = new
   const estimatedCommissionSavedCents = Math.round(grossRevenueCents * 0.25)
 
   // Top dishes with per-dish thumbs-up approval rate
-  const dishRows = await db.unsafe(`
-    SELECT
-      oi.product_id,
-      COALESCE(p.name, oi.product_name, 'Dish') AS name,
-      SUM(oi.quantity) AS units_sold,
-      SUM(oi.price * oi.quantity) AS revenue_cents,
-      SUM(CASE WHEN oi.rating = 1 THEN 1 ELSE 0 END) AS thumbs_up,
-      SUM(CASE WHEN oi.rating = -1 THEN 1 ELSE 0 END) AS thumbs_down
-    FROM order_items oi
-    JOIN orders o ON o.id = oi.order_id
-    LEFT JOIN products p ON p.id = oi.product_id
-    WHERE o.business_id = ?
-      AND o.status NOT IN ('CANCELLED', 'REFUNDED')
-      AND julianday(o.created_at) >= julianday(?)
-    GROUP BY oi.product_id, COALESCE(p.name, oi.product_name, 'Dish')
-    ORDER BY units_sold DESC, thumbs_up DESC
-    LIMIT 10
-  `, [biz.id, since]).execute() as Array<{
-    product_id: number | null
-    name: string
-    units_sold: number
-    revenue_cents: number
-    thumbs_up: number
-    thumbs_down: number
-  }>
+  const dishRows = await topKitchenDishes(Number(biz.id), since)
 
   const topDishes = dishRows.map((d) => {
     const up = Number(d.thumbs_up ?? 0)
@@ -609,26 +537,7 @@ export async function merchantAnalytics(slug: string, windowDays = 30, now = new
   })
 
   // Promo ROI
-  const promoRows = await db.unsafe(`
-    SELECT
-      c.code,
-      COUNT(o.id) AS uses,
-      SUM(o.discount_amount) AS discount_cents,
-      SUM(o.subtotal_cents) AS attributed_revenue_cents
-    FROM orders o
-    JOIN coupons c ON c.id = o.coupon_id
-    WHERE o.business_id = ?
-      AND o.status NOT IN ('CANCELLED', 'REFUNDED')
-      AND julianday(o.created_at) >= julianday(?)
-    GROUP BY c.code
-    ORDER BY uses DESC
-    LIMIT 10
-  `, [biz.id, since]).execute() as Array<{
-    code: string
-    uses: number
-    discount_cents: number
-    attributed_revenue_cents: number
-  }>
+  const promoRows = await topKitchenCoupons(Number(biz.id), since)
 
   const promoPerformance = promoRows.map(p => ({
     code: String(p.code),

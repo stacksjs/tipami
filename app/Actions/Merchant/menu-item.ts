@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { menuSectionsFor } from '../../Queries/Merchant/menu-item'
 import { optionPricesFit } from './menu-options'
 
 type MenuItemFailure = 'invalid' | 'missing' | 'section' | 'invalid_price' | 'conflict' | 'archived'
@@ -41,16 +42,7 @@ async function itemFor(businessId: number, id: number) {
     .select(['id', 'name', 'description', 'price', 'preparation_time', 'category_id', 'is_available', 'archived_at']).executeTakeFirst()
 }
 
-export async function menuSectionsFor(businessId: number) {
-  return await db.unsafe(`
-    SELECT id, name, display_order FROM categories
-    WHERE (is_active IS NULL OR is_active = 1)
-      AND (business_id = ? OR (business_id IS NULL AND EXISTS (
-        SELECT 1 FROM products WHERE products.category_id = categories.id AND products.business_id = ?
-      )))
-    ORDER BY display_order, name, id
-  `, [businessId, businessId]).execute() as Array<{ id: number, name: string, display_order: number }>
-}
+export { menuSectionsFor }
 
 /** What the item editor loads: the business, its menu sections and the item when there is one. */
 export type MenuItemEditorView = NonNullable<Awaited<ReturnType<typeof menuItemEditor>>>

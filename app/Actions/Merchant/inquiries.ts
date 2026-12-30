@@ -52,14 +52,17 @@ export async function submitPartnerInquiry(input: PartnerInquiryInput): Promise<
   const referralCode = String(input.referralCode ?? '').trim().toUpperCase().slice(0, 48)
   const notes = String(input.notes ?? '').trim().slice(0, 1200)
 
-  await db.unsafe(
-    `INSERT INTO partner_inquiries (business_name, business_type, city, contact_name, contact_email, monthly_orders, referral_code, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [businessName, businessType, city, contactName, contactEmail, monthlyOrders, referralCode, notes],
-  ).execute()
-
-  const inserted = await db.unsafe('SELECT last_insert_rowid() AS id').execute() as unknown as Array<Record<string, unknown>>
-  const id = Number(inserted[0]?.id ?? 0)
+  const inserted = await db.insertInto('partner_inquiries').values({
+    business_name: businessName,
+    business_type: businessType,
+    city,
+    contact_name: contactName,
+    contact_email: contactEmail,
+    monthly_orders: monthlyOrders,
+    referral_code: referralCode,
+    notes,
+  }).returning('id').executeTakeFirstOrThrow()
+  const id = Number(inserted.id)
 
   const referralMatched = referralCode
     ? await recordPartnerReferralCodeUse(referralCode, businessName).catch(() => false)

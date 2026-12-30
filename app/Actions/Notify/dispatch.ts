@@ -3,6 +3,17 @@ import { log } from '@stacksjs/logging'
 import { mail } from '@stacksjs/email'
 import { apns, fcm } from '@stacksjs/push'
 import { storeJob } from '@stacksjs/queue/utils'
+import { kitchenOwnerEmails, operationsEmails } from '../../Queries/Notify/recipients'
+import {
+  type PushDeviceRow,
+  findDevice,
+  removeOtherKitchens,
+  subscribeToKitchen,
+  pruneKitchenDevices,
+  detachDeviceAlerts,
+  devicesForCourier,
+  devicesForKitchen,
+} from '../../Queries/Notify/devices'
 import { teamRoleCan } from '../Account/access'
 import { translateFor } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
@@ -52,17 +63,6 @@ const URGENT_PUSHES: ReadonlySet<PushPayload['category']> = new Set(['courier_of
 
 const MAX_PUSH_DEVICES_PER_OWNER = 10
 
-interface PushDeviceRow { id: number, uuid: string, user_id: number | null, customer_id: number | null, courier_id: number | null, active: number, kitchens: number }
-
-async function findDevice(where: 'uuid = ?' | 'platform = ? AND token = ?', values: string[]): Promise<PushDeviceRow | undefined> {
-  const [row] = await db.unsafe(`
-    SELECT id, uuid, user_id, customer_id, courier_id, active,
-      (SELECT COUNT(*) FROM push_device_kitchens WHERE push_device_id = push_devices.id) AS kitchens
-    FROM push_devices WHERE ${where}
-  `, values).execute() as unknown as PushDeviceRow[]
-  return row
-}
-
 /**
  * Whether a registration may take over the row that already holds its token.
  *
@@ -95,11 +95,11 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
 
   return await db.transaction(async () => {
     const now = new Date().toISOString()
-    const holder = await findDevice('platform = ? AND token = ?', [platform, token])
+    const holder = await findDevice({ platform, token })
     if (holder && !mayTakeOver(holder, input))
       return { ok: false, reason: 'This device is already registered to another account.' }
 
-    const own = input.deviceId ? await findDevice('uuid = ?', [input.deviceId]) : undefined
+    const own = input.deviceId ? await findDevice({ uuid: input.deviceId }) : undefined
     if (own && own.courier_id !== null && own.id !== holder?.id)
       return { ok: false, reason: 'This device is already registered for courier offers.' }
 
@@ -153,16 +153,10 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
 
 /** Make these the kitchens a phone rings for. A kitchen keeps its newest phones when it has more than a team would. */
 async function ringFor(deviceId: number, businessIds: number[]): Promise<void> {
-  await db.unsafe(`DELETE FROM push_device_kitchens WHERE push_device_id = ? AND business_id NOT IN (SELECT value FROM json_each(?))`,
-    [deviceId, JSON.stringify(businessIds)]).execute()
+  await removeOtherKitchens(deviceId, businessIds)
   for (const businessId of businessIds) {
-    await db.unsafe('INSERT INTO push_device_kitchens (push_device_id, business_id) VALUES (?, ?) ON CONFLICT DO NOTHING', [deviceId, businessId]).execute()
-    await db.unsafe(`
-      DELETE FROM push_device_kitchens WHERE business_id = ?1 AND id NOT IN (
-        SELECT kitchen.id FROM push_device_kitchens AS kitchen JOIN push_devices AS device ON device.id = kitchen.push_device_id
-        WHERE kitchen.business_id = ?1 AND device.active = 1 ORDER BY kitchen.id DESC LIMIT ?2
-      )
-    `, [businessId, MAX_PUSH_DEVICES_PER_OWNER]).execute()
+    await subscribeToKitchen(deviceId, businessId)
+    await pruneKitchenDevices(businessId, MAX_PUSH_DEVICES_PER_OWNER)
   }
 }
 
@@ -195,12 +189,13 @@ export async function unregisterPushDevice(input: {
   const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
 
   await db.transaction(async () => {
-    const rows = await db.unsafe(`
-      UPDATE push_devices
-      SET active = CASE WHEN courier_id IS NULL THEN 0 ELSE active END, customer_id = NULL, business_id = NULL, alerts_uuid = NULL, updated_at = ?1
-      WHERE uuid = ?2 OR alerts_uuid = ?2 OR (platform = ?3 AND token = ?4 AND (user_id = ?5 OR customer_id = ?6))
-      RETURNING id
-    `, [new Date().toISOString(), input.deviceId ?? '', platform, byToken ? token : '', input.userId ?? -1, input.customerId ?? -1]).execute() as Array<{ id: number }>
+    const rows = await detachDeviceAlerts({
+      uuid: input.deviceId ?? '',
+      platform,
+      token: byToken ? token : '',
+      userId: input.userId ?? -1,
+      customerId: input.customerId ?? -1,
+    }, new Date().toISOString())
     for (const { id } of rows)
       await ringFor(Number(id), [])
   }, sqliteWriteOptions())
@@ -340,12 +335,7 @@ export async function notifyCourierOffer(courierId: number, summary: {
     return { sent: 0 }
   if (!customPushTransport && !await courierOfferPushConfigured())
     return { sent: 0 }
-  const devices = await db.unsafe(`
-    SELECT device.id, device.platform, device.token, device.locale
-    FROM push_devices AS device
-    JOIN couriers AS courier ON courier.id = device.courier_id AND courier.user_id = device.user_id
-    WHERE courier.id = ? AND device.active = 1 AND device.platform IN ('android', 'ios')
-  `, [courierId]).execute() as Array<{ id: number, platform: string, token: string, locale: string }>
+  const devices = await devicesForCourier(courierId)
 
   if (devices.length === 0)
     return { sent: 0 }
@@ -378,14 +368,7 @@ export async function queueCourierOfferPush(offerId: number): Promise<void> {
  * phone stays quiet from the moment they may not, not from its next visit.
  */
 async function kitchenDevices(businessId: number): Promise<Array<{ id: number, platform: string, token: string, locale: string }>> {
-  const rows = await db.unsafe(`
-    SELECT device.id, device.platform, device.token, device.locale, device.user_id, member.role
-    FROM push_device_kitchens AS kitchen
-    JOIN push_devices AS device ON device.id = kitchen.push_device_id
-    JOIN businesses ON businesses.id = kitchen.business_id
-    LEFT JOIN team_members AS member ON member.team_id = businesses.team_id AND member.user_id = device.user_id AND member.status = 'active'
-    WHERE kitchen.business_id = ? AND device.active = 1
-  `, [businessId]).execute() as Array<{ id: number, platform: string, token: string, locale: string, user_id: number | null, role: string | null }>
+  const rows = await devicesForKitchen(businessId)
   return rows.filter(row => row.user_id === null || teamRoleCan(String(row.role ?? ''), 'business.board'))
 }
 
@@ -419,13 +402,7 @@ async function emailRestaurantOwners(businessId: number, message: {
   body: (locale: string) => string
   idempotencyKey: string
 }): Promise<{ sent: number, failed: number }> {
-  const owners = await db.unsafe(`
-    SELECT DISTINCT u.email, b.name AS business_name, m.timezone FROM businesses b
-    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
-    JOIN users u ON u.id = tm.user_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.id = ?
-  `, [businessId]).execute() as unknown as Array<{ email: string, business_name: string, timezone: string | null }>
+  const owners = await kitchenOwnerEmails(businessId)
   let sent = 0
   let failed = 0
   for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
@@ -585,12 +562,7 @@ export async function notifyOperations(alert: OperationsAlert, send: OperationsM
 
   let recipients: string[] = []
   try {
-    const rows = await db.unsafe(`
-      SELECT DISTINCT users.email FROM users
-      JOIN user_roles ON user_roles.user_id = users.id
-      JOIN roles ON roles.id = user_roles.role_id
-      WHERE roles.name = 'admin'
-    `).execute() as Array<{ email: string | null }>
+    const rows = await operationsEmails()
     recipients = rows.map(row => String(row.email ?? '')).filter(isDeliverableEmail)
   }
   catch (error) {

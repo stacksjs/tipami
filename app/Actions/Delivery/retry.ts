@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { retryableInterruption } from '../../Queries/Delivery/issues'
 import { offerReadyDeliveries } from './dispatch'
-import { currentInterruptedStop, currentRetry, orderHasNoOpenStops, retryRoundExhausted, marketplaceDeliveryOrder } from './issues'
 import { rotateDropoffPin } from './phone-mask'
 
 type RetryConfirmation = 'pickup_ready' | 'replacement_ready'
@@ -33,17 +33,7 @@ export async function retryDelivery(stopId: number, userId: number, confirmation
         ? { ok: true, retryId: Number(existing.id) }
         : { ok: false, reason: 'confirmation' }
 
-    const [failed] = await db.unsafe(`
-      SELECT failed.type, orders.id AS order_id
-      FROM delivery_stops AS failed
-      JOIN orders ON orders.id = failed.order_id
-      JOIN businesses ON businesses.id = orders.business_id
-      LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-      LEFT JOIN delivery_retries AS retry ON retry.delivery_stop_id = failed.id AND ${currentRetry}
-      WHERE failed.id = ? AND ${currentInterruptedStop} AND ${orderHasNoOpenStops}
-        AND orders.order_type = 'DELIVERY' AND orders.status = 'SHIPPED' AND ${marketplaceDeliveryOrder}
-        AND (? IS NULL OR (retry.id = ? AND ${retryRoundExhausted}))
-    `, [stopId, priorRetryId ?? null, priorRetryId ?? null]).execute() as Array<{ type: 'pickup' | 'dropoff', order_id: number }>
+    const [failed] = await retryableInterruption(stopId, priorRetryId ?? null)
 
     if (!failed)
       return { ok: false, reason: 'unavailable' }

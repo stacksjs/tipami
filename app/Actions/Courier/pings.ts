@@ -1,6 +1,7 @@
 import { shippings } from '@stacksjs/commerce'
 import { distanceInMeters } from '@stacksjs/commerce/shippings/tracking/geo'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { deleteExpiredPings, routesForPingWindow, storeHistory } from '../../Queries/Courier/pings'
 import { publishCourierPositionForStop, publishTrackingChangeForStop } from '../Order/tracking-stream'
 
 export const courierPingBatchLimit = 500
@@ -27,12 +28,7 @@ export function courierPingRetentionDays(): number {
 /** Delete position fixes older than the retention period, a bounded batch at a time. */
 export async function pruneCourierPings(now = new Date(), batchSize = 5000): Promise<number> {
   const cutoff = new Date(now.getTime() - courierPingRetentionDays() * 86_400_000).toISOString()
-  const deleted = await db.unsafe(`
-    DELETE FROM courier_pings WHERE id IN (
-      SELECT id FROM courier_pings WHERE recorded_at < ? ORDER BY recorded_at LIMIT ?
-    )
-    RETURNING id
-  `, [cutoff, batchSize]).execute() as unknown[]
+  const deleted = await deleteExpiredPings(cutoff, batchSize)
   return deleted.length
 }
 
@@ -46,7 +42,7 @@ export interface PingInput {
   recordedAt?: number
 }
 
-type Position = Omit<PingInput, 'recordedAt'> & {
+export type CourierPosition = Omit<PingInput, 'recordedAt'> & {
   recordedAt: string
   /** How far ahead of the server the phone's clock was, when a live fix's time was replaced. */
   clockSkewMs?: number
@@ -142,7 +138,7 @@ export async function recordBatch(courierId: number, positions: PingInput[]): Pr
   return { ok: true, accepted, rejected: positions.length - accepted, refused, serverTime: now }
 }
 
-async function recordPositions(courierId: number, positions: Position[], now: number): Promise<{ storedTimes: Set<string>, offShift: boolean }> {
+async function recordPositions(courierId: number, positions: CourierPosition[], now: number): Promise<{ storedTimes: Set<string>, offShift: boolean }> {
   const distinct = new Map(positions.map(position => [position.recordedAt, position]))
   const ordered = [...distinct.values()].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
   const latest = ordered.at(-1)!
@@ -159,13 +155,7 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
     // Off shift, a courier is not being tracked: only a fix taken during one
     // of their routes (a late replay of a run they were on) is kept.
     const offShift = courier.status === 'offline'
-    const routes = await db.unsafe(`
-      SELECT id, started_at, completed_at, status, vehicle_type FROM delivery_routes
-      WHERE courier_id = ? AND (status = 'active' OR (julianday(started_at) <= julianday(?) AND julianday(completed_at) >= julianday(?)))
-      ORDER BY id DESC
-    `, [courierId, latest.recordedAt, ordered[0]!.recordedAt]).execute() as Array<{
-      id: number, started_at: string | null, completed_at: string | null, status: string, vehicle_type: string | null
-    }>
+    const routes = await routesForPingWindow(courierId, ordered[0]!.recordedAt, latest.recordedAt)
     const activeRoute = routes.find(route => route.status === 'active')
     const lastPing = parseSqlDateTime(courier.last_ping_at)?.valueOf() ?? Number.NaN
     const routeStart = parseSqlDateTime(activeRoute?.started_at)?.valueOf() ?? Number.NaN
@@ -251,29 +241,7 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
   return { storedTimes, offShift }
 }
 
-/** Store one past fix; a moment already stored for this courier is left as it is. */
-async function storeHistory(courierId: number, position: Position, routeId: number | null): Promise<void> {
-  const now = new Date().toISOString()
-  await db.unsafe(`
-    INSERT INTO courier_pings (uuid, courier_id, delivery_route_id, latitude, longitude, accuracy, speed, heading, recorded_at, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (courier_id, recorded_at) DO NOTHING
-  `, [
-    crypto.randomUUID(),
-    courierId,
-    routeId,
-    position.latitude,
-    position.longitude,
-    position.accuracy ?? null,
-    position.speed ?? null,
-    position.heading ?? null,
-    position.recordedAt,
-    now,
-    now,
-  ]).execute()
-}
-
-function parsePosition(input: PingInput | null, now: number, timestampRequired: boolean, live = true): Position | PingRefusal {
+function parsePosition(input: PingInput | null, now: number, timestampRequired: boolean, live = true): CourierPosition | PingRefusal {
   const { latitude, longitude, accuracy = 25, speed = 0, heading } = input ?? {}
   let time = input?.recordedAt ?? (timestampRequired ? NaN : now)
   let clockSkewMs: number | undefined

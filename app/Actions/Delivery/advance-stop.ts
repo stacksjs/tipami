@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { dispatchAsync } from '@stacksjs/events'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { previousCourierStop } from '../../Queries/Delivery/stops'
 import { recordCsaBoxHandoff } from '../Csa/boxes'
 import { openCourierStops } from '../Courier/console'
 import { t } from '../Locale/translate'
@@ -62,11 +63,7 @@ export async function advanceCourierStop(courierId: number, stopId: number, acti
 
   const result: Outcome = await db.transaction(async (): Promise<Outcome> => {
     if (action !== 'start') {
-      const [previous] = await db.unsafe(`
-        SELECT stop.* FROM delivery_stops AS stop
-        JOIN delivery_routes AS route ON route.id = stop.delivery_route_id
-        WHERE stop.id = ? AND route.courier_id = ? AND stop.status = ?
-      `, [stopId, courierId, action === 'complete' ? 'completed' : 'failed']).execute() as Array<Record<string, unknown>>
+      const [previous] = await previousCourierStop(stopId, courierId, action === 'complete' ? 'completed' : 'failed')
 
       if (previous)
         return { transition: { ok: true, stop: previous }, dispatch: false }

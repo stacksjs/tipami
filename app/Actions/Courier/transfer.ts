@@ -1,8 +1,8 @@
+import { transferableEarnings } from '../../Queries/Courier/earnings'
 import type { ConnectTransferState } from '../Payment/connect-transfer'
 import type { CourierTransferProvider, TransferFunding, WalletTransfer } from '../Payment/wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { ledgerDescription } from '../Money/entry-description'
-import { ledgerSettlement } from '../Money/settlement'
 import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
 import { attemptIsDead, confirmConnectTransfer, insufficientTransferBalance, replaySeconds } from '../Payment/connect-transfer'
 import { courierConnectStatus } from './connect'
@@ -18,20 +18,7 @@ const reconcileBatchSize = 6
 const unixSeconds = () => Math.floor(Date.now() / 1000)
 
 async function eligibleCents(courierId: number, currency: string): Promise<number> {
-  const rows = await db.unsafe(`
-    SELECT COALESCE(SUM(CASE
-      WHEN settlement <> 'available' THEN 0
-      WHEN amount_cents < 0 THEN amount_cents
-      WHEN kind IN ('delivery_fee', 'tip') AND EXISTS (
-        SELECT 1 FROM orders WHERE orders.id = earned.order_id AND orders.requires_checkout_payment = 1
-      ) THEN amount_cents
-      ELSE 0
-    END), 0) AS cents
-    FROM (
-      SELECT ledger.*, ${ledgerSettlement} AS settlement FROM ledger_entries AS ledger
-      WHERE ledger.party_type = 'courier' AND ledger.party_id = ? AND lower(ledger.currency) = ?
-    ) AS earned
-  `, [courierId, currency]).execute() as Array<{ cents: number }>
+  const rows = await transferableEarnings(courierId, currency)
   return Math.max(0, rows[0]?.cents ?? 0)
 }
 
@@ -75,14 +62,7 @@ export async function courierTransferSummary(courierId: number, currency: string
   }
 }
 
-export async function courierStripeTransferTotals(courierId: number) {
-  return await db.unsafe(`
-    SELECT currency,
-      SUM(CASE WHEN stripe_transfer_id IS NULL THEN amount_cents ELSE 0 END) AS pendingCents,
-      SUM(CASE WHEN stripe_transfer_id IS NOT NULL THEN amount_cents ELSE 0 END) AS sentCents
-    FROM courier_transfers WHERE courier_id = ? AND withdrawn_at IS NULL GROUP BY currency ORDER BY currency
-  `, [courierId]).execute() as Array<{ currency: Currency, pendingCents: number, sentCents: number }>
-}
+export { courierStripeTransferTotals } from '../../Queries/Courier/earnings'
 
 async function confirmTransfer(
   transfer: WalletTransfer, plan: Transfer, funding: TransferFunding, group: string, provider: CourierTransferProvider,

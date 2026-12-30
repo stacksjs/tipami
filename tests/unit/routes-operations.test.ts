@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { env } from '@stacksjs/env'
 import { route } from '@stacksjs/router'
+import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { farmDate } from '../../app/Actions/Csa/calendar'
 import { assertDatabaseCount, assertDatabaseHas, factory } from '../support/database'
@@ -784,6 +785,16 @@ describe('operations over HTTP', () => {
     const counts = { paymentReview: 1, groups: 1, destination: 1, wallet: 1, dineIn: 1 }
     expect((await get('/admin/marketplace-overview', demo.headers)).body.data).toMatchObject(counts)
     expect((await get('/admin/marketplace-overview', admin)).body.data).toMatchObject(Object.fromEntries(Object.keys(counts).map(key => [key, 2])))
+
+    // A confined account can have no businesses, or enough that binding its
+    // IDs separately for each badge would exhaust SQLite's parameter limit.
+    const claimant = () => false
+    const businesses = new Set(Array.from({ length: 4000 }, (_, i) => 1_000_000 + i))
+    businesses.add(kitchens.demo.businessId)
+    expect(await marketplaceOverview({ businesses, claimant })).toMatchObject(counts)
+    expect(await marketplaceOverview({ businesses: new Set(), claimant })).toMatchObject({
+      paymentReview: 0, groups: 0, destination: 0, wallet: 0, dineIn: 0,
+    })
 
     // Each queue: the demo's own row for the demo operator, every row for an administrator.
     for (const [path, key, ids] of [

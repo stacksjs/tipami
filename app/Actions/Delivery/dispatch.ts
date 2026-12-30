@@ -1,9 +1,22 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
+import {
+  activeMarketCouriers,
+  bundledOrdersForPickup,
+  incrementBundledStops,
+  shiftStopsFrom,
+  ordersAwaitingOffers,
+  availableMarketCouriers,
+  releasedCouriersByRetry,
+  deliveryMarketForOrder,
+  eligibleOfferCourier,
+  processablePreorder,
+  dispatchableRetry,
+  businessDispatchProgress,
+} from '../../Queries/Delivery/dispatch'
 import { distanceInMeters } from '../Business/geo'
 import { isCourierVehicleType } from '../Courier/vehicle-type'
 import { queueCourierOfferPush } from '../Notify/dispatch'
-import { currentInterruptedStop, currentRetry, dispatchableOrders, retryRoundExhausted, marketplaceDeliveryOrder, waitingForBundleCarrier } from './issues'
 import { appendStopsToActiveRoute, richOfferForCourier } from './predictive-dispatch'
 import type { RichCourierOffer } from './predictive-dispatch'
 
@@ -60,14 +73,7 @@ export async function dispatchOrder(orderId: number, courierId?: number): Promis
     if (Number(order.merchant_delivery ?? business.self_delivery) === 1)
       return { ok: false, reason: 'That business handles its own deliveries.' }
 
-    const couriers = await db.unsafe(`
-      SELECT couriers.*
-      FROM couriers
-      JOIN courier_markets ON courier_markets.courier_id = couriers.id
-      JOIN markets ON markets.id = courier_markets.market_id AND markets.is_active = 1
-      WHERE courier_markets.market_id = ? AND couriers.status = 'active' AND (? IS NULL OR couriers.id = ?)
-      ORDER BY couriers.id
-    `, [order.market_id ?? business.market_id, courierId ?? null, courierId ?? null]).execute() as Array<Record<string, unknown>>
+    const couriers = await activeMarketCouriers(order.market_id ?? business.market_id ?? null, courierId ?? null)
     const courier = nearestCourier(business, couriers)
     if (!courier)
       return { ok: false, reason: 'No courier is free right now.' }
@@ -91,28 +97,7 @@ function unixSeconds(): number {
  * Run inside the dispatch write transaction.
  */
 export async function attachBundledOrders(parentOrderId?: number): Promise<number> {
-  const rows = await db.unsafe(`
-    SELECT child.id AS order_id, child.business_id, pickup.delivery_route_id AS route_id, route.courier_id,
-      pickup.id AS parent_pickup_id, dropoff.id AS parent_dropoff_id
-    FROM orders AS child
-    JOIN orders AS parent ON parent.id = child.bundle_parent_order_id AND parent.status IN ('PENDING', 'PROCESSING', 'SHIPPED')
-    JOIN delivery_stops AS pickup ON pickup.order_id = parent.id AND pickup.type = 'pickup'
-      AND pickup.status IN ('pending', 'en_route', 'arrived')
-    JOIN delivery_stops AS dropoff ON dropoff.order_id = parent.id AND dropoff.type = 'dropoff'
-      AND dropoff.delivery_route_id = pickup.delivery_route_id AND dropoff.status = 'pending'
-    JOIN delivery_routes AS route ON route.id = pickup.delivery_route_id AND route.courier_id IS NOT NULL
-    WHERE child.order_type = 'DELIVERY' AND child.status = 'SHIPPED'
-      AND NOT EXISTS (SELECT 1 FROM delivery_stops WHERE delivery_stops.order_id = child.id)
-      AND (? IS NULL OR parent.id = ?)
-    ORDER BY child.id
-  `, [parentOrderId ?? null, parentOrderId ?? null]).execute() as Array<{
-    order_id: number
-    business_id: number
-    route_id: number
-    courier_id: number
-    parent_pickup_id: number
-    parent_dropoff_id: number
-  }>
+  const rows = await bundledOrdersForPickup(parentOrderId ?? null)
 
   for (const row of rows) {
     const order = await db.selectFrom('orders').where('id', '=', row.order_id).selectAll().executeTakeFirstOrThrow()
@@ -143,7 +128,7 @@ export async function attachBundledOrders(parentOrderId?: number): Promise<numbe
       notes: String(order.delivery_instructions ?? ''),
     })
 
-    await db.unsafe('UPDATE delivery_routes SET stops = stops + 2 WHERE id = ?', [row.route_id]).execute()
+    await incrementBundledStops(row.route_id)
     await db.updateTable('ledger_entries')
       .set({ party_id: row.courier_id } as never)
       .where('order_id', '=', row.order_id)
@@ -158,28 +143,14 @@ export async function attachBundledOrders(parentOrderId?: number): Promise<numbe
 async function insertAfter(routeId: number, stopId: number): Promise<number> {
   const anchor = await db.selectFrom('delivery_stops').where('id', '=', stopId).select('sequence').executeTakeFirstOrThrow()
   const at = Number(anchor.sequence) + 1
-  await db.unsafe('UPDATE delivery_stops SET sequence = sequence + 1 WHERE delivery_route_id = ? AND sequence >= ?', [routeId, at]).execute()
+  await shiftStopsFrom(routeId, at)
   return at
 }
 
 /** Run inside the transaction that made an order or courier available. */
 export async function offerReadyDeliveries(firstOrderId?: number): Promise<void> {
   await attachBundledOrders()
-  const orders = await db.unsafe(`
-    WITH dispatchable AS (${dispatchableOrders})
-    SELECT * FROM dispatchable
-    WHERE NOT EXISTS (
-      SELECT 1 FROM delivery_offers
-      WHERE delivery_offers.order_id = dispatchable.order_id AND delivery_offers.status = 'pending'
-    )
-    ORDER BY CASE WHEN order_id = ? THEN 0 ELSE 1 END, order_id
-  `, [firstOrderId ?? null]).execute() as Array<{
-    order_id: number
-    retry_id: number | null
-    market_id: number
-    latitude: number | null
-    longitude: number | null
-  }>
+  const orders = await ordersAwaitingOffers(firstOrderId ?? null)
 
   if (orders.length === 0)
     return
@@ -247,35 +218,14 @@ async function offerCandidates(orders: Array<{ order_id: number, retry_id: numbe
   const marketIds = [...new Set(orders.map(order => Number(order.market_id)))]
   const orderIds = [...new Set(orders.map(order => Number(order.order_id)))]
   const retryIds = [...new Set(orders.flatMap(order => order.retry_id === null ? [] : [Number(order.retry_id)]))]
-  const marks = (values: unknown[]) => values.map(() => '?').join(', ')
 
   const [pool, offered, released] = await Promise.all([
-    db.unsafe(`
-      SELECT courier_markets.market_id, couriers.id, couriers.latitude, couriers.longitude
-      FROM couriers
-      JOIN courier_markets ON courier_markets.courier_id = couriers.id
-      WHERE courier_markets.market_id IN (${marks(marketIds)})
-        AND couriers.status = 'active'
-        AND couriers.user_id IS NOT NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM delivery_offers
-          WHERE delivery_offers.courier_id = couriers.id AND delivery_offers.status = 'pending'
-        )
-      ORDER BY couriers.id
-    `, marketIds).execute() as Promise<Array<{ market_id: number, id: number, latitude: number | null, longitude: number | null }>>,
-    db.unsafe(
-      `SELECT order_id, delivery_retry_id, courier_id FROM delivery_offers WHERE order_id IN (${marks(orderIds)})`,
-      orderIds,
-    ).execute() as Promise<Array<{ order_id: number, delivery_retry_id: number | null, courier_id: number }>>,
+    availableMarketCouriers(marketIds),
+    db.selectFrom('delivery_offers').where('order_id', 'in', orderIds)
+      .select(['order_id', 'delivery_retry_id', 'courier_id']).execute(),
     retryIds.length === 0
-      ? Promise.resolve([] as Array<{ retry_id: number, courier_id: number }>)
-      : db.unsafe(`
-          SELECT retry.id AS retry_id, released_route.courier_id
-          FROM delivery_retries AS retry
-          JOIN delivery_assignment_releases AS release ON release.delivery_stop_id = retry.delivery_stop_id
-          JOIN delivery_routes AS released_route ON released_route.id = release.delivery_route_id
-          WHERE retry.round = 1 AND retry.id IN (${marks(retryIds)})
-        `, retryIds).execute() as Promise<Array<{ retry_id: number, courier_id: number }>>,
+      ? []
+      : releasedCouriersByRetry(retryIds),
   ])
 
   const byMarket = new Map<number, Array<{ id: number, latitude: number | null, longitude: number | null }>>()
@@ -326,12 +276,7 @@ export async function withdrawCourierOffer(courierId: number, marketId?: number)
     return
 
   if (marketId !== undefined) {
-    const [pickup] = await db.unsafe(`
-      SELECT COALESCE(orders.market_id, businesses.market_id) AS market_id
-      FROM orders
-      JOIN businesses ON businesses.id = orders.business_id
-      WHERE orders.id = ?
-    `, [offer.order_id]).execute() as Array<{ market_id: number }>
+    const [pickup] = await deliveryMarketForOrder(offer.order_id)
 
     if (pickup?.market_id !== marketId)
       return
@@ -403,25 +348,11 @@ export async function respondToDeliveryOffer(offerId: number, courierId: number,
       ? await db.selectFrom('businesses').where('id', '=', Number(order.business_id)).selectAll().executeTakeFirst()
       : undefined
     const business = Number(order?.merchant_delivery ?? savedBusiness?.self_delivery) === 1 ? undefined : savedBusiness
-    const couriers = business && await db.unsafe(`
-      SELECT couriers.*
-      FROM couriers
-      JOIN courier_markets ON courier_markets.courier_id = couriers.id
-      JOIN markets ON markets.id = courier_markets.market_id AND markets.is_active = 1
-      WHERE couriers.id = ? AND courier_markets.market_id = ?
-        AND couriers.status IN ('active', 'on_delivery') AND couriers.user_id IS NOT NULL
-    `, [courierId, order?.market_id ?? business.market_id]).execute() as Array<Record<string, unknown>> | undefined
+    const couriers = business && await eligibleOfferCourier(courierId, order?.market_id ?? business.market_id ?? null)
     const courier = couriers?.[0]
     const [available] = order?.status === 'PROCESSING'
-      ? await db.unsafe(`
-          SELECT id FROM orders WHERE id = ? AND ? IS NULL
-            AND NOT EXISTS (SELECT 1 FROM delivery_stops WHERE order_id = orders.id)
-            AND NOT ${waitingForBundleCarrier}
-        `, [offer.order_id, offer.delivery_retry_id]).execute()
-      : await db.unsafe(`
-          WITH dispatchable AS (${dispatchableOrders})
-          SELECT order_id FROM dispatchable WHERE order_id = ? AND retry_id IS ?
-        `, [offer.order_id, offer.delivery_retry_id]).execute()
+      ? await processablePreorder(offer.order_id, offer.delivery_retry_id)
+      : await dispatchableRetry(offer.order_id, offer.delivery_retry_id)
 
     if (!order || !business || !courier || !available) {
       await closeOffer(offer, 'withdrawn')
@@ -483,45 +414,7 @@ export async function respondToDeliveryOffer(offerId: number, courierId: number,
 export type DispatchProgress = 'failed' | 'exhausted' | 'assigned' | 'offered' | 'waiting' | 'uncovered'
 
 export async function dispatchProgressFor(businessId: number): Promise<Array<{ id: number, progress: DispatchProgress }>> {
-  return await db.unsafe(`
-    SELECT orders.id,
-      CASE
-        WHEN failed.id IS NOT NULL AND retry.id IS NULL THEN 'failed'
-        WHEN EXISTS (
-          SELECT 1 FROM delivery_stops AS open
-          WHERE open.order_id = orders.id AND open.status IN ('pending', 'en_route', 'arrived')
-        ) THEN 'assigned'
-        WHEN EXISTS (
-          SELECT 1 FROM delivery_offers
-          JOIN courier_markets ON courier_markets.courier_id = delivery_offers.courier_id
-            AND courier_markets.market_id = markets.id
-          JOIN couriers ON couriers.id = courier_markets.courier_id
-          WHERE delivery_offers.order_id = orders.id AND delivery_offers.status = 'pending'
-            AND delivery_offers.delivery_retry_id IS retry.id
-            AND delivery_offers.expires_at > ? AND couriers.status = 'active'
-            AND couriers.user_id IS NOT NULL AND markets.is_active = 1
-        ) THEN 'offered'
-        WHEN retry.id IS NOT NULL AND ${retryRoundExhausted} THEN 'exhausted'
-        WHEN EXISTS (
-          SELECT 1 FROM courier_markets
-          JOIN couriers ON couriers.id = courier_markets.courier_id
-          WHERE courier_markets.market_id = markets.id AND markets.is_active = 1
-            AND couriers.user_id IS NOT NULL AND NOT EXISTS (
-              SELECT 1 FROM delivery_offers
-              WHERE delivery_offers.order_id = orders.id AND delivery_offers.courier_id = couriers.id
-                AND delivery_offers.delivery_retry_id IS retry.id
-            )
-        ) THEN 'waiting'
-        ELSE 'uncovered'
-      END AS progress
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    LEFT JOIN delivery_stops AS failed ON failed.order_id = orders.id AND ${currentInterruptedStop}
-    LEFT JOIN delivery_retries AS retry ON retry.delivery_stop_id = failed.id AND ${currentRetry}
-    WHERE businesses.id = ? AND ${marketplaceDeliveryOrder}
-      AND orders.order_type = 'DELIVERY' AND orders.status IN ('SHIPPED', 'OUT_FOR_DELIVERY')
-  `, [unixSeconds(), businessId]).execute() as Array<{ id: number, progress: DispatchProgress }>
+  return await businessDispatchProgress(unixSeconds(), businessId)
 }
 
 async function createRoute(

@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { moveKitchens, restoreDeviceAlerts } from '../../Queries/Courier/offer-notifications'
 
 export type OfferDevicePlatform = 'android' | 'ios'
 
@@ -68,12 +69,6 @@ export async function registerCourierOfferDevice(device: OfferDevice, token: str
   }, sqliteWriteOptions())
 }
 
-async function moveKitchens(fromId: number, toUuid: string): Promise<void> {
-  await db.unsafe(`
-    UPDATE OR IGNORE push_device_kitchens SET push_device_id = (SELECT id FROM push_devices WHERE uuid = ?) WHERE push_device_id = ?
-  `, [toUuid, fromId]).execute()
-}
-
 /** Turn a courier's offers off. Their own orders' alerts, and their kitchens', go on under a row of their own. */
 export async function revokeCourierOfferDevice({ userId, courierId, deviceId }: OfferDevice, platform: OfferDevicePlatform = 'android'): Promise<boolean> {
   return await db.transaction(async () => {
@@ -96,11 +91,7 @@ export async function revokeCourierOfferDevice({ userId, courierId, deviceId }: 
     const kitchen = await db.selectFrom('push_device_kitchens').where('push_device_id', '=', existing.id).select('id').executeTakeFirst()
     if (existing.active && (existing.customer_id !== null || kitchen)) {
       const uuid = existing.alerts_uuid ?? crypto.randomUUID()
-      await db.unsafe(`
-        INSERT INTO push_devices (uuid, user_id, customer_id, platform, token, locale, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-        ON CONFLICT (uuid) DO UPDATE SET user_id = excluded.user_id, customer_id = excluded.customer_id, platform = excluded.platform,
-          token = excluded.token, locale = excluded.locale, active = 1, updated_at = excluded.updated_at
-      `, [uuid, userId, existing.customer_id, existing.platform, existing.token, existing.locale, now]).execute()
+      await restoreDeviceAlerts(uuid, userId, existing, now)
       await moveKitchens(existing.id, uuid)
     }
     return true

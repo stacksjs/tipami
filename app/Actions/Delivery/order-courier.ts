@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database'
+import { dropoffCourier } from '../../Queries/Delivery/stops'
 
 export interface OrderCourier {
   id: number
@@ -20,15 +20,7 @@ export interface OrderCourier {
  * answer, not even as a fallback.
  */
 export async function orderCourier(orderId: number): Promise<OrderCourier | null> {
-  const [found] = await db.unsafe(`
-    SELECT courier.*, stop.status AS stop_status, route.status AS route_status
-    FROM delivery_stops AS stop
-    JOIN delivery_routes AS route ON route.id = stop.delivery_route_id
-    JOIN couriers AS courier ON courier.id = route.courier_id
-    WHERE stop.order_id = ? AND stop.type = 'dropoff' AND stop.status IN ('pending', 'en_route', 'arrived', 'completed')
-    ORDER BY (stop.status = 'completed') DESC, route.id DESC, stop.id DESC
-    LIMIT 1
-  `, [orderId]).execute() as Array<Record<string, unknown>>
+  const [found] = await dropoffCourier(orderId)
   if (!found)
     return null
 

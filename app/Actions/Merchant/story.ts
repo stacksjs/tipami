@@ -61,16 +61,14 @@ export async function saveBusinessStory(
   if (!biz)
     return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
-  await db.unsafe(`
-    UPDATE businesses
-    SET owner_name = ?,
-        story_headline = ?,
-        story_body = ?,
-        team_photo_url = ?,
-        owner_favorite_dish = ?,
-        updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `, [ownerName, headline, body, teamPhotoUrl, favoriteDish, Number(biz.id)]).execute()
+  await db.updateTable('businesses').set({
+    owner_name: ownerName,
+    story_headline: headline,
+    story_body: body,
+    team_photo_url: teamPhotoUrl,
+    owner_favorite_dish: favoriteDish,
+    updated_at: new Date().toISOString(),
+  }).where('id', '=', biz.id).execute()
 
   return {
     ok: true,

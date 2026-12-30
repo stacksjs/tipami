@@ -1,6 +1,7 @@
 import { assignRole } from '@stacksjs/auth'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { syncTeamMemberCount } from '@stacksjs/defaults/app/Actions/Dashboard/Teams/team-member-count'
+import { usersWithEmail } from '../../Queries/Merchant/demo-kitchen-access'
 import { ALL_BUSINESSES } from '../../../database/data/businesses'
 import { GUARD } from '../../Permissions'
 import { listingCursor, listings } from '../Admin/curation'
@@ -52,7 +53,7 @@ export async function seedDemoKitchenAccess(credentials: ReadonlyMap<string, str
         // A team can own multiple businesses. Only seed accounts for teams with a single business.
         const sharedTeam = teamId && await db.selectFrom('businesses').select('id')
           .where('team_id', '=', teamId).where('id', '!=', listing.id).executeTakeFirst()
-        const identities = await db.unsafe('SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1', [email]).execute()
+        const identities = await usersWithEmail(email)
         if (!teamId || sharedTeam || identities.length) {
           skipped++
           continue

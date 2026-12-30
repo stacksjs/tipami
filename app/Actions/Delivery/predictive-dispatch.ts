@@ -1,4 +1,16 @@
 import {
+  waitingDeliveryCount,
+  availableCourierCount,
+  orderForDeliveryEstimate,
+  couriersForTravelEstimate,
+  busyMarketCouriers,
+  activeStopsForRoutes,
+  orderForEarlyDispatch,
+  couriersForEarlyDispatch,
+  pendingCourierOffer,
+  lastSequenceForRoute,
+} from '../../Queries/Delivery/predictive-dispatch'
+import {
   calculatePeakIncentiveCents as commercePeakIncentiveCents,
   predictiveDispatchDelaySeconds as commercePredictiveDispatchDelaySeconds,
 } from '@stacksjs/commerce/dispatch'
@@ -7,7 +19,6 @@ import { storeJob } from '@stacksjs/queue/utils'
 import { distanceInMeters } from '../Business/geo'
 import { queueCourierOfferPush } from '../Notify/dispatch'
 import { isCourierVehicleType } from '../Courier/vehicle-type'
-import { waitingForBundleCarrier } from './issues'
 
 /**
  * Predictive courier dispatch, route-aware order batching, pre-completion
@@ -79,25 +90,9 @@ export function estimateOfferTravel(
  * Compute market supply/demand peak incentive (100% paid to courier).
  */
 async function marketPeakIncentiveCents(marketId: number): Promise<number> {
-  const [waitingRow] = await db.unsafe(`
-    SELECT COUNT(*) AS cnt
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    WHERE COALESCE(orders.market_id, businesses.market_id) = ?
-      AND orders.order_type = 'DELIVERY'
-      AND orders.status IN ('PROCESSING', 'SHIPPED')
-      AND COALESCE(orders.merchant_delivery, businesses.self_delivery) = 0
-      AND NOT EXISTS (SELECT 1 FROM delivery_stops WHERE delivery_stops.order_id = orders.id)
-  `, [marketId]).execute() as Array<{ cnt: number }>
+  const [waitingRow] = await waitingDeliveryCount(marketId)
 
-  const [courierRow] = await db.unsafe(`
-    SELECT COUNT(*) AS cnt
-    FROM couriers
-    JOIN courier_markets ON courier_markets.courier_id = couriers.id
-    WHERE courier_markets.market_id = ?
-      AND couriers.status = 'active'
-      AND couriers.user_id IS NOT NULL
-  `, [marketId]).execute() as Array<{ cnt: number }>
+  const [courierRow] = await availableCourierCount(marketId)
 
   return calculatePeakIncentiveCents(Number(waitingRow?.cnt ?? 0), Number(courierRow?.cnt ?? 0))
 }
@@ -107,15 +102,7 @@ async function marketPeakIncentiveCents(marketId: number): Promise<number> {
  * a platform delivery order so the courier arrives right when prep completes.
  */
 export async function schedulePredictiveDispatch(orderId: number): Promise<{ scheduled: boolean, delaySeconds: number }> {
-  const [row] = await db.unsafe(`
-    SELECT orders.id, orders.order_type, orders.status, orders.scheduled_for,
-      COALESCE(orders.merchant_delivery, businesses.self_delivery) AS merchant_delivery,
-      COALESCE(orders.market_id, businesses.market_id) AS market_id, businesses.prep_time_minutes, businesses.busy_prep_bump_minutes,
-      businesses.latitude, businesses.longitude, ${waitingForBundleCarrier} AS rides_with_bundle
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    WHERE orders.id = ?
-  `, [orderId]).execute() as Array<Record<string, unknown>>
+  const [row] = await orderForDeliveryEstimate(orderId)
 
   // A bundled add-on rides on its parent's courier and is never dispatched on its own.
   if (!row || row.order_type !== 'DELIVERY' || Number(row.merchant_delivery) === 1 || row.scheduled_for != null || Number(row.rides_with_bundle) === 1)
@@ -123,12 +110,7 @@ export async function schedulePredictiveDispatch(orderId: number): Promise<{ sch
 
   const effectivePrep = Math.max(5, Number(row.prep_time_minutes ?? 15) + Number(row.busy_prep_bump_minutes ?? 0))
   // Estimate nearest courier approach time (default 6 min when no GPS fix yet)
-  const couriers = await db.unsafe(`
-    SELECT couriers.latitude, couriers.longitude, couriers.vehicle_type
-    FROM couriers
-    JOIN courier_markets ON courier_markets.courier_id = couriers.id
-    WHERE courier_markets.market_id = ? AND couriers.status = 'active' AND couriers.user_id IS NOT NULL
-  `, [Number(row.market_id)]).execute() as Array<{ latitude: number | null, longitude: number | null, vehicle_type: string | null }>
+  const couriers = await couriersForTravelEstimate(Number(row.market_id))
 
   let travelSeconds = 360
   if (row.latitude != null && row.longitude != null && couriers.length > 0) {
@@ -172,22 +154,7 @@ async function findBatchOrChainCourier(
   if (business.latitude == null || business.longitude == null || dropoffLat == null || dropoffLng == null)
     return null
 
-  const busyCouriers = await db.unsafe(`
-    SELECT couriers.id, couriers.latitude, couriers.longitude
-    FROM couriers
-    JOIN courier_markets ON courier_markets.courier_id = couriers.id
-    WHERE courier_markets.market_id = ?
-      AND (? IS NULL OR couriers.id = ?)
-      AND couriers.status = 'on_delivery'
-      AND couriers.user_id IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM delivery_offers
-        WHERE delivery_offers.courier_id = couriers.id
-          AND delivery_offers.id IS NOT ?
-          AND (delivery_offers.status = 'pending' OR delivery_offers.order_id = ?)
-      )
-    ORDER BY couriers.id
-  `, [marketId, accepting?.courierId ?? null, accepting?.courierId ?? null, accepting?.offerId ?? null, Number(order.id)]).execute() as Array<{ id: number, latitude: number | null, longitude: number | null }>
+  const busyCouriers = await busyMarketCouriers(marketId, accepting?.courierId ?? null, accepting?.offerId ?? null, Number(order.id))
 
   const candidatePickup = { latitude: Number(business.latitude), longitude: Number(business.longitude) }
   const candidateDropoff = { latitude: Number(dropoffLat), longitude: Number(dropoffLng) }
@@ -218,25 +185,7 @@ async function findBatchOrChainCourier(
   if (eligibleRouteIds.length === 0)
     return null
 
-  const routePlaceholders = eligibleRouteIds.map(() => '?').join(', ')
-  const allActiveStops = await db.unsafe(`
-    SELECT stop.delivery_route_id, stop.order_id, stop.type, stop.latitude, stop.longitude, orders.delivery_speed,
-      COALESCE(orders.market_id, businesses.market_id) AS market_id
-    FROM delivery_stops AS stop
-    JOIN orders ON orders.id = stop.order_id
-    LEFT JOIN businesses ON businesses.id = orders.business_id
-    WHERE stop.delivery_route_id IN (${routePlaceholders})
-      AND stop.status IN ('pending', 'en_route', 'arrived')
-    ORDER BY stop.delivery_route_id ASC, stop.sequence ASC
-  `, eligibleRouteIds).execute() as Array<{
-    delivery_route_id: number
-    order_id: number
-    type: string
-    latitude: number | null
-    longitude: number | null
-    delivery_speed: string | null
-    market_id: number | null
-  }>
+  const allActiveStops = await activeStopsForRoutes(eligibleRouteIds)
 
   const stopsByRoute = new Map<number, typeof allActiveStops>()
   for (const s of allActiveStops) {
@@ -306,20 +255,7 @@ async function findBatchOrChainCourier(
  */
 export async function offerPredictiveDelivery(orderId: number): Promise<{ offered: boolean, offerId?: number, courierId?: number, isBatched?: boolean }> {
   return await db.transaction(async () => {
-    const [order] = await db.unsafe(`
-      SELECT orders.id, orders.status, orders.order_type, orders.delivery_speed,
-        orders.delivery_fee, orders.tip_amount, orders.currency, orders.delivery_address,
-        orders.delivery_latitude, orders.delivery_longitude,
-        orders.dropoff_pin_latitude, orders.dropoff_pin_longitude,
-        COALESCE(orders.merchant_delivery, businesses.self_delivery) AS merchant_delivery,
-        markets.id AS market_id, businesses.name AS business_name, businesses.address AS pickup_address,
-        businesses.latitude AS pickup_lat, businesses.longitude AS pickup_lng,
-        ${waitingForBundleCarrier} AS rides_with_bundle
-      FROM orders
-      JOIN businesses ON businesses.id = orders.business_id
-      JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id) AND markets.is_active = 1
-      WHERE orders.id = ?
-    `, [orderId]).execute() as Array<Record<string, unknown>>
+    const [order] = await orderForEarlyDispatch(orderId)
 
     if (!order || order.order_type !== 'DELIVERY' || !['PROCESSING', 'SHIPPED'].includes(String(order.status)) || Number(order.merchant_delivery) === 1
       || Number(order.rides_with_bundle) === 1)
@@ -331,20 +267,7 @@ export async function offerPredictiveDelivery(orderId: number): Promise<{ offere
       return { offered: false as const }
 
     const marketId = Number(order.market_id)
-    const activeCouriers = await db.unsafe(`
-      SELECT couriers.id, couriers.latitude, couriers.longitude
-      FROM couriers
-      JOIN courier_markets ON courier_markets.courier_id = couriers.id
-      WHERE courier_markets.market_id = ?
-        AND couriers.status = 'active'
-        AND couriers.user_id IS NOT NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM delivery_offers
-          WHERE delivery_offers.courier_id = couriers.id
-            AND (delivery_offers.status = 'pending' OR delivery_offers.order_id = ?)
-        )
-      ORDER BY couriers.id
-    `, [marketId, orderId]).execute() as Array<{ id: number, latitude: number | null, longitude: number | null }>
+    const activeCouriers = await couriersForEarlyDispatch(marketId, orderId)
 
     let selectedCourierId: number | null = null
     let isBatched = false
@@ -413,30 +336,7 @@ export async function offerPredictiveDelivery(orderId: number): Promise<{ offere
  */
 export async function richOfferForCourier(courierId: number): Promise<RichCourierOffer | null> {
   const nowSec = Math.floor(Date.now() / 1000)
-  const [row] = await db.unsafe(`
-    SELECT delivery_offers.id, delivery_offers.order_id, delivery_offers.expires_at,
-      delivery_offers.peak_incentive_cents, delivery_offers.is_batched,
-      businesses.name AS business_name, businesses.address AS pickup_address,
-      businesses.latitude AS pickup_lat, businesses.longitude AS pickup_lng,
-      orders.delivery_address, orders.delivery_latitude, orders.delivery_longitude,
-      orders.delivery_fee, orders.tip_amount, orders.currency, orders.delivery_speed,
-      couriers.latitude AS courier_lat, couriers.longitude AS courier_lng, couriers.vehicle_type
-    FROM delivery_offers
-    JOIN orders ON orders.id = delivery_offers.order_id
-    JOIN businesses ON businesses.id = orders.business_id
-    JOIN couriers ON couriers.id = delivery_offers.courier_id
-    JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id) AND markets.is_active = 1
-    JOIN courier_markets ON courier_markets.courier_id = couriers.id AND courier_markets.market_id = markets.id
-    WHERE delivery_offers.courier_id = ?
-      AND delivery_offers.status = 'pending'
-      AND delivery_offers.expires_at > ?
-      AND couriers.status IN ('active', 'on_delivery')
-      AND couriers.user_id IS NOT NULL
-      AND orders.status IN ('PROCESSING', 'SHIPPED')
-      AND COALESCE(orders.merchant_delivery, businesses.self_delivery) = 0
-    ORDER BY delivery_offers.id DESC
-    LIMIT 1
-  `, [courierId, nowSec]).execute() as Array<Record<string, unknown>>
+  const [row] = await pendingCourierOffer(courierId, nowSec)
 
   if (!row)
     return null
@@ -501,10 +401,7 @@ export async function appendStopsToActiveRoute(
 
   const { routeId, stops } = match
 
-  const [seqRow] = await db.unsafe(
-    'SELECT COALESCE(MAX(sequence), 0) AS max_seq FROM delivery_stops WHERE delivery_route_id = ?',
-    [routeId],
-  ).execute() as Array<{ max_seq: number }>
+  const [seqRow] = await lastSequenceForRoute(routeId)
 
   const nextSeq = Number(seqRow?.max_seq ?? 0) + 1
   const orderId = Number(order.id)

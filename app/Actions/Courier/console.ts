@@ -1,8 +1,8 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { courierCurrencies, settledCourierEarnings, courierDeliveryCount } from '../../Queries/Courier/earnings'
 import type { CourierOffer } from '../Delivery/dispatch'
 import { distanceInMeters } from '../Business/geo'
 import { offerForCourier, offerReadyDeliveries, withdrawCourierOffer } from '../Delivery/dispatch'
-import { completedDropoff, ledgerSettlement } from '../Money/settlement'
 import { parseStoredPins } from '../Order/pins'
 import { unreadMessages } from '../Order/messages'
 import type { PhotoRef } from '../Order/photos'
@@ -262,33 +262,9 @@ export async function setCourierVehicleModel(courierId: number, userId: number, 
 async function courierEarnings(courierId: number): Promise<CourierConsole['earnings']> {
   // Show the completed count and earned amounts from the same delivery state.
   return await db.transaction(async () => {
-    const currencies = await db.unsafe(`
-      SELECT DISTINCT markets.currency
-      FROM courier_markets
-      JOIN markets ON markets.id = courier_markets.market_id
-      WHERE courier_markets.courier_id = ?
-    `, [courierId]).execute() as Array<{ currency: string }>
-    const ledger = await db.unsafe(`
-      WITH settled AS (
-        SELECT lower(ledger.currency) AS currency, ledger.kind, ledger.amount_cents, ${ledgerSettlement} AS settlement
-        FROM ledger_entries AS ledger
-        WHERE ledger.party_type = 'courier' AND ledger.party_id = ?
-          AND ledger.kind IN ('delivery_fee', 'tip', 'tax_withheld')
-      )
-      SELECT currency,
-        SUM(CASE WHEN kind IN ('delivery_fee', 'tax_withheld') AND settlement = 'available' THEN amount_cents ELSE 0 END) AS feeCents,
-        SUM(CASE WHEN kind = 'tip' AND settlement = 'available' THEN amount_cents ELSE 0 END) AS tipCents
-      FROM settled
-      GROUP BY currency
-    `, [courierId]).execute() as Array<{ currency: string, feeCents: number, tipCents: number }>
-
-    const [completed] = await db.unsafe(`
-      SELECT COUNT(DISTINCT dropoff.order_id) AS deliveries
-      FROM delivery_stops AS dropoff
-      JOIN delivery_routes AS route ON route.id = dropoff.delivery_route_id
-      JOIN orders ON orders.id = dropoff.order_id
-      WHERE route.courier_id = ? AND ${completedDropoff}
-    `, [courierId]).execute() as Array<{ deliveries: number }>
+    const currencies = await courierCurrencies(courierId)
+    const ledger = await settledCourierEarnings(courierId)
+    const [completed] = await courierDeliveryCount(courierId)
 
     const amounts = new Map(currencies.map(({ currency }) => [currency.toLowerCase(), { currency: currency.toLowerCase(), feeCents: 0, tipCents: 0 }]))
     for (const row of ledger)

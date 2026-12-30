@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { db } from '@stacksjs/database/runtime'
+import { MAX_PIN_ATTEMPTS, recordFailedDropoffPin } from '../../Queries/Delivery/handovers'
 
 /**
  * Contact privacy masking and 4-digit dropoff confirmation PINs.
@@ -71,7 +72,7 @@ export async function requiresDropoffPin(orderTotalCents: number, customerIds: n
   return prior.length > 0
 }
 
-export const MAX_PIN_ATTEMPTS = 5
+export { MAX_PIN_ATTEMPTS }
 
 /** Only called in a transaction recording a verified replacement or support decision. */
 export async function rotateDropoffPin(orderId: number): Promise<void> {
@@ -111,11 +112,7 @@ export async function verifyDropoffPin(orderId: number, submittedPin: unknown): 
   const a = Buffer.from(given, 'utf8')
   const b = Buffer.from(expected, 'utf8')
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    const [updated] = await db.unsafe(`
-      UPDATE orders SET dropoff_pin_failures = dropoff_pin_failures + 1
-      WHERE id = ? AND dropoff_pin_failures < ?
-      RETURNING dropoff_pin_failures
-    `, [orderId, MAX_PIN_ATTEMPTS]).execute() as Array<{ dropoff_pin_failures: number }>
+    const [updated] = await recordFailedDropoffPin(orderId)
     const locked = !updated || updated.dropoff_pin_failures >= MAX_PIN_ATTEMPTS
     return { ok: false, locked, reason: 'Dropoff PIN does not match the buyer confirmation code.' }
   }

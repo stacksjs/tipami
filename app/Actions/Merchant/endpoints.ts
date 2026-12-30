@@ -400,7 +400,10 @@ export async function getMerchantReservations(request: any) {
   const viewer = await viewerOf(request)
   if (!await canActOnBusiness(viewer, slug, 'business.board'))
     return refuse(viewer)
-  const data = await restaurantReservations(slug)
+  const data = await restaurantReservations(slug, new Date(), {
+    date: String(request?.query?.date ?? ''),
+    after: String(request?.query?.after ?? ''),
+  })
   if (!data)
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
@@ -480,6 +483,7 @@ export async function postMerchantSurplusPickup(request: any) {
 const SURPLUS_PICKUP_MESSAGES: Record<string, string> = {
   invalid_pickup_code: 'tipami_features.rescue_invalid_code',
   pickup_not_found: 'tipami_features.rescue_pickup_not_found',
+  pickup_expired: 'purchase_history.pickup_expired',
   pickup_code_conflict: 'tipami_features.rescue_code_conflict',
 }
 
@@ -555,9 +559,9 @@ export async function getMerchantFeatures(request: any) {
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   const row = await db.selectFrom('businesses')
     .where('slug', '=', slug)
-    .select(['features_json'])
-    .executeTakeFirst() as { features_json?: string } | undefined
-  return response.json({ data: parseBusinessFeatures(row?.features_json) })
+    .select(['features_json', 'accepts_waitlist'])
+    .executeTakeFirst()
+  return response.json({ data: { ...parseBusinessFeatures(row?.features_json), waitlistEnabled: Number(row?.accepts_waitlist) === 1 } })
 }
 
 export async function postMerchantFeatures(request: any) {
