@@ -229,6 +229,18 @@ async function loadCheckoutGroup(owner: typeof checkout, code: string): Promise<
   return shared
 }
 
+async function readCheckoutMenu(owner: typeof checkout, path: string) {
+  try {
+    return await owner.send(path + '/menu')
+  }
+  catch (cause) {
+    const code = cause instanceof Error && 'code' in cause ? String(cause.code) : ''
+    if (!isCurrent(owner) || code === 'SESSION_CHANGED' || code === 'SECURE_SESSION_UNAVAILABLE')
+      throw cause
+    return await owner.send(path + '/menu')
+  }
+}
+
 async function load() {
   const owner = checkout
   error.set('')
@@ -264,7 +276,9 @@ async function load() {
     const path = '/api/businesses/' + encodeURIComponent(slug)
     const groupCode = routedTableCode ? '' : stored.group?.code ?? ''
     const [menu, schedule, savedAddresses, listed, shared] = await Promise.all([
-      owner.send(path + '/menu'), owner.send(path + '/order-times'), owner.send('/api/addresses').catch(() => null),
+      readCheckoutMenu(owner, path),
+      owner.send(path + '/order-times').catch(() => null),
+      owner.send('/api/addresses').catch(() => null),
       owner.send(path + '/promos').catch(() => null),
       groupCode ? loadCheckoutGroup(owner, groupCode) : null,
     ])
@@ -286,7 +300,7 @@ async function load() {
       : routedFulfilment === 'delivery' && business.offersDelivery
         ? 'delivery'
         : business.offersPickup ? 'pickup' : business.offersDelivery ? 'delivery' : 'dine_in')
-    if (schedule.ok)
+    if (schedule?.ok)
       times.set(schedule.body?.data ?? null)
     promos.set(listed?.ok && Array.isArray(listed.body?.data) ? listed.body.data : [])
     if (savedAddresses?.ok)

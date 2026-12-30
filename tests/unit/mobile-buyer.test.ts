@@ -2776,4 +2776,54 @@ describe('native buyer changes', () => {
       firstAddresses.resolve({ data: [] })
     }
   }, 30_000)
+
+  test('checkout still opens after reorder when order-times fails or menu hits a single transient network drop', async () => {
+    const origin = 'https://tipami.test'
+    const sessionKey = `tipami.session:${origin}`
+    const basketKey = `tipami.checkout:${origin}:session:order-support:zur-schwebenden-laterne`
+    const stored = new Map<string, string>([
+      [sessionKey, 'tok:order-support'],
+      ['tipami.visitor', '11111111222243338444555555555555'],
+      [basketKey, JSON.stringify({
+        currency: 'eur',
+        basket: [{ key: '1', productId: 1, name: 'Schnitzel', quantity: 2, unitCents: 1450, modifierIds: [], labels: [], notes: '' }],
+        placement: null,
+        attempt: null,
+      })],
+    ])
+    let menuCalls = 0
+    const screen = mountNativeScreen(await screens(), 'Checkout', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug: 'zur-schwebenden-laterne', fulfilment: 'pickup' },
+      sessionTokenKey: sessionKey,
+      secureStorage: Object.fromEntries(stored),
+      api(path) {
+        if (path.endsWith('/menu')) {
+          menuCalls++
+          if (menuCalls === 1)
+            throw new Error('socket hang up')
+          return { data: { business: { name: 'Zur Schwebenden Laterne', currency: 'eur', market: 'wuppertal', offersPickup: true, offersDelivery: true } } }
+        }
+        if (path.endsWith('/order-times'))
+          throw new Error('order-times timed out')
+        if (path === '/api/orders/quote')
+          return { data: { subtotalCents: 2900, totalCents: 2900 } }
+        return { data: [] }
+      },
+    })
+    try {
+      await screen.waitFor(
+        () => screen.texts().includes('Zur Schwebenden Laterne') || Boolean(screen.byTestID('native-checkout-retry')),
+        'checkout finishes loading',
+      )
+      expect(screen.texts()).toContain('Zur Schwebenden Laterne')
+      expect(isNativeVisible(screen, 'native-quote-order')).toBe(true)
+      expect(menuCalls).toBe(2)
+      expect(screen.byTestID('native-checkout-retry')).toBeUndefined()
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
 })
