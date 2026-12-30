@@ -39,4 +39,22 @@ describe('the storefront stylesheet', () => {
     for (const selector of ['.rate-foot', '.group-banner', '.order-photos-list', '.courier-card', '.order-change-quote'])
       expect(css).toContain(`${selector} `)
   })
+
+  test('applies 150ms ease-in-out link and button micro-interactions with reduced-motion fallback', () => {
+    const sheets = [
+      ['storefront.css', css],
+      ['home-bento.css', readFileSync('public/assets/styles/home-bento.css', 'utf8')],
+      ['merchant.css', readFileSync('public/assets/styles/merchant.css', 'utf8')],
+      ['marketplace.css', readFileSync('resources/views/dashboard/marketplace.css', 'utf8')],
+      ['mobile-offline.css', readFileSync('resources/assets/styles/mobile-offline.css', 'utf8')],
+    ] as const
+
+    for (const [name, content] of sheets) {
+      expect(content, `${name} should define 150ms ease-in-out transitions`).toContain('150ms ease-in-out')
+      expect(content, `${name} should honor prefers-reduced-motion: reduce`).toContain('prefers-reduced-motion: reduce')
+    }
+
+    expect(css).toContain(":where(a, button, [role='button'], summary)")
+    expect(css).toContain(":where(button, [role='button']):active:not(:disabled):not([aria-disabled='true'])")
+  })
 })

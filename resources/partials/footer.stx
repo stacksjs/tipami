@@ -104,7 +104,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
         <div role="group" aria-label="{{ t('theme.label') }}" class="flex gap-1 items-center p-1 text-[12px] border rounded-full web-bg-paper web-border-line">
           <button
             type="button"
-            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-300 transition-all lang-option"
+            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-150 ease-in-out transition-colors lang-option"
             :aria-pressed="themeMode() === 'system' ? 'true' : 'false'"
             @click="setTheme('system')"
           >
@@ -113,7 +113,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
           </button>
           <button
             type="button"
-            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-300 transition-all lang-option"
+            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-150 ease-in-out transition-colors lang-option"
             :aria-pressed="themeMode() === 'light' ? 'true' : 'false'"
             @click="setTheme('light')"
           >
@@ -122,7 +122,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
           </button>
           <button
             type="button"
-            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-300 transition-all lang-option"
+            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-150 ease-in-out transition-colors lang-option"
             :aria-pressed="themeMode() === 'dark' ? 'true' : 'false'"
             @click="setTheme('dark')"
           >
@@ -132,9 +132,9 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
         </div>
 
         <nav id="lang-switch" aria-label="{{ t('footer.language') }}" class="flex gap-1 items-center text-[12px]">
-          <StxLink to="/en/" data-lang="en" hreflang="en" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">EN</StxLink>
-          <StxLink to="/de/" data-lang="de" hreflang="de" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">DE</StxLink>
-          <StxLink to="/nl/" data-lang="nl" hreflang="nl" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">NL</StxLink>
+          <StxLink to="/en/" data-lang="en" hreflang="en" class="px-3 py-2 rounded-full duration-150 ease-in-out transition-colors lang-option">EN</StxLink>
+          <StxLink to="/de/" data-lang="de" hreflang="de" class="px-3 py-2 rounded-full duration-150 ease-in-out transition-colors lang-option">DE</StxLink>
+          <StxLink to="/nl/" data-lang="nl" hreflang="nl" class="px-3 py-2 rounded-full duration-150 ease-in-out transition-colors lang-option">NL</StxLink>
         </nav>
       </div>
     </div>

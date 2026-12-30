@@ -312,7 +312,7 @@ const chromeStrings = JSON.stringify({
         x-cloak
         :href="workspaceLink()?.href"
         data-testid="header-workspace-link"
-        class="hidden sm:inline-flex gap-1.5 items-center px-3 py-1.5 min-h-10 font-semibold text-[13px] rounded-full hover:opacity-90 transition-opacity web-bg-accent-soft web-text-accent"
+        class="hidden sm:inline-flex gap-1.5 items-center px-3 py-1.5 min-h-10 font-semibold text-[13px] rounded-full hover:opacity-90 duration-150 ease-in-out transition-opacity web-bg-accent-soft web-text-accent"
       >
         <i class="h-4 w-4" :class="workspaceLink()?.icon" aria-hidden="true"></i>
         <span :text="workspaceLink()?.label"></span>

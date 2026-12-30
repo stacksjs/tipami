@@ -37,27 +37,49 @@
   background: var(--color-gray-900, #111827);
 }
 /* Keep foreground, background and border in the same cascade for each state. */
+.marketplace-shell :where(a, button) {
+  transition:
+    color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    opacity 150ms ease-in-out,
+    transform 150ms ease-in-out;
+}
+.marketplace-shell :where(button):not(:disabled):active {
+  transform: scale(.98);
+}
 .marketplace-language {
   color: var(--color-gray-600, #4b5563);
 }
+.marketplace-language:hover:not([aria-current="true"]) {
+  color: var(--color-gray-900, #111827);
+  background: rgba(18, 18, 23, 0.06);
+}
 .dark .marketplace-language {
   color: var(--color-gray-300, #d1d5db);
+}
+.dark .marketplace-language:hover:not([aria-current="true"]) {
+  color: #f5f5f6;
+  background: rgba(255, 255, 255, 0.08);
 }
 .marketplace-tab {
   color: var(--color-gray-700, #374151);
   background: white;
   border-color: var(--color-gray-200, #e5e7eb);
 }
-.marketplace-tab:hover {
+.marketplace-tab:hover:not([aria-pressed="true"]) {
   border-color: var(--color-gray-300, #d1d5db);
+  background: #f5f5f7;
 }
 .dark .marketplace-tab {
   color: var(--color-gray-200, #e5e7eb);
   background: var(--color-gray-900, #111827);
   border-color: var(--color-gray-800, #1f2937);
 }
-.dark .marketplace-tab:hover {
+.dark .marketplace-tab:hover:not([aria-pressed="true"]) {
   border-color: var(--color-gray-700, #374151);
+  background: #1f2937;
 }
 .marketplace-tab[aria-pressed="true"],
 .marketplace-language[aria-current="true"],
@@ -67,10 +89,26 @@
   color: white;
   box-shadow: 0 2px 6px rgba(18, 18, 23, 0.22);
 }
+.marketplace-primary:hover:not(:disabled) {
+  background: #2f2f33;
+  border-color: #2f2f33;
+}
 .dark .marketplace-tab[aria-pressed="true"],
 .dark .marketplace-language[aria-current="true"],
 .dark .marketplace-primary {
   background: #f5f5f6;
   border-color: #f5f5f6;
   color: #1c1c1e;
+}
+.dark .marketplace-primary:hover:not(:disabled) {
+  background: #e4e4e8;
+  border-color: #e4e4e8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marketplace-shell :where(a, button) {
+    transition: none;
+  }
+  .marketplace-shell :where(button):not(:disabled):active {
+    transform: none;
+  }
 }

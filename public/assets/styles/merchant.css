@@ -95,7 +95,7 @@
   scroll-margin-inline: .5rem;
   touch-action: none;
   cursor: grab;
-  transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+  transition: border-color 150ms ease-in-out, box-shadow 150ms ease-in-out, transform 150ms ease-in-out;
 }
 
 .table-node:active {
@@ -286,7 +286,7 @@
 }
 
 .feature-toggle-row {
-  transition: border-color 200ms var(--ease-out), background-color 200ms var(--ease-out), transform 140ms var(--ease-out);
+  transition: border-color 150ms ease-in-out, background-color 150ms ease-in-out, transform 150ms ease-in-out;
 }
 
 .feature-toggle-row:hover:not([aria-pressed='true']) {
@@ -296,6 +296,18 @@
 
 .feature-toggle-row:active {
   transform: scale(.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-node,
+  .feature-toggle-row,
+  .peak-bar-fill {
+    transition: none;
+  }
+
+  .feature-toggle-row:active {
+    transform: none;
+  }
 }
 
 /* Kitchen order cancellation */

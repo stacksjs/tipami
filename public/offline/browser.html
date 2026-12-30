@@ -85,6 +85,12 @@ nav > * {
 a {
   color: var(--accent);
   text-underline-offset: 0.2em;
+  transition: color 150ms ease-in-out, opacity 150ms ease-in-out, background-color 150ms ease-in-out, transform 150ms ease-in-out;
+}
+@media (hover: hover) {
+  a:hover {
+    opacity: 0.82;
+  }
 }
 a:focus-visible {
   outline: 2px solid currentcolor;
@@ -101,9 +107,27 @@ a:focus-visible {
   color: var(--paper);
   font-weight: 600;
   text-decoration: none;
+  transition: background-color 150ms ease-in-out, opacity 150ms ease-in-out, transform 150ms ease-in-out;
+}
+@media (hover: hover) {
+  .retry:hover {
+    opacity: 0.88;
+  }
+}
+.retry:active {
+  transform: scale(0.98);
 }
 .retry:focus-visible {
   outline-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  a,
+  .retry {
+    transition: none;
+  }
+  .retry:active {
+    transform: none;
+  }
 }
 .offline-language:not([data-default]):not(:target),
 main:has(.offline-language:target) .offline-language:not(:target) {

@@ -64,6 +64,25 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   outline-offset: 2px;
 }
 
+:where(a, button, [role='button'], summary) {
+  transition:
+    color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    opacity 150ms ease-in-out,
+    transform 150ms ease-in-out;
+}
+
+:where(button, [role='button']):not(:disabled):not([aria-disabled='true']) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:where(button, [role='button']):active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(.98);
+}
+
 /* Composite controls wear one unified focus ring on their outer shell rather
    than a square browser outline around the inner input or select. */
 :is(
@@ -140,7 +159,7 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   font-size: 1.3125rem;
   font-weight: 600;
   letter-spacing: -.045em;
-  transition: color 300ms var(--ease-out);
+  transition: color 150ms ease-in-out;
 }
 
 /*
@@ -175,10 +194,10 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   font-size: .875rem;
   font-weight: 500;
   letter-spacing: -.005em;
-  transition: background-color 300ms var(--ease-out), color 300ms var(--ease-out), border-color 300ms var(--ease-out);
+  transition: background-color 150ms ease-in-out, color 150ms ease-in-out, border-color 150ms ease-in-out, transform 150ms ease-in-out;
 }
 
-.storefront-nav-links a > i { color: var(--ink-faint); transition: color 300ms var(--ease-out); }
+.storefront-nav-links a > i { color: var(--ink-faint); transition: color 150ms ease-in-out; }
 
 .storefront-account {
   grid-area: account;
@@ -269,11 +288,11 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    background-color 300ms var(--ease-out),
-    border-color 300ms var(--ease-out),
-    color 300ms var(--ease-out),
-    box-shadow 300ms var(--ease-out),
-    transform 180ms var(--ease-out);
+    background-color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    transform 150ms ease-in-out;
 }
 
 .storefront-cta {
@@ -300,7 +319,7 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   margin-inline: .15rem -.6rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--sel-ink) 16%, transparent);
-  transition: transform 500ms var(--ease-out), background-color 300ms var(--ease-out);
+  transition: transform 150ms ease-in-out, background-color 150ms ease-in-out;
 }
 
 .storefront-secondary,
@@ -314,7 +333,7 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 }
 
 .pill { font-size: .8125rem; font-weight: 500; }
-.pill > i { color: var(--ink-soft); transition: color 300ms var(--ease-out); }
+.pill > i { color: var(--ink-soft); transition: color 150ms ease-in-out; }
 
 .pill select {
   appearance: none;
@@ -375,7 +394,9 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(a, button, [role='button'], summary),
   :is(.storefront-cta, .storefront-secondary, .pill, .cta-arrow) { transition: none; }
+  :where(a, button, [role='button'], summary):active,
   :is(.storefront-cta, .storefront-secondary, .pill):active:not(:disabled) { transform: none; }
 }
 
@@ -392,12 +413,18 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   color: var(--info);
   font-size: .875rem;
   font-weight: 600;
+  transition: color 150ms ease-in-out, opacity 150ms ease-in-out;
 }
 
-.storefront-link > i { transition: transform 400ms var(--ease-out); }
+.storefront-link > i { transition: transform 150ms ease-in-out; }
 
 @media (hover: hover) {
-  .storefront-link:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+  .storefront-link:hover {
+    color: color-mix(in srgb, var(--info) 80%, var(--ink));
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .28em;
+  }
   .storefront-link:hover > i { transform: translateX(3px); }
 }
 
@@ -7768,6 +7795,11 @@ input[type='search']::-webkit-search-results-decoration {
   color: var(--ink-soft);
   border-bottom: 2.5px solid transparent;
   white-space: nowrap;
+  transition: color 150ms ease-in-out, border-color 150ms ease-in-out;
+}
+.home-mode-tab:hover:not([aria-current="page"]):not([data-active="true"]) {
+  color: var(--ink);
+  border-bottom-color: var(--line-strong);
 }
 .home-mode-tab[aria-current="page"],
 .home-mode-tab[data-active="true"] {
@@ -7800,7 +7832,7 @@ input[type='search']::-webkit-search-results-decoration {
 .footer-link {
   color: var(--ink);
   border-radius: .35rem;
-  transition: color 200ms var(--ease-out);
+  transition: color 150ms ease-in-out;
 }
 
 .footer-link:hover {
@@ -7812,7 +7844,7 @@ input[type='search']::-webkit-search-results-decoration {
   background: transparent;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 140ms var(--ease-out);
+  transition: background-color 150ms ease-in-out, color 150ms ease-in-out, box-shadow 150ms ease-in-out, transform 150ms ease-in-out;
 }
 
 .lang-option:hover:not([aria-current='true']):not([aria-pressed='true']) {
