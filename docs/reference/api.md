@@ -70,7 +70,7 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `POST /api/orders/quote` | Visitor / User | Price an order server-side without placing it |
 | `POST /api/orders` | Visitor / User | Place an order with optional `placementKey` idempotency (`201` new, `200` replay, `409` conflict) |
 | `GET /api/orders/attempts/{key}` | Visitor / User | Recover a placed order receipt after a lost response |
-| `GET /api/orders/mine` | Visitor / User | Buyer's order history |
+| `GET /api/orders/mine` | Visitor / User | Buyer's order history, newest first (100 per page). Pass `next_cursor` as `cursor` to read older orders. The first page includes rescue reservations. An optional `orderId` also returns the owned `returningOrder` or null for a payment return. |
 | `GET /api/orders/track/{token}` | Token | Public tracking snapshot for one order |
 | `GET /api/orders/track/{token}/route` | Token | Private OSRM road polyline to the current stop |
 | `GET /api/orders/tracking/events` | `x-tracking-code` | Live SSE stream of order and stop updates |
@@ -118,7 +118,7 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `GET /api/dine-checkout/{reference}` | Visitor / User | Check dine-in share payment status |
 | `POST /api/dine/billing/webhook` | Stripe Sig | Signed Stripe webhook settling dine-in shares |
 | `GET/POST /api/businesses/{slug}/reservations` | Public / Visitor | Free table times, and booking one (10/hour) |
-| `GET /api/reservations/mine`, `DELETE /api/reservations/{id}` | Visitor / User | Your bookings, and cancelling one |
+| `GET /api/reservations/mine`, `DELETE /api/reservations/{id}` | Visitor / User | Active bookings first, followed by 40 history entries. Pass `next_cursor` as `cursor` for older bookings. DELETE cancels one. |
 | `GET/POST /api/businesses/{slug}/waitlist`, `DELETE /api/waitlist/{uuid}` | Public / Visitor | Join a walk-in waitlist or leave it |
 
 ## Farm Shares (CSA)
@@ -186,7 +186,7 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET /api/merchant/{slug}/orders/{id}/ticket` | `business.board` | Printable kitchen ticket |
 | `GET/POST /api/merchant/{slug}/orders/{id}/kitchen-messages` | `business.board` | Messages with the buyer |
 | `POST /api/merchant/{slug}/orders/{id}/substitutions`, `GET .../{item}/choices`, `POST .../{uuid}/withdraw` | `business.board` | Propose a replacement, list what could replace an item, or take a proposal back |
-| `GET /api/merchant/{slug}/reservations`, `POST .../{uuid}/status` | `business.board` | Table bookings, and seating, cancelling or marking a no-show |
+| `GET /api/merchant/{slug}/reservations`, `POST .../{uuid}/status` | `business.board` | Table bookings for today onward. Filter with `date=YYYY-MM-DD` and pass `nextCursor` as `after` for another 200 rows. POST updates seating status. |
 | `GET /api/merchant/{slug}/waitlist`, `POST .../toggle`, `POST .../{uuid}/status` | `business.board` | Run the walk-in waitlist |
 | `GET /api/merchant/{slug}/surplus/reservations`, `POST .../redeem` | `business.board` | Reserved rescue bags, and handing one over |
 | `POST /api/merchant/{slug}/surplus/pickups/{operation}` | `business.board` | `verify` or `collect` a rescue bag by its pickup code |
@@ -240,6 +240,9 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `POST /api/admin/delivery-assignments/{id}/release` | `deliveries.retry` | Release an unstarted courier assignment |
 | `POST /api/admin/delivery-issues/{stop}/retry` | `deliveries.retry` | Authorize a replacement pickup |
 | `POST /api/admin/delivery-issues/{stop}/cancel`, `POST .../retry-refund` | `deliveries.cancel` | Cancel an undeliverable order and reconcile refunds |
+| `GET /api/admin/impersonation/users` | Verified platform super-admin | List accounts eligible for a support session |
+| `POST /api/admin/impersonation/start` | Verified platform super-admin | Start a support session for a selected account with a reason |
+| `POST /api/admin/impersonation/stop` | Browser support session | End the session and clear its cookie |
 | `GET /api/admin/farm-box-holds` | `shares.review_holds` | List grouped CSA packing holds |
 | `GET /api/admin/cancellation-payments`, `POST .../{id}/retry` | `payments.review` | Review and retry cancelled-order payment reconciliations |
 | `GET /api/admin/dine-refunds`, `POST .../{id}/recheck` | `payments.review` | Review and recheck dine-in share refunds |

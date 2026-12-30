@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { DISCOVERY_SORTS } from '../../app/Shared/discovery-filters'
 import { Glob } from 'bun'
 import { basename, resolve } from 'node:path'
 
@@ -43,6 +44,16 @@ function rowEndpoints(row: string): string[] {
 }
 
 describe('the documentation matches the code', () => {
+  test('discovery documents each supported ordering and the two open modes', async () => {
+    const rows = (await read('docs/features/discovery-and-reviews.md')).split('\n')
+    const sort = rows.find(row => row.startsWith('| `sort` |')) ?? ''
+    const names = Array.from(sort.matchAll(/`([a-z_]+)`/g), match => match[1]).slice(1)
+    expect(names.sort()).toEqual([...DISCOVERY_SORTS].sort())
+    const open = rows.find(row => row.startsWith('| `open_now` |')) ?? ''
+    for (const mode of ['confirmed', '1', 'true'])
+      expect(open).toContain('`' + mode + '`')
+  })
+
   test('every endpoint the app registers is in the API reference', async () => {
     const documented = new Set((await read('docs/reference/api.md')).split('\n').flatMap(rowEndpoints))
     const endpoints = await registeredEndpoints()

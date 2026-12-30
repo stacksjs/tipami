@@ -38,7 +38,7 @@ Tipami runs six dedicated database-backed queues in production (`config/cloud.ts
 | `ReconcileDeliveryCancellation` | `delivery-refunds` | Cancels or refunds Stripe payments and reconciles ledger entries when an order is cancelled |
 | `DispatchPredictiveDelivery` | `delivery-offers` | Looks for a courier ahead of time, so one arrives as the food is ready |
 | `SendCourierOfferPush` | `delivery-offers` | Sends the push alert for a new delivery offer |
-| `ExpireWalletCheckout` | `delivery-refunds` | Returns wallet credit held by a checkout that was never paid |
+| `ExpireWalletCheckout` | `delivery-refunds` | Releases an unpaid checkout's time slot, promo usage, wallet credit and stamps. Rechecks processing payments |
 | `ReconcileOrderIssueRefund` | `delivery-refunds` | Settles the refund of an approved order problem |
 | `RewardDeliveredOrder` | `delivery-refunds` | Adds punch-card stamps and referral rewards for a delivered order |
 | `ReconcileWalletTransfer` | `merchant-transfers` | Pays a linked merchant for the part of an order paid with wallet credit |

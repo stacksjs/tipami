@@ -74,6 +74,12 @@ For delivery offer expiry, run the queue worker in a second terminal.
 QUEUE_DRIVER=database ./buddy queue:work --queue delivery-offers
 ```
 
+Run the [payment queue worker](docs/reference/cli-and-jobs.md) in another terminal. Its `ExpireWalletCheckout` job releases the time slot, promo usage, wallet credit and stamps held by an unpaid checkout.
+
+```sh
+QUEUE_DRIVER=database ./buddy queue:work --queue delivery-refunds
+```
+
 To exercise card checkout, configure `STRIPE_SECRET_KEY` and
 `STRIPE_PUBLISHABLE_KEY` from the same Stripe sandbox. For the hosted demo, set
 both secrets on the GitHub `production` environment. The demo can record orders

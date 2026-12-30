@@ -46,9 +46,9 @@ Merchants can schedule availability windows (`menu_availabilities`) on individua
 
 `GET /api/businesses/{slug}/order-times` returns available 15-minute handoff slots up to 7 days in advance in the business's market timezone (`app/Actions/Order/order-times.ts`):
 
-- The earliest slot accounts for the merchant's configured `prep_time_minutes`.
+- The earliest slot accounts for `prep_time_minutes` and any current `busy_prep_bump_minutes`. The menu returns their combined value in `business.prepTimeMinutes`.
 - Slots are stepped as real UTC instants and evaluated in the market's IANA timezone, so spring-forward nonexistent clock times are never offered and fall-back repeated hours keep distinct UTC instants.
-- If a market's orders are paused by operations (`markets.orders_paused = 1`), scheduling and checkout reject new orders cleanly with code `market_orders_paused`.
+- If a market's orders are paused by operations (`markets.orders_paused = 1`), the order-times endpoint returns `data: null`. Checkout rejects placement with `market_orders_paused`. A temporary kitchen pause blocks immediate orders and handoffs through the cutoff. Later slots remain available. Check `business.marketPaused` and `business.kitchenPausedUntil` in the menu to explain the pause.
 
 ## Rooftop Delivery Address Confirmation
 
@@ -66,13 +66,19 @@ A verified lookup returns a normalized address, coordinates, and an HMAC-SHA256 
 
 A party keeps its table for 90 minutes. A time is offered when the tables nobody else has during that sitting seat the whole party. Each booked party takes the smallest table it fits, or several when none is big enough. Only tables marked in use count, so taking one out of service in the table manager also takes its seats off the calendar. A restaurant that has not set up any tables is assumed to have six tables of four. Guests who walk in are not known to the calendar.
 
-The rule is `seatsFreeFor` in `app/Shared/reservation-days.ts`, and booking applies it again inside its own transaction.
+A party arriving at 23:00 occupies its table until 00:30 the next day. The calendar checks adjacent days even if the midnight booking was made first. A skipped hour in spring has no slots. A repeated time in autumn appears once and shares a single capacity pool because table bookings use the local date and time.
+
+A guest can hold up to four upcoming confirmed reservations. Each restaurant's clock determines whether the reservation is still ahead. The guest's list puts active bookings first. When reading older entries or a long merchant list, URL-encode the cursor before adding it to a query. For example, `2026-12-04T19:00#42` becomes `2026-12-04T19%3A00%2342`.
+
+The rule for table capacity is `seatsFreeFor` in `app/Shared/reservation-days.ts`, and booking applies it again inside its own transaction.
 
 ## Placement Idempotency and Lost-Response Recovery
 
-An order that still needs a payment has half an hour to receive it. After that it is cancelled and what it held is released. A bank debit that is already processing is never cancelled for being slow, and one the bank refuses reopens the order for a day (`app/Actions/Order/payment-deadline.ts`).
+An unpaid checkout expires in 30 minutes or at its scheduled handoff, whichever comes first. Run the [delivery-refunds worker](../reference/cli-and-jobs.md) to process `ExpireWalletCheckout` and release the order's time, promo usage, wallet credit and stamps. A bank debit that is already processing is never cancelled for being slow, and one the bank refuses reopens the order for a day (`app/Actions/Order/payment-deadline.ts`).
 
-Before sending `POST /api/orders`, checkout saves a `placementKey` with the buyer's draft. If the response disappears, use the original key and buyer session to check `GET /api/checkout/attempts/{key}`. The response contains `data.state`, a receipt once the order exists, and failure details if placement failed. An unknown key and another buyer's key both return 404.
+Before sending `POST /api/orders`, checkout saves a `placementKey` with the buyer's draft. If the response disappears, use the original key and buyer session to check `GET /api/checkout/attempts/{key}`. Web checkout checks this endpoint even when the restaurant menu cannot load. A pending receipt lookup survives an expired basket. Once confirmed, a delivery order can retry a failed instruction photo upload without repeating placement.
+
+The response contains `data.state`, a receipt once the order exists, and failure details if placement failed. An unknown key and another buyer's key both return 404.
 
 | State | What the buyer can do |
 | --- | --- |

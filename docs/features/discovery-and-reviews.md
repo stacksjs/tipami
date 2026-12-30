@@ -6,7 +6,7 @@ Discovery is the public entry point of Tipami: finding real places and specific 
 
 ## Searching and Filtering Places
 
-Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON API (`GET /api/businesses`, `GET /api/businesses/{slug}`, `GET /api/search/typeahead`) call the shared discovery actions (`app/Actions/Business/search.ts` and `app/Actions/Social/typeahead.ts`). Web views, native Craft shells, and API consumers stay completely consistent.
+The server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON API use the same discovery actions. Directory filtering lives in `app/Actions/Business/search.ts`. The header and native suggestions use `app/Actions/Social/typeahead.ts`. Both match words across accents and related terms such as “Döner”, “doener” and “kebap”.
 
 ### Query Parameters
 
@@ -19,15 +19,28 @@ Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON
 | `q` | Free-text search across business name, cuisine, description, and matching dishes |
 | `type` | One of `restaurant`, `cafe`, `farm`, `bakery`, `bar`, `grocery`, `home_kitchen` |
 | `dietary` | Dietary tag filter (such as `vegan`, `vegetarian`, `gluten-free`, `halal`) |
-| `open_now` | `1` or `true` to keep only businesses currently open in their market timezone |
+| `open_now` | `confirmed` returns only places known to be open in their local time zone. `1` and `true` also include places with unknown hours. |
 | `partners_only` | `1` or `true` to return only orderable partner merchants |
-| `sort` | `distance`, `rating` (Bayesian confidence-weighted), `popular`, or `name` |
+| `service` | `delivery`, `pickup`, or `dinein`. The Discover tabs include directory listings, excluding paused partners. |
+| `fulfilment` | The same services, limited to partners taking Tipami orders. |
+| `max_eta` | Inclusive minutes, using the lower bound of the displayed range. Pickup and dine-in use prep time alone. |
+| `max_delivery_fee` | Inclusive estimated delivery charge in minor units. A fee cap excludes places without a known distance. Zero means free delivery. |
+| `has_promo` | `1` or `true` for a current promotion with uses remaining, evaluated on the restaurant’s calendar. Basket minimums and individual limits still apply at checkout. |
+| `sort` | `distance`, `rating`, `name`, `recommended`, `eta`, or `delivery_fee` |
 | `limit` | Result cap (defaults to `60`, maximum `400`) |
 
-### Dish Search, Dietary Tags, and Bayesian Ranking
+The API sorts by distance when both coordinates are valid. Otherwise it sorts by rating. Rating sort weights each average by review count and adds ten prior reviews averaging 4.2 stars. A kitchen with 45 reviews averaging 4.8 ranks above a single 5-star review. Cards show the original average.
 
-- **Dish-level search (`GET /api/search/typeahead`):** Diners can search directly for dishes ("Cacio e Pepe", "tacos", "sourdough") and filter by dietary tags (`vegan`, `vegetarian`, `gluten-free`, `spicy`) with live pricing and restaurant open status.
-- **Bayesian ranking:** Rating sorts weight both average score and review volume (so a kitchen with 45 four-point-eight-star verified reviews outranks a single 5-star outlier).
+For example, `/api/businesses?open_now=confirmed` omits a bakery with no posted hours. Both `/api/businesses?open_now=1` and `/api/businesses?open_now=true` keep it. Omit the parameter to include closed businesses too.
+
+### Dish Search and Suggestions
+
+`GET /api/search/typeahead` takes `q` (at least two characters), an optional `market` slug and an optional `region`. An explicit market takes precedence. Market filtering applies to places and dishes. Public lists and tasters are also searched.
+
+- `/api/search/typeahead?q=coffee&market=berlin` searches Berlin places and dishes.
+- `/api/search/typeahead?q=coffee&region=santa-monica` selects the Los Angeles market.
+
+The response contains `places`, `dishes`, `lists` and `tasters` under `data`. Each dish includes the business slug and name, `priceCents`, `currency` and `availableAtMenuTime`. The availability flag checks product and category serving windows. To filter by diet or opening hours, use `/api/businesses?q=coffee&dietary=vegan&open_now=confirmed`. Its `matchingDishes` include the same availability flag.
 
 ### Live Dine-In Waitlist and Social Lists
 
@@ -35,6 +48,8 @@ Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON
 
 - **Remote waitlist (`PlaceWaitlistWidget.stx`, `GET/POST /api/businesses/{slug}/waitlist`):** Diners see live wait estimates and join the host stand queue remotely by party size before leaving home. Merchants notify, seat, or remove parties from `/manage`.
 - **Curated social lists (`GET /api/lists/mine`, `POST /api/lists`):** Diners can organize saved spots into shareable neighborhood collections ("Date Night", "Best Tacos", "Weekend Bakeries") and copy a public list into their own.
+
+A waitlist quote counts six minutes per party ahead, plus four minutes for a group of five or more. The estimate stays between five minutes and two hours. A host who acts on an entry another host has already changed gets a 409 response and should refresh the queue.
 
 ### Geographic Filtering
 
