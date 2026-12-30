@@ -23,6 +23,10 @@ const slug = useReactiveProp<string>('slug', '')
 const REFRESH_MS = 60_000
 
 const bookings = state<TableReservationView[]>([])
+const dateFilter = state('')
+const earliestDate = state('')
+const visiblePages = state(1)
+const hasMore = state(false)
 const accepting = state(false)
 const loaded = state(false)
 const failed = state(false)
@@ -34,18 +38,52 @@ async function read(signal: AbortSignal): Promise<boolean> {
   const current = slug()
   if (!current)
     return true
-  const res = await apiGet(`/api/merchant/${encodeURIComponent(current)}/reservations`, 'no-store', signal).catch(() => null)
-  const body = res?.ok ? await res.json().catch(() => null) : null
-  if (signal.aborted)
-    return true
-  // A failed refresh keeps the bookings already on screen: guests are still coming.
-  failed.set(!Array.isArray(body?.data?.reservations))
-  if (!failed()) {
-    bookings.set(body.data.reservations)
+  const collected: TableReservationView[] = []
+  let after = ''
+  for (let page = 0; page < visiblePages(); page++) {
+    const query = new URLSearchParams()
+    if (dateFilter())
+      query.set('date', dateFilter())
+    if (after)
+      query.set('after', after)
+    const url = `/api/merchant/${encodeURIComponent(current)}/reservations`
+    const res = await apiGet(query.size ? `${url}?${query}` : url, 'no-store', signal).catch(() => null)
+    const body = res?.ok ? await res.json().catch(() => null) : null
+    if (signal.aborted || current !== slug())
+      return true
+    if (!Array.isArray(body?.data?.reservations)) {
+      failed.set(true)
+      return false
+    }
+    collected.push(...body.data.reservations)
     accepting.set(body.data.accepting === true)
-    loaded.set(true)
+    earliestDate.set(body.data.today)
+    after = body.data.nextCursor || ''
+    if (!after)
+      break
   }
-  return !failed()
+  hasMore.set(Boolean(after))
+  failed.set(false)
+  bookings.set(collected)
+  loaded.set(true)
+  return true
+}
+
+function selectDate(date: string): void {
+  dateFilter.set(date)
+  visiblePages.set(1)
+  bookings.set([])
+  loaded.set(false)
+  hasMore.set(false)
+  void loadBookings()
+}
+
+function showMore(): void {
+  if (!hasMore())
+    return
+  hasMore.set(false)
+  visiblePages.set(visiblePages() + 1)
+  void loadBookings()
 }
 
 const poller = createPoller({ run: read, intervalMs: REFRESH_MS })
@@ -89,18 +127,26 @@ function whenLine(booking: TableReservationView): string {
   return `${day}, ${booking.timeLabel}`
 }
 
-effect(() => {
-  if (!slug())
-    return
+function resetBookings(): void {
   bookings.set([])
   loaded.set(false)
+  dateFilter.set('')
+  earliestDate.set('')
+  hasMore.set(false)
+  failed.set(false)
+  accepting.set(false)
+  visiblePages.set(1)
   void loadBookings()
-})
+}
+
+// Only navigation resets the selected date and depth of the list.
+watch(slug, resetBookings)
+resetBookings()
 </script>
 
 <template>
   <div data-i18n-strings="{{ reservationStrings }}">
-  <section :if="accepting() || bookings().length > 0 || (failed() && !loaded())" x-cloak class="mt-8 p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel" aria-labelledby="merchant-reservations" data-testid="merchant-reservations">
+  <section :if="accepting() || dateFilter() || bookings().length > 0 || failed()" x-cloak class="mt-8 p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel" aria-labelledby="merchant-reservations" data-testid="merchant-reservations">
     <h2 id="merchant-reservations" class="font-semibold text-[16px]">{{ t('reservations.title') }}</h2>
     <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('reservations.hint') }}</p>
 
@@ -108,8 +154,13 @@ effect(() => {
       <span>{{ t('reservations.load_failed') }}</span>
       <button type="button" class="storefront-cta-small storefront-secondary" @click="loadBookings()">{{ t('common.retry') }}</button>
     </p>
+    <label class="flex flex-wrap gap-2 items-center mt-3 text-[13px]">
+      {{ t('reservations.filter_date') }}
+      <input type="date" :min="earliestDate()" :value="dateFilter()" @change="selectDate($event.target.value)" class="px-3 min-h-11 rounded-lg web-bg-paper web-bordered-panel" />
+    </label>
     <p :if="notice()" x-cloak role="alert" class="mt-3 text-[13px] web-text-accent">{{ notice() }}</p>
-    <p :if="loaded() && bookings().length === 0" x-cloak class="mt-4 text-[13px] web-text-ink-soft">{{ t('reservations.empty') }}</p>
+    <p :if="!loaded() && !failed()" x-cloak role="status" class="mt-4 text-[13px] web-text-ink-soft">{{ t('common.loading') }}</p>
+    <p :if="loaded() && !failed() && bookings().length === 0" x-cloak class="mt-4 text-[13px] web-text-ink-soft">{{ t('reservations.empty') }}</p>
 
     <ul :if="bookings().length > 0" x-cloak class="mt-4 space-y-2">
       <li :for="booking in bookings()" :key="booking.uuid" class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">
@@ -135,6 +186,7 @@ effect(() => {
         </div>
       </li>
     </ul>
+    <button :if="hasMore()" type="button" class="mt-3 min-h-11 storefront-cta-small storefront-secondary" @click="showMore()">{{ t('reservations.load_more') }}</button>
   </section>
   </div>
 </template>

@@ -1,3 +1,6 @@
+import { todayIn } from '@stacksjs/datetime/calendar'
+import type { ReservationCursor } from '../../Queries/Dine/reservations'
+import { buyerReservationRows, confirmedReservationSlots, rankedRestaurants } from '../../Queries/Dine/reservations'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import {
@@ -113,12 +116,6 @@ function parseDiningDetailsJson(raw: unknown): Record<string, unknown> {
   }
 }
 
-/** `reservationOffer.enabled` below, over a joined `businesses` row `b`. */
-const takesReservationsSql = `(b.is_partner = 1 AND COALESCE(
-  CASE WHEN json_valid(b.dining_details_json) THEN json_extract(b.dining_details_json, '$.acceptsReservations') END,
-  COALESCE(b.offers_dine_in, 0) = 1 OR COALESCE(b.type, 'restaurant') IN ('restaurant', 'bar')
-))`
-
 /** Build the structured dining details, reservation offer, and allergy policy for any business. */
 export function diningProfileFor(business: Record<string, unknown>, currency = 'usd', locale = currentLocale()): BusinessDiningProfile {
   const details = parseDiningDetailsJson(business.dining_details_json)
@@ -168,16 +165,7 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
 }
 
 export function todayIsoInZone(timeZone: string, now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now)
-  const y = parts.find(p => p.type === 'year')?.value ?? '2026'
-  const m = parts.find(p => p.type === 'month')?.value ?? '01'
-  const d = parts.find(p => p.type === 'day')?.value ?? '01'
-  return `${y}-${m}-${d}`
+  return todayIn(timeZone, now)
 }
 
 function confirmationCode(): string {
@@ -222,13 +210,13 @@ async function seatsFreeOn(businessId: number, date: string): Promise<(minute: n
     db.selectFrom('tables').where('business_id', '=', businessId).select(['seats', 'is_active']).execute() as unknown as Promise<Array<{ seats: number | null, is_active: unknown }>>,
     db.selectFrom('table_reservations')
       .where('business_id', '=', businessId)
-      .where('reserved_date', '=', date)
+      .where('reserved_date', 'in', [addDays(date, -1), date, addDays(date, 1)])
       .where('status', 'in', ['confirmed', 'seated'])
-      .select(['time_slot', 'party_size'])
-      .execute() as unknown as Promise<Array<{ time_slot: string, party_size: number | null }>>,
+      .select(['reserved_date', 'time_slot', 'party_size'])
+      .execute() as unknown as Promise<Array<{ reserved_date: string, time_slot: string, party_size: number | null }>>,
   ])
   const seats = tables.length === 0 ? null : tables.filter(table => Number(table.is_active) === 1).map(table => Number(table.seats ?? 2))
-  const sittings = booked.map(row => ({ startMinute: minuteOfTime(String(row.time_slot)), partySize: Math.max(1, Number(row.party_size ?? 2)) }))
+  const sittings = booked.map(row => ({ startMinute: minuteOfTime(String(row.time_slot)) + (row.reserved_date === date ? 0 : row.reserved_date < date ? -1440 : 1440), partySize: Math.max(1, Number(row.party_size ?? 2)) }))
   return minute => seatsFreeFor(seats, sittings, minute)
 }
 
@@ -275,13 +263,13 @@ export async function reservationSlotsFor(
   // restaurant's: a phone's own clock can already be on tomorrow.
   const date = options.date ?? addDays(today, Math.max(0, Math.min(MAX_RESERVATION_DAYS_AHEAD, Math.round(Number(options.day) || 0))))
   const bookable = isReservableDate(date, today)
-  const partySize = Math.max(1, Math.min(20, Math.round(Number(options.partySize) || 2)))
+  const partySize = Number(options.partySize ?? 2)
   const currency = String(business.currency ?? 'usd')
   const profile = diningProfileFor(business, currency)
 
   const [hoursMap, seatsFreeAt] = await Promise.all([
     loadHours([Number(business.id)]),
-    seatsFreeOn(Number(business.id), date),
+    bookable ? seatsFreeOn(Number(business.id), date) : () => 0,
   ])
 
   const clock = localTime(now, tz)
@@ -291,6 +279,7 @@ export async function reservationSlotsFor(
     ? reservationSlotsForDay(hoursMap.get(Number(business.id)) ?? [], date, {
         partySize,
         nowMinute,
+        timeZone: tz,
         seatsFreeAt,
         use24Hour: currentLocale() !== 'en',
       })
@@ -346,10 +335,12 @@ export async function createTableReservation(
     // costs nothing to make: one table per place per day, and a few at a time.
     const mine = customerId === null ? [] : [...new Set([customerId, ...await customerIdsForBuyer(buyer.visitorToken, buyer.userId)])]
     if (mine.length > 0) {
-      const upcoming = await db.unsafe(`
-        SELECT business_id, reserved_date FROM table_reservations
-        WHERE customer_id IN (${mine.map(() => '?').join(', ')}) AND status = 'confirmed' AND reserved_date >= ?
-      `, [...mine, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)]).execute() as unknown as Array<{ business_id: number, reserved_date: string }>
+      const now = new Date()
+      const rows = await confirmedReservationSlots(mine, addDays(todayIn('UTC', now), -1))
+      const upcoming = rows.filter((row) => {
+        const local = localTime(now, marketTimezone(row.timezone))
+        return row.reserved_date > local.date || (row.reserved_date === local.date && minuteOfTime(row.time_slot) >= local.minuteOfDay)
+      })
       if (upcoming.some(booking => Number(booking.business_id) === Number(business.id) && String(booking.reserved_date) === valid.date))
         return { ok: false as const, status: 409 as const, reason: t('dine_out.reservation_already_that_day'), code: 'reservation_already_that_day' as const }
       if (upcoming.length >= MAX_UPCOMING_RESERVATIONS)
@@ -438,28 +429,37 @@ export async function cancelTableReservation(
 export async function buyerReservations(
   buyer: { visitorToken: unknown, userId: number | null },
 ): Promise<TableReservationView[]> {
-  const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
-  if (!customerIds.length)
-    return []
-
-  const placeholders = customerIds.map(() => '?').join(', ')
-  const rows = await db.unsafe(`
-    SELECT tr.*, b.slug AS business_slug, b.name AS business_name, m.timezone AS market_timezone
-    FROM table_reservations tr
-    JOIN businesses b ON b.id = tr.business_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE tr.customer_id IN (${placeholders})
-    ORDER BY tr.reserved_date DESC, tr.time_slot DESC, tr.id DESC
-    LIMIT 40
-  `, customerIds).execute() as unknown as Array<Record<string, unknown>>
-
-  return rows.map(row => ({
-    ...shapeReservation(row, String(row.business_slug ?? ''), String(row.business_name ?? '')),
-    timeZone: marketTimezone(row.market_timezone),
-  }))
+  return (await buyerReservationPage(buyer)).data
 }
 
-/** Return top dine-out reservable restaurants in a region for the "Most booked" showcase. */
+export function reservationCursor(value?: string): ReservationCursor | null {
+  const key = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})#(\d+)$/.exec(value ?? '')
+  return key ? { date: key[1]!, time: key[2]!, id: Number(key[3]) } : null
+}
+
+/** Keep active bookings independent of the descending history cursor. */
+export async function buyerReservationPage(
+  buyer: { visitorToken: unknown, userId: number | null },
+  before?: string,
+): Promise<{ data: TableReservationView[], next_cursor: string | null }> {
+  const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
+  if (!customerIds.length)
+    return { data: [], next_cursor: null }
+
+  const now = new Date()
+  const since = addDays(todayIn('UTC', now), -1)
+  const cursor = reservationCursor(before)
+  const { pending, history } = await buyerReservationRows(customerIds, since, cursor)
+  const last = history[39]
+  return {
+    data: [...pending, ...history.slice(0, 40)].map(row => ({
+      ...shapeReservation(row, String(row.business_slug ?? ''), String(row.business_name ?? '')),
+      timeZone: marketTimezone(row.market_timezone),
+    })),
+    next_cursor: history.length > 40 && last ? `${last.reserved_date}T${last.time_slot}#${last.id}` : null,
+  }
+}
+
 export async function mostBookedDineOut(options: {
   region: Region
   cuisine?: string
@@ -471,46 +471,7 @@ export async function mostBookedDineOut(options: {
 
   // Ranked over every place in the region before any is left out.
   const { latitude, longitude } = options.region
-  const nearest = '(b.latitude - ?) * (b.latitude - ?) + (b.longitude - ?) * (b.longitude - ?) * ?'
-  const nearestParams = [latitude, latitude, longitude, longitude, Math.cos(latitude * Math.PI / 180) ** 2]
-  const order = {
-    booked: 'booking_count DESC, b.rating_average DESC, b.rating_count DESC',
-    rating: 'b.rating_average DESC, b.rating_count DESC',
-    distance: '',
-  }[options.sort ?? 'booked']
-
-  const rows = await db.unsafe(`
-    SELECT
-      b.id, b.slug, b.name, b.cuisine, b.type, b.city, b.address,
-      b.price_tier, b.rating_average, b.rating_count,
-      b.latitude, b.longitude, b.is_partner, b.offers_dine_in, b.dining_details_json,
-      m.currency,
-      COALESCE(r.booking_count, 0) AS booking_count
-    FROM businesses b
-    LEFT JOIN markets m ON m.id = b.market_id
-    LEFT JOIN (
-      SELECT business_id, COUNT(*) AS booking_count
-      FROM table_reservations
-      WHERE status != 'cancelled'
-      GROUP BY business_id
-    ) r ON r.business_id = b.id
-    WHERE b.deleted_at IS NULL
-      AND ${takesReservationsSql}
-      AND (? = '' OR instr(lower(COALESCE(b.cuisine, '')), ?) > 0)
-      AND b.latitude BETWEEN ? AND ?
-      AND b.longitude BETWEEN ? AND ?
-    ORDER BY ${order ? `${order}, ` : ''}${nearest}, b.id
-    LIMIT ?
-  `, [
-    cuisine,
-    cuisine,
-    options.region.latitude - 0.35,
-    options.region.latitude + 0.35,
-    options.region.longitude - 0.45,
-    options.region.longitude + 0.45,
-    ...nearestParams,
-    limit,
-  ]).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await rankedRestaurants(latitude, longitude, cuisine, limit, options.sort ?? 'booked')
 
   return rows.map((row) => {
     const currency = String(row.currency ?? options.region.currency ?? 'usd')
@@ -558,14 +519,15 @@ export async function hydrateCartStores(slugs: string[], now = new Date()): Prom
   const cleanSlugs = [...new Set(slugs.map(s => String(s).trim()).filter(Boolean))].slice(0, 25)
   if (cleanSlugs.length === 0)
     return {}
-
-  const placeholders = cleanSlugs.map(() => '?').join(', ')
-  const businesses = await db.unsafe(`
-    SELECT b.id, b.slug, b.name, b.type, b.cuisine, b.offers_delivery, b.offers_pickup, m.currency, m.timezone
-    FROM businesses b
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.slug IN (${placeholders}) AND b.deleted_at IS NULL
-  `, cleanSlugs).execute() as unknown as Array<Record<string, unknown>>
+  const businesses = await db.selectFrom('businesses')
+    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
+    .where('businesses.slug', 'in', cleanSlugs)
+    .where('businesses.deleted_at', 'is', null)
+    .select([
+      'businesses.id', 'businesses.slug', 'businesses.name', 'businesses.type', 'businesses.cuisine',
+      'businesses.offers_delivery', 'businesses.offers_pickup', 'markets.currency', 'markets.timezone',
+    ])
+    .execute() as Array<Record<string, unknown>>
 
   if (!businesses.length)
     return {}

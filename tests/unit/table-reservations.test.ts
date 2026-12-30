@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database/runtime'
 import { resolveRegion } from '../../app/Actions/Business/regions'
+import { cancellationDetail } from '../../app/Actions/Dine/merchant-reservations'
 import { cancelTableReservation, mostBookedDineOut, reservationSlotsFor } from '../../app/Actions/Dine/reservations'
 import { setPushTransportForTests } from '../../app/Actions/Notify/dispatch'
 import { addDays, isReservableDate, reservationSlotsForDay, seatsFreeFor } from '../../app/Shared/reservation-days'
@@ -116,6 +117,15 @@ describe('how many a restaurant can seat', () => {
     expect(seatsFreeFor([], [], at(19))).toBe(0)
   })
 
+  test('a midnight booking occupies the last sitting the previous night', async () => {
+    const { businessId } = restaurant()
+    database.seed('business_hours', [{ business_id: businessId, day_of_week: 5, opens_at: at(22), closes_at: at(26), is_closed: 0 }])
+    database.seed('tables', [{ business_id: businessId, label: 'One', qr_token: 't'.repeat(32), seats: 4, is_active: 1 }])
+    expect((await post('/businesses/a-shop/reservations', booking({ date: '2026-12-05', time: '00:00' }), visitor)).status).toBe(201)
+    const friday = await reservationSlotsFor('a-shop', { date: '2026-12-04' })
+    expect(friday?.slots.at(-1)?.time).toBe('22:30')
+  })
+
   test('a small room fills up, and frees again after the sitting', async () => {
     const { businessId } = restaurant()
     const [first] = database.seed('tables', [
@@ -131,6 +141,25 @@ describe('how many a restaurant can seat', () => {
     expect((await post('/businesses/a-shop/reservations', booking({ date: '2026-12-08', time: '20:30' }), other)).status).toBe(201)
     database.connection().query('UPDATE tables SET is_active = 0 WHERE id = ?').run(first!)
     expect(await slots()).toEqual([])
+  })
+
+  test('distance ranking filters a cuisine with apostrophes before taking the nearest result', async () => {
+    const region = resolveRegion('los-angeles')
+    const { latitude, longitude } = region
+    const { marketId } = seedShop({ slug: 'closer-pizza', cuisine: 'Pizza', offers_dine_in: 1, latitude, longitude })
+    database.seed('businesses', [0.1, 0.01].map((offset, index) => factory.business({
+      slug: index === 0 ? 'farther-fish' : 'nearer-fish',
+      market_id: marketId,
+      is_partner: 1,
+      offers_dine_in: 1,
+      type: 'restaurant',
+      cuisine: "Fish 'n' Chips",
+      latitude: latitude + offset,
+      longitude,
+    })))
+
+    const results = await mostBookedDineOut({ region, cuisine: "fish 'n' chips", sort: 'distance', limit: 1 })
+    expect(results.map(place => place.slug)).toEqual(['nearer-fish'])
   })
 
   test('the busiest restaurants lead, however many are listed before them', async () => {
@@ -183,6 +212,47 @@ describe('the place page', () => {
 })
 
 describe('the restaurant\'s side', () => {
+  test('cancellations use the device language without moving dinner to another time zone', () => {
+    const table = { businessName: 'A Shop', reservedDate: '2026-12-04', timeSlot: '19:00' }
+    expect(cancellationDetail(table, 'de')).toContain('19:00')
+    expect(cancellationDetail(table, 'en')).toMatch(/7:00\sPM/)
+  })
+
+  test('pages equal start times without losing guests or leaking other dates', async () => {
+    const { businessId, teamId } = restaurant()
+    const headers = await staff(teamId)
+    database.seed('table_reservations', Array.from({ length: 202 }, (_, index) => ({
+      uuid: crypto.randomUUID(), business_id: businessId, guest_name: 'Guest', party_size: 2,
+      reserved_date: index === 201 ? '2026-12-08' : '2026-12-04', time_slot: '19:00',
+      status: 'confirmed', confirmation_code: 'TP-' + index,
+    })))
+    const path = '/merchant/a-shop/reservations?date=2026-12-04'
+    const first = (await get(path, headers)).body.data
+    expect(first.reservations).toHaveLength(200)
+    const second = (await get(path + '&after=' + encodeURIComponent(first.nextCursor), headers)).body.data
+    expect(second.reservations).toHaveLength(1)
+    expect(second.nextCursor).toBeNull()
+    expect(new Set([...first.reservations, ...second.reservations].map(row => row.uuid)).size).toBe(201)
+    expect((await get('/merchant/a-shop/reservations?date=2026-12-08', headers)).body.data.reservations).toHaveLength(1)
+  })
+
+  test('presents active tables once and pages all cancellation history', async () => {
+    const { businessId } = restaurant()
+    expect((await post('/businesses/a-shop/reservations', booking(), visitor)).status).toBe(201)
+    const customerId = database.connection().query<{ customer_id: number }, []>('SELECT customer_id FROM table_reservations').get()!.customer_id
+    database.seed('table_reservations', Array.from({ length: 41 }, (_, index) => ({
+      uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, guest_name: 'Guest', party_size: 2,
+      reserved_date: '2026-12-08', time_slot: '19:00', status: 'cancelled', confirmation_code: 'TP-' + index,
+    })))
+    const first = (await get('/reservations/mine', visitor)).body
+    expect(first.data).toHaveLength(41)
+    expect(first.data[0].status).toBe('confirmed')
+    const second = (await get('/reservations/mine?cursor=' + encodeURIComponent(first.next_cursor), visitor)).body
+    expect(second.data).toMatchObject([{ status: 'cancelled' }])
+    expect(second.next_cursor).toBeNull()
+    expect(new Set([...first.data, ...second.data].map(row => row.uuid)).size).toBe(42)
+  })
+
   test('sees who is coming, and walks the booking to its end', async () => {
     const { teamId } = restaurant()
     const headers = await staff(teamId)

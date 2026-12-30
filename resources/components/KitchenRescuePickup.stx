@@ -8,9 +8,10 @@ const collectedLabel = t('tipami_features.rescue_collected')
 const paymentLabel = t('tipami_features.rescue_collect_payment')
 const invalidCode = t('tipami_features.rescue_invalid_code')
 const pickupNotFound = t('tipami_features.rescue_pickup_not_found')
+const pickupExpired = t('purchase_history.pickup_expired')
 const codeConflict = t('tipami_features.rescue_code_conflict')
 const requestFailed = t('tipami_features.rescue_collection_error')
-defineClientPayload({ invalidCode, pickupNotFound, codeConflict, requestFailed })
+defineClientPayload({ invalidCode, pickupNotFound, pickupExpired, codeConflict, requestFailed })
 </script>
 
 <script client lang="ts">
@@ -26,6 +27,7 @@ const error = state('')
 const errors: Record<string, string> = {
   invalid_pickup_code: {{ invalidCode }},
   pickup_not_found: {{ pickupNotFound }},
+  pickup_expired: {{ pickupExpired }},
   pickup_code_conflict: {{ codeConflict }},
 }
 const fallbackError = {{ requestFailed }}
@@ -65,8 +67,11 @@ async function submitPickup(operation: 'verify' | 'collect') {
       return
     if (response.ok && result.data)
       pickup.set(result.data)
-    else
+    else {
+      if (result.code === 'pickup_expired')
+        pickup.set(null)
       error.set(errors[result.code] || fallbackError)
+    }
   }
   catch {
     if (current())

@@ -60,6 +60,10 @@ export async function setWaitlistEnabled(
   return { ok: true, acceptsWaitlist: enabled }
 }
 
+export function waitEstimateMinutes(partiesAhead: number, partySize: number): number {
+  return Math.max(5, Math.min(120, partiesAhead * 6 + (partySize >= 5 ? 4 : 0)))
+}
+
 export async function joinWaitlist(
   businessSlug: string,
   buyer: { visitorToken: unknown, userId: number | null },
@@ -121,7 +125,7 @@ export async function joinWaitlist(
 
     const pos = active.length + 1
     // Honest heuristic: 6 minutes per party ahead + 4 minutes extra for large groups (5+)
-    const quotedWaitMinutes = Math.max(5, Math.min(120, pos * 6 + (partySize >= 5 ? 8 : 0)))
+    const quotedWaitMinutes = waitEstimateMinutes(active.length, partySize)
 
     await db.insertInto('waitlist_entries').values({
       uuid,
@@ -220,7 +224,7 @@ export async function advanceWaitlistEntry(
     return { ok: false, status: 404, reason: t('refusals.waitlist_missing') }
 
   const currentStatus = String(existing.status ?? 'waiting')
-  if (['seated', 'cancelled', 'no_show'].includes(currentStatus))
+  if (currentStatus !== 'waiting' && (currentStatus !== 'notified' || normalizedStatus === 'notified'))
     return { ok: false, status: 409, reason: t('refusals.waitlist_done') }
 
   const nowIso = new Date().toISOString()
@@ -230,10 +234,14 @@ export async function advanceWaitlistEntry(
   if (normalizedStatus === 'seated')
     patch.seated_at = nowIso
 
-  await db.updateTable('waitlist_entries')
+  const changed = await db.updateTable('waitlist_entries')
     .set(patch as never)
     .where('id', '=', Number(existing.id))
-    .execute()
+    .where('status', '=', currentStatus)
+    .returningAll()
+    .executeTakeFirst()
+  if (!changed)
+    return { ok: false, status: 409, reason: t('refusals.waitlist_done') }
 
   if (normalizedStatus === 'notified' && existing.customer_id) {
     await notifyBuyerOrderMilestone({
@@ -247,12 +255,7 @@ export async function advanceWaitlistEntry(
     })
   }
 
-  const updated = await db.selectFrom('waitlist_entries')
-    .where('id', '=', Number(existing.id))
-    .selectAll()
-    .executeTakeFirst() as Record<string, unknown>
-
-  return { ok: true, entry: shapeEntry(updated, String(biz.slug), 0) }
+  return { ok: true, entry: shapeEntry(changed, String(biz.slug), 0) }
 }
 
 /** The party gave up its place. Answers the same whether it was theirs or not there at all. */

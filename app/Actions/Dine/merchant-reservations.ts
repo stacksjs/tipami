@@ -1,10 +1,12 @@
 import type { TableReservationView } from './reservations'
+import { isCalendarDate } from '@stacksjs/datetime/calendar'
+import { upcomingRestaurantReservations } from '../../Queries/Dine/merchant-reservations'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { marketTimezone } from '../Business/business-hours'
 import { t, translateFor } from '../Locale/translate'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
-import { diningProfileFor, shapeReservation, todayIsoInZone } from './reservations'
+import { diningProfileFor, reservationCursor, shapeReservation, todayIsoInZone } from './reservations'
 
 /** The restaurant's side of a table booking: who is coming, and what became of them. */
 
@@ -29,24 +31,34 @@ async function restaurantFor(slug: string) {
 }
 
 /** Everybody still expected or at a table, from today on, soonest first. */
-export async function restaurantReservations(slug: string, now = new Date()): Promise<{ accepting: boolean, today: string, reservations: TableReservationView[] } | null> {
+export async function restaurantReservations(slug: string, now = new Date(), page: { date?: string, after?: string } = {}): Promise<{ accepting: boolean, today: string, reservations: TableReservationView[], nextCursor: string | null } | null> {
   const restaurant = await restaurantFor(slug)
   if (!restaurant)
     return null
 
   const today = todayIsoInZone(marketTimezone(restaurant.timezone), now)
-  const rows = await db.unsafe(`
-    SELECT * FROM table_reservations
-    WHERE business_id = ? AND reserved_date >= ? AND status IN ('confirmed', 'seated')
-    ORDER BY reserved_date ASC, time_slot ASC, id ASC
-    LIMIT 200
-  `, [Number(restaurant.id), today]).execute() as unknown as Array<Record<string, unknown>>
+  const date = isCalendarDate(page.date) ? page.date : undefined
+  const after = reservationCursor(page.after)
+  const rows = await upcomingRestaurantReservations(Number(restaurant.id), today, date, after)
+  const last = rows[199]
 
   return {
     accepting: diningProfileFor(restaurant).reservationOffer.enabled,
     today,
-    reservations: rows.map(row => shapeReservation(row, restaurant.slug, restaurant.name)),
+    nextCursor: rows.length > 200 && last ? `${last.reserved_date}T${last.time_slot}#${last.id}` : null,
+    reservations: rows.slice(0, 200).map(row => shapeReservation(row, restaurant.slug, restaurant.name)),
   }
+}
+
+// Keep the booking on the restaurant's wall clock, wherever the recipient is.
+export function cancellationDetail(reservation: Pick<TableReservationView, 'reservedDate' | 'timeSlot' | 'businessName'>, locale: string): string {
+  const when = new Date(`${reservation.reservedDate}T${reservation.timeSlot}:00Z`)
+  const valid = Number.isFinite(when.valueOf())
+  return translateFor('reservations.guest_cancelled_body', locale, {
+    name: reservation.businessName,
+    date: valid ? when.toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' }) : reservation.reservedDate,
+    time: valid ? when.toLocaleTimeString(locale, { timeStyle: 'short', timeZone: 'UTC' }) : reservation.timeSlot,
+  })
 }
 
 export async function advanceReservation(slug: string, uuid: string, next: unknown): Promise<{ ok: true, reservation: TableReservationView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
@@ -88,7 +100,7 @@ export async function advanceReservation(slug: string, uuid: string, next: unkno
       businessName: restaurant.name,
       stage: `reservation_cancelled_${uuid}`,
       headline: locale => translateFor('reservations.guest_cancelled_title', locale, { name: restaurant.name }),
-      detail: locale => translateFor('reservations.guest_cancelled_body', locale, { name: restaurant.name, date: reservation.reservedDate, time: reservation.timeLabel }),
+      detail: locale => cancellationDetail(reservation, locale),
     }).catch(() => undefined)
   }
   return { ok: true, reservation }
