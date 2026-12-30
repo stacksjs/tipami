@@ -1,9 +1,10 @@
 import type { PromoCodeRecord } from '@stacksjs/commerce/promo'
+import { buyerPromoUseCount, claimPromoUsage, decrementPromoUsage, releaseOrderRedemption } from '../../Queries/Order/promo'
 import type { Discount } from './pricing'
 import { evaluatePromoEligibility, normalizePromoCode } from '@stacksjs/commerce/promo'
 import { db } from '@stacksjs/database'
-import { addDays, isCalendarDate, zonedTimeToUtc } from '@stacksjs/datetime'
-import { t } from '../Locale/translate'
+import { formatMoney } from '../../Shared/money'
+import { currentLocale, t } from '../Locale/translate'
 import { linkedBuyerCustomers } from './buyer-identity'
 
 /**
@@ -24,7 +25,7 @@ export interface Promo {
 /** Why a code was refused. `unknown` is the one that says nothing exists, which is what guessing runs into. */
 export type PromoRejection = 'unknown' | 'expired' | 'used_up' | 'below_minimum' | 'customer_limit'
 
-export type PromoAnswer = { ok: true, promo: Promo | null } | { ok: false, reason: string, rejection: PromoRejection }
+export type PromoAnswer = { ok: true, promo: Promo | null } | { ok: false, reason: string, rejection: PromoRejection, minimumCents?: number, currency?: string }
 
 /** Everything that identifies the buyer, for a code's per-customer limit. */
 export interface PromoBuyer {
@@ -38,17 +39,8 @@ export { normalizePromoCode }
 
 /** Date-only limits describe the restaurant's whole local day. Timed limits keep their exact instant. */
 export function evaluateRestaurantPromo(coupon: PromoCodeRecord | undefined, subtotalCents: number | null, now: Date, timeZone: string) {
-  if (!coupon)
-    return evaluatePromoEligibility(coupon, 0, now)
-
-  const start = coupon.start_date
-  const end = coupon.end_date
-  const dates = {
-    start_date: isCalendarDate(start) ? zonedTimeToUtc(`${start}T00:00`, timeZone).toISOString() : start,
-    end_date: isCalendarDate(end) ? new Date(zonedTimeToUtc(`${addDays(end, 1)}T00:00`, timeZone).valueOf() - 1).toISOString() : end,
-  }
-  // Before a buyer chooses a basket, the minimum is informational.
-  return evaluatePromoEligibility({ ...coupon, ...dates }, subtotalCents ?? Number(coupon.min_order_amount ?? 0), now)
+  // The minimum is informational while browsing without a basket.
+  return evaluatePromoEligibility(coupon, subtotalCents ?? Number(coupon?.min_order_amount ?? 0), now, timeZone)
 }
 
 export async function resolvePromo(
@@ -58,6 +50,7 @@ export async function resolvePromo(
   now: Date,
   timeZone: string,
   buyer?: PromoBuyer,
+  currency = 'usd',
 ): Promise<PromoAnswer> {
   const wanted = normalizePromoCode(code)
   if (!wanted)
@@ -79,7 +72,9 @@ export async function resolvePromo(
       return {
         ok: false,
         rejection: 'below_minimum',
-        reason: t('checkout.promo_minimum', { amount: ((evaluation.minimumCents ?? 0) / 100).toFixed(2) }),
+        minimumCents: evaluation.minimumCents,
+        currency,
+        reason: t('checkout.promo_minimum', { amount: formatMoney(evaluation.minimumCents, currency, currentLocale()) }),
       }
     }
     return { ok: false, rejection: 'unknown', reason: t('checkout.promo_unknown') }
@@ -111,18 +106,7 @@ async function promoUsesBy(couponId: number, buyer: PromoBuyer): Promise<number>
   const address = String(buyer.deliveryAddress ?? '').trim().toLowerCase()
   if (!customers.length && !buyer.userId && !address)
     return 0
-
-  const marks = customers.map(() => '?').join(',')
-  const [row] = await db.unsafe(`
-    SELECT COUNT(*) AS uses FROM promo_redemptions AS redemption
-    JOIN orders ON orders.id = redemption.order_id
-    WHERE redemption.coupon_id = ? AND redemption.released_at IS NULL
-      AND (
-        ${customers.length ? `redemption.customer_id IN (${marks}) OR` : ''}
-        (? IS NOT NULL AND redemption.user_id = ?)
-        OR (? != '' AND lower(trim(orders.delivery_address)) = ?)
-      )
-  `, [couponId, ...customers, buyer.userId, buyer.userId, address, address]).execute() as Array<{ uses: number }>
+  const [row] = await buyerPromoUseCount(couponId, customers, buyer.userId, address)
   return Number(row?.uses ?? 0)
 }
 
@@ -142,15 +126,9 @@ export async function recordPromoRedemption(couponId: number, orderId: number, c
  * per-customer count and to the code's overall count.
  */
 export async function releasePromoRedemption(orderId: number): Promise<void> {
-  const released = await db.unsafe(`
-    UPDATE promo_redemptions SET released_at = CURRENT_TIMESTAMP
-    WHERE order_id = ? AND released_at IS NULL
-    RETURNING coupon_id
-  `, [orderId]).execute() as Array<{ coupon_id: number }>
+  const released = await releaseOrderRedemption(orderId)
   for (const { coupon_id: couponId } of released) {
-    await db.unsafe(`
-      UPDATE coupons SET usage_count = MAX(COALESCE(usage_count, 0) - 1, 0), updated_at = CURRENT_TIMESTAMP WHERE id = ?
-    `, [couponId]).execute()
+    await decrementPromoUsage(couponId)
   }
 }
 
@@ -161,11 +139,7 @@ export async function releasePromoRedemption(orderId: number): Promise<void> {
  * racing for the last use cannot both have it.
  */
 export async function redeemPromo(couponId: number): Promise<boolean> {
-  const result = await db.unsafe(`
-    UPDATE coupons SET usage_count = COALESCE(usage_count, 0) + 1, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ? AND (usage_limit IS NULL OR usage_limit = 0 OR COALESCE(usage_count, 0) < usage_limit)
-    RETURNING id
-  `, [couponId]).execute() as unknown[]
+  const result = await claimPromoUsage(couponId)
 
   return result.length > 0
 }

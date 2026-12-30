@@ -1,3 +1,6 @@
+import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
+import { popularMenuProducts } from '../../Queries/Order/menu'
+import { kitchenPrepMinutes } from './order-times'
 import { db } from '@stacksjs/database'
 import type { CrossSellGroups, ModifierGroupLayout, PopularModifierPreset } from '../../Shared/commerce-extensions'
 import type { ItemOffer } from '../../Shared/order-offers'
@@ -96,6 +99,8 @@ export interface Menu {
     currency: string
     market: string
     ordersPaused: boolean
+    marketPaused: boolean
+    kitchenPausedUntil: string | null
     prepTimeMinutes: number
     minimumOrderCents: number
     offersDelivery: boolean
@@ -128,6 +133,7 @@ export interface Menu {
     minOrderCents: number
     monthlyCents: number
     autonomousDeliveryEnabled: boolean
+    zeroTipWhenMatched: boolean
   }
 }
 
@@ -151,16 +157,7 @@ const POPULAR_LIMIT = 6
  * on a new menu, or that somebody ticked in a form, tells a buyer nothing.
  */
 async function popularProducts(businessId: number): Promise<Set<number>> {
-  const rows = await db.unsafe(`
-    SELECT order_items.product_id AS id, SUM(order_items.quantity) AS sold
-    FROM order_items
-    JOIN orders ON orders.id = order_items.order_id
-    WHERE orders.business_id = ? AND orders.status NOT IN ('CANCELLED', 'REFUNDED') AND order_items.product_id IS NOT NULL
-    GROUP BY order_items.product_id
-    HAVING SUM(order_items.quantity) >= 2
-    ORDER BY sold DESC, order_items.product_id
-    LIMIT ${POPULAR_LIMIT}
-  `, [businessId]).execute() as Array<{ id: number }>
+  const rows = await popularMenuProducts(businessId, POPULAR_LIMIT)
 
   return new Set(rows.map(row => Number(row.id)))
 }
@@ -274,6 +271,9 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
     .sort((a, b) => a[1].order - b[1].order)
     .map(([name, section]) => ({ name, items: section.items }))
   const allItems = orderedSections.flatMap(section => section.items)
+  const marketPaused = Number(market?.orders_paused) === 1
+  const until = String(business.orders_paused_until ?? '')
+  const kitchenPausedUntil = isKitchenPaused(until, at) ? until : null
   const monthlyCents = Number(marketplaceCfg.membershipPass.monthlyCents[currency.toLowerCase() === 'eur' ? 'eur' : 'usd'] ?? 799)
 
   return {
@@ -283,8 +283,10 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
       name: String(business.name),
       currency,
       market: String(market?.slug ?? ''),
-      ordersPaused: Number(market?.orders_paused) === 1,
-      prepTimeMinutes: Number(business.prep_time_minutes ?? 0),
+      ordersPaused: marketPaused || kitchenPausedUntil !== null,
+      marketPaused,
+      kitchenPausedUntil,
+      prepTimeMinutes: kitchenPrepMinutes(business),
       minimumOrderCents: Number(business.minimum_order_cents ?? 0),
       offersDelivery: Number(business.offers_delivery) === 1,
       offersPickup: Number(business.offers_pickup) === 1,
@@ -301,6 +303,7 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
       minOrderCents: marketplaceCfg.membershipPass.minOrderCents,
       monthlyCents,
       autonomousDeliveryEnabled: marketplaceCfg.autonomousDelivery.enabled,
+      zeroTipWhenMatched: marketplaceCfg.autonomousDelivery.zeroTipWhenMatched,
     },
   }
 }

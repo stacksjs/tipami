@@ -1,4 +1,5 @@
 import { db, parseSqlDateTime } from '@stacksjs/database'
+import { activeCourierDropoff, insertOrderMessage } from '../../Queries/Order/messages'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { openCourierStops } from '../Courier/console'
 import { t } from '../Locale/translate'
@@ -42,16 +43,7 @@ export const MESSAGE_WINDOW_MS = 5 * 60 * 1000
 
 /** The courier carrying an order right now, or null when nobody is. */
 async function courierCarrying(orderId: number): Promise<{ courierId: number, stopStatus: string } | null> {
-  const [row] = await db.unsafe(`
-    SELECT route.courier_id AS courier_id, stop.status AS stop_status
-    FROM delivery_stops AS stop
-    JOIN delivery_routes AS route ON route.id = stop.delivery_route_id
-    WHERE stop.order_id = ? AND stop.type = 'dropoff'
-      AND route.status IN ('planned', 'active') AND stop.status IN ('pending', 'en_route', 'arrived')
-      AND route.courier_id IS NOT NULL
-    ORDER BY route.id DESC
-    LIMIT 1
-  `, [orderId]).execute() as Array<{ courier_id: number, stop_status: string }>
+  const [row] = await activeCourierDropoff(orderId)
 
   return row ? { courierId: Number(row.courier_id), stopStatus: String(row.stop_status) } : null
 }
@@ -117,10 +109,7 @@ async function write(orderId: number, side: Side, body: unknown, key: string | n
     return { ok: false, status: 429, reason: t('order_messages.slow_down') }
 
   // Two copies of one line can arrive together; the unique key keeps the first.
-  await db.unsafe(`
-    INSERT INTO order_messages (uuid, order_id, sender, body, send_key) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT (order_id, sender, send_key) DO NOTHING
-  `, [crypto.randomUUID(), orderId, side, text, key]).execute()
+  await insertOrderMessage(orderId, side, text, key)
   return { ok: true }
 }
 

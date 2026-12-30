@@ -37,6 +37,7 @@ export function placementFingerprint(input: PlaceOrderInput): string {
     ...(input.dropoffOption === 'hand' ? { dropoffOption: 'hand' } : {}),
     ...(input.deliveryInstructions ? { deliveryInstructions: input.deliveryInstructions } : {}),
     ...(input.contactPhone ? { contactPhone: input.contactPhone } : {}),
+    ...(input.autonomousDelivery ? { autonomousDelivery: true } : {}),
     ...(input.deliverySpeed === 'priority' ? { deliverySpeed: 'priority' } : {}),
     ...(input.giftMessage ? { giftMessage: input.giftMessage } : {}),
     ...(input.giftRecipient ? { giftRecipient: input.giftRecipient } : {}),

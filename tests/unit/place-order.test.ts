@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { config } from '@stacksjs/config'
+import { invalidateMarketplaceConfigCache, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { createOrder, ordersForBuyer, quoteOrder, readOrderInput, trackOrder, updateTrackedDelivery } from '../../app/Actions/Order/api'
 import { MAX_GROUP_SELECTIONS, MAX_LINE_QUANTITY, MAX_OPTION_GROUPS, MAX_ORDER_LINES } from '../../app/Actions/Order/order-limits'
@@ -1094,6 +1095,32 @@ describe('what the buyer tells the courier', () => {
     return seedShop({ offers_delivery: 1, delivery_radius_meters: 8000, market_id: seedMarket({ default_tax_rate: 9.5 }) })
   }
 
+  test.each([false, true])('uses the accepted autonomous mode without shortening the note (enabled %s)', async (enabled) => {
+    const { businessId, productId } = deliveryShop()
+    await saveMarketplaceConfigOverride({ autonomousDelivery: { enabled, zeroTipWhenMatched: true } })
+    try {
+      const note = 'a'.repeat(500)
+      const request = order({
+        ...confirmedDelivery(businessId),
+        placementKey: crypto.randomUUID(),
+        autonomousDelivery: true,
+        deliveryInstructions: note,
+      }, [{ productId, quantity: 1 }])
+      const result = await createOrder(request)
+      expect(result).toMatchObject({ ok: true, pricing: { autonomousDelivery: enabled } })
+      if (!result.ok)
+        return
+      assertDatabaseHas('orders', {
+        id: result.orderId,
+        delivery_instructions: enabled ? `[Autonomous delivery] ${note}` : note,
+      })
+      expect(await createOrder({ ...request, autonomousDelivery: false })).toMatchObject({ ok: false, code: 'order_attempt_conflict' })
+    }
+    finally {
+      invalidateMarketplaceConfigCache()
+    }
+  })
+
   test('is saved with the order, apart from the note to the kitchen', async () => {
     const { businessId, productId } = deliveryShop()
     const result = await placeOrder(order({
@@ -1352,11 +1379,13 @@ describe('a promo code', () => {
       { uuid: crypto.randomUUID(), business_id: null, code: 'NOBODY10', status: 'Active', is_active: 1, discount_type: 'percentage', discount_value: 10 },
     ])
 
-    for (const [promoCode, reason] of [['OTHER10', /does not work/], ['OFF10', /does not work/], ['OLD10', /not valid right now/], ['NOBODY10', /does not work/], ['NEVER', /does not work/], ['ASHOP10', /at least 50\.00/]] as const) {
+    for (const [promoCode, reason] of [['OTHER10', /does not work/], ['OFF10', /does not work/], ['OLD10', /not valid right now/], ['NOBODY10', /does not work/], ['NEVER', /does not work/], ['ASHOP10', /at least \$50\.00/]] as const) {
       const result = await placeOrder(order({ promoCode }, [{ productId, quantity: 1 }])) as any
 
       expect(result).toMatchObject({ ok: false, code: 'promo_invalid' })
       expect(result.reason).toMatch(reason)
+      if (promoCode === 'ASHOP10')
+        expect(result.promoMinimum).toEqual({ minimumCents: 5000, currency: 'usd' })
     }
     assertDatabaseCount('orders', 0)
   })

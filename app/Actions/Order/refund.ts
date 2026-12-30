@@ -1,5 +1,7 @@
 import { groupPaymentLinks } from './group-settlement'
 import type { Stripe } from '@stacksjs/payments'
+import type { CancellationOrder } from '../../Queries/Order/refund'
+import { cancelledChargeUnderReview, cancelledOrderByState, cancelledOrderCharge } from '../../Queries/Order/refund'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { paymentNotice } from '../Payment/checkout'
 import type { ConnectRefund, ReadTransferReversal } from '../Payment/connect-support-refund'
@@ -10,7 +12,6 @@ import { balanceOrderReversals } from '../Payment/reversals'
 import type { WalletCancellationOutcome } from '../Payment/wallet-transfer-cancellation'
 import { reconcileWalletCancellation, recordWalletCancellation } from '../Payment/wallet-transfer-cancellation'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
-import { originalOrderCashCents } from './adjustment-charges'
 import { enqueueCancellationPayment, retryCancellationPayment } from './cancel'
 import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
@@ -24,7 +25,6 @@ type Refund = Omit<ConnectRefund, 'payment_intent'> & Partial<Pick<ConnectRefund
 type GroupPayment = { groupId: number, shareUuid: string }
 type PaymentRow = { share?: GroupPayment, id: number, transaction_id?: string | null, payment_provider: string | null, amount: number, currency: string }
 type ChargedChange = { id: number, uuid: string, amount_cents: number, payment_reference: string, payload: string }
-type CancellationOrder = { id: number, uuid: string, order_id: number, order_uuid: string, currency: string, total_amount: number }
 type MatchedFunds = Extract<Awaited<ReturnType<typeof verifyConnectFunds>>, { state: 'matched' }>
 type PaymentOutcome
   = | { state: 'pending' }
@@ -150,31 +150,7 @@ export async function recordCancellationRefundFailure(event: Stripe.Refund): Pro
     || !Number.isSafeInteger(event.amount) || event.amount <= 0)
     return true
 
-  const [charge] = await db.unsafe(`
-    WITH cancelled_order AS (
-      SELECT cancellation.id, cancellation.order_id, cancellation.payment_state, cancellation.updated_at,
-        orders.uuid AS order_uuid, orders.currency, ${originalOrderCashCents} AS total_amount
-      FROM delivery_cancellations AS cancellation
-      JOIN orders ON orders.id = cancellation.order_id
-      WHERE cancellation.uuid = ? AND cancellation.payment_state IN ('pending', 'refunded', 'review')
-        AND orders.status IN ('CANCELLED', 'REFUNDED')
-    )
-    SELECT cancelled_order.*, payment.id AS payment_id, payment.amount, payment.currency AS payment_currency,
-      NULL AS change_id, NULL AS change_uuid
-    FROM cancelled_order
-    JOIN payments AS payment ON payment.order_id = cancelled_order.order_id
-      AND payment.transaction_id = ? AND payment.payment_provider = 'stripe'
-    UNION ALL
-    SELECT cancelled_order.*, NULL AS payment_id, change.amount_cents AS amount, cancelled_order.currency AS payment_currency,
-      change.id AS change_id, change.uuid AS change_uuid
-    FROM cancelled_order
-    JOIN order_adjustments AS change ON change.order_id = cancelled_order.order_id
-      AND change.payment_reference = ? AND change.status IN ('applied', 'paid')
-  `, [cancellationUuid, intentId, intentId]).execute() as Array<{
-    id: number, order_id: number, order_uuid: string, currency: string, total_amount: number,
-    payment_state: string, updated_at: string | null, payment_id: number | null, amount: number, payment_currency: string,
-    change_id: number | null, change_uuid: string | null,
-  }>
+  const [charge] = await cancelledOrderCharge(cancellationUuid, intentId)
   if (!charge || event.currency !== charge.currency.toLowerCase() || event.amount > charge.amount)
     return true
 
@@ -252,27 +228,7 @@ export async function recheckCancellationRefundFromWebhook(event: Stripe.Refund)
     || !Number.isSafeInteger(event.amount) || event.amount <= 0)
     return true
 
-  const [charge] = await db.unsafe(`
-    WITH cancelled_order AS (
-      SELECT cancellation.id, cancellation.order_id, orders.currency
-      FROM delivery_cancellations AS cancellation
-      JOIN orders ON orders.id = cancellation.order_id
-      WHERE cancellation.uuid = ? AND cancellation.payment_state = 'review'
-        AND orders.status IN ('CANCELLED', 'REFUNDED')
-    )
-    SELECT cancelled_order.id, cancelled_order.order_id, cancelled_order.currency, payment.amount
-    FROM cancelled_order
-    JOIN payments AS payment ON payment.order_id = cancelled_order.order_id
-      AND payment.transaction_id = ? AND payment.payment_provider = 'stripe'
-    UNION ALL
-    SELECT cancelled_order.id, cancelled_order.order_id, cancelled_order.currency, change.amount_cents AS amount
-    FROM cancelled_order
-    JOIN order_adjustments AS change ON change.order_id = cancelled_order.order_id
-      AND change.payment_reference = ? AND change.status IN ('applied', 'paid')
-    LIMIT 1
-  `, [cancellationUuid, intentId, intentId]).execute() as Array<{
-    id: number, order_id: number, currency: string, amount: number,
-  }>
+  const [charge] = await cancelledChargeUnderReview(cancellationUuid, intentId)
   if (!charge || event.currency !== charge.currency.toLowerCase() || event.amount > charge.amount)
     return true
 
@@ -457,13 +413,7 @@ function refundOf(payload: string): boolean {
 }
 
 async function readCancellationOrder(cancellationId: number, state: 'pending' | 'review') {
-  const [order] = await db.unsafe(`
-    SELECT cancellation.id, cancellation.uuid, orders.id AS order_id, orders.uuid AS order_uuid,
-      orders.currency, ${originalOrderCashCents} AS total_amount
-    FROM delivery_cancellations AS cancellation
-    JOIN orders ON orders.id = cancellation.order_id
-    WHERE cancellation.id = ? AND cancellation.payment_state = ? AND orders.status IN ('CANCELLED', 'REFUNDED')
-  `, [cancellationId, state]).execute() as CancellationOrder[]
+  const [order] = await cancelledOrderByState(cancellationId, state)
   return order
 }
 

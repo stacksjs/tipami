@@ -15,7 +15,7 @@ import { groupRuleLabel, optionPriceLabel, unansweredGroup } from './core'
  * any direction without a load order.
  */
 export function cartDish(core: CartCore, links: CartLinks) {
-  const { page, slug, tableOrder, setCheckout, setConfig, price, itemById } = core
+  const { page, slug, tableOrder, setMenu, setCheckout, setConfig, price, itemById } = core
   const addLine: CartLinks['addLine'] = (...args) => links.addLine(...args)
   const itemCanBeAdded: CartLinks['itemCanBeAdded'] = (...args) => links.itemCanBeAdded(...args)
   const removeOne: CartLinks['removeOne'] = (...args) => links.removeOne(...args)
@@ -23,12 +23,12 @@ export function cartDish(core: CartCore, links: CartLinks) {
   /** Read the menu. False when it could not be read, so the page can say so and offer another try. */
   async function loadMenu(): Promise<boolean> {
     // The page's language, so offer badges and presets read like the rest of the page.
-    const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu?${new URLSearchParams({ locale: pageLocale() })}`).catch(() => null)
+    const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu?${new URLSearchParams({ locale: pageLocale() })}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null)
     const data = response?.ok ? (await response.json().catch(() => null))?.data : null
     if (!data)
       return false
 
-    page.menu.set(data)
+    setMenu(data)
 
     /*
      * Keep what the page already shows as chosen, as long as this place offers

@@ -1,5 +1,6 @@
 import type { Subject } from './adjustment-subject'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { substitutionDetails } from '../../Queries/Order/substitutions'
 import { t, translateFor } from '../Locale/translate'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { customerIdsForBuyer } from '../Visitor/identity'
@@ -80,14 +81,7 @@ function shape(row: Record<string, unknown>): OrderSubstitutionRecord {
 export async function substitutionsForOrders(orderIds: number[]): Promise<OrderSubstitutionRecord[]> {
   if (!orderIds.length)
     return []
-  const rows = await db.unsafe(`
-    SELECT sub.*, item.quantity, product.allergens AS replacement_allergens
-    FROM order_substitutions AS sub
-    LEFT JOIN order_items AS item ON item.id = sub.order_item_id
-    LEFT JOIN products AS product ON product.id = sub.replacement_product_id
-    WHERE sub.order_id IN (${orderIds.map(() => '?').join(',')})
-    ORDER BY sub.id DESC
-  `, orderIds).execute() as Array<Record<string, unknown>>
+  const rows = await substitutionDetails(orderIds)
   return rows.map(shape)
 }
 

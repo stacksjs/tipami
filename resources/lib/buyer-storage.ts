@@ -1,3 +1,5 @@
+import type { NativeApiHost } from '../functions/native-api'
+import { noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
 import { storageKey } from './storage-keys'
 
 /**
@@ -33,6 +35,7 @@ export function nativeBuyerKeys(origin: string, buyer: BuyerScope) {
     checkout: (slug: string) => `tipami.checkout:${owner}:${slug}`,
     /** The list of restaurants with a basket, for the Carts tab and the badge. */
     cartIndex: `tipami.carts.index:${owner}`,
+    cartIndexRetry: `tipami.carts.retry:${owner}`,
     /** A rescue bag reservation's idempotency key. */
     rescue: (bagId: number) => `tipami.rescue:${owner}:${bagId}`,
     /** A system-browser payment's way back into the app. */
@@ -56,18 +59,82 @@ export interface NativeCartIndexEntry {
   savedAt: number
   itemCount: number
   subtotalCents: number
+  currency?: string
   lineSummary?: string
   recovery?: true
 }
 
-type SecureReader = { get?: (key: string) => unknown } | undefined
+type SecureReader = NativeApiHost['secureStorage']
+
+// A receipt may already be durable by the time the index write fails. Keep
+// its summary under a separate buyer-scoped key, never the receipt or token.
+// Serialize retries with writes so a slow retry cannot overwrite a new index.
+let indexIO: Promise<void> = Promise.resolve()
+
+function indexOperation<T>(action: () => Promise<T>): Promise<T> {
+  const result = indexIO.then(action)
+  indexIO = result.then(() => {}, () => {})
+  return result
+}
+
+async function saveIndex(store: NonNullable<SecureReader>, key: string, value: string): Promise<boolean> {
+  try {
+    if (store.set && await store.set(key, value) !== false) {
+      await noteSecureKey({ secureStorage: store }, key, SECURE_LIFETIMES.basket)
+      return true
+    }
+  }
+  catch {}
+  return false
+}
+
+export function writeNativeCartIndex(store: SecureReader, origin: string, buyer: BuyerScope, entries: NativeCartIndexEntry[]): Promise<void> {
+  return indexOperation(async () => {
+    if (!store?.set)
+      return
+    const { cartIndex, cartIndexRetry } = nativeBuyerKeys(origin, buyer)
+    const value = JSON.stringify(entries)
+    if (await saveIndex(store, cartIndex, value))
+      return
+    // Match the failed write to the original index. Even if clearing the
+    // retry record fails, it must never roll a subsequent change back.
+    const previous = await store.get(cartIndex) ?? null
+    if (!await saveIndex(store, cartIndexRetry, JSON.stringify({ previous, entries })))
+      await saveIndex(store, cartIndex, value)
+  })
+}
 
 /** The restaurants where this buyer has a basket, most recent first. Unreadable or empty entries are left out. */
 export async function readNativeCartIndex(store: SecureReader, origin: string, buyer: BuyerScope, options: { strict?: boolean } = {}): Promise<NativeCartIndexEntry[]> {
   try {
     if (!store?.get)
       throw new Error('Cart storage unavailable')
-    const raw = await store.get(nativeBuyerKeys(origin, buyer).cartIndex)
+    const { cartIndex, cartIndexRetry } = nativeBuyerKeys(origin, buyer)
+    const raw = await indexOperation(async () => {
+      const primary = await store.get(cartIndex) ?? null
+      const retry = await store.get(cartIndexRetry)
+      if (typeof retry !== 'string' || !retry)
+        return primary
+      let saved
+      try {
+        saved = JSON.parse(retry)
+      }
+      catch {
+        return primary
+      }
+      if (saved?.previous !== primary || !Array.isArray(saved.entries))
+        return primary
+      const value = JSON.stringify(saved.entries)
+      if (await saveIndex(store, cartIndex, value)) {
+        try {
+          await store.set?.(cartIndexRetry, '')
+        }
+        catch {
+          // The primary record is already current.
+        }
+      }
+      return value
+    })
     const list = typeof raw === 'string' && raw ? JSON.parse(raw) : []
     if (!Array.isArray(list))
       throw new Error('Invalid cart index')
@@ -78,6 +145,7 @@ export async function readNativeCartIndex(store: SecureReader, origin: string, b
         ...(entry.recovery === true ? { recovery: true as const } : {}),
         savedAt: Number(entry.savedAt) || 0,
         itemCount: Number(entry.itemCount),
+        ...(typeof entry.currency === 'string' ? { currency: entry.currency } : {}),
         subtotalCents: Math.max(0, Number(entry.subtotalCents) || 0),
         ...(typeof entry.lineSummary === 'string' ? { lineSummary: entry.lineSummary } : {}),
       }))

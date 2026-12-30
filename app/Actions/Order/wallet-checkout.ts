@@ -1,20 +1,14 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { expiredPendingOrder, overdueWalletOrders } from '../../Queries/Order/wallet-checkout'
 import { log } from '@stacksjs/logging'
 import { settleOrderPaymentEvent } from '../Payment/checkout'
 import { orderConnectPayment } from '../Payment/order-connect'
-import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { recordOrderCancellation } from './cancel'
 import { recheckProcessingCheckout } from './payment-deadline'
 import { publishTrackingChange } from './tracking-stream'
 
 async function expiredCheckout(orderId: number, now: number) {
-  const [order] = await db.unsafe(`
-    SELECT orders.id, orders.uuid
-    FROM orders
-    WHERE orders.id = ? AND orders.status = 'PENDING'
-      AND orders.checkout_wallet_expires_at <= ?
-      AND (${unconfirmedOrderPayment})
-  `, [orderId, now]).execute() as Array<{ id: number, uuid: string }>
+  const [order] = await expiredPendingOrder(orderId, now)
   return order
 }
 
@@ -63,15 +57,7 @@ export async function expireWalletCheckout(orderId: number, now = Date.now(), se
  * so a few that keep failing cannot hold up the rest.
  */
 export async function expireOverdueCheckouts(now = Date.now(), settle = settleOrderPaymentEvent): Promise<{ expired: number, unresolved: number }> {
-  const overdue = await db.unsafe(`
-    SELECT orders.id FROM orders
-    WHERE orders.status = 'PENDING' AND orders.checkout_wallet_expires_at <= ?
-      AND NOT EXISTS (
-        SELECT 1 FROM payments WHERE payments.order_id = orders.id AND payments.payment_provider = 'stripe' AND payments.status = 'processing'
-      )
-      AND (${unconfirmedOrderPayment})
-    ORDER BY RANDOM() LIMIT 20
-  `, [now - 5 * 60_000]).execute() as Array<{ id: number }>
+  const overdue = await overdueWalletOrders(now - 5 * 60_000)
   let expired = 0
   let unresolved = 0
   for (const { id } of overdue) {

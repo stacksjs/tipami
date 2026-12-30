@@ -19,6 +19,7 @@ test('every native record a buyer keeps is named after the server and that buyer
   const named = (keys: ReturnType<typeof nativeBuyerKeys>) => [
     keys.checkout('kitchen'),
     keys.cartIndex,
+    keys.cartIndexRetry,
     keys.rescue(4),
     keys.paymentReturn('ref'),
     keys.browserCheckout,

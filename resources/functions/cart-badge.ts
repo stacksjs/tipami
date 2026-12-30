@@ -7,6 +7,7 @@ import type { ReorderCart } from '../../app/Actions/Order/reorder'
 import type { MerchantCartSnapshot, MerchantCartSummary } from '../../app/Shared/commerce-extensions'
 import { hasPendingPlacement, summarizeMerchantCarts, totalCartItemCount } from '../../app/Shared/commerce-extensions'
 import { BROWSER_RECENT_SEARCHES, browserCartKey, browserCartIdentity } from '../lib/buyer-storage'
+import { decodeBasket } from '../lib/cart/snapshot'
 import { placePath } from './activity'
 
 export const CART_CHANGED = 'tipami:cart-changed'
@@ -99,23 +100,10 @@ export function readAllActiveCarts(): ActiveCart[] {
       const raw = storage.getItem(key)
       if (!raw)
         continue
-      let parsed: {
-        fulfilment?: 'delivery' | 'pickup'
-        attemptPending?: boolean
-        placementKey?: string
-        savedAt?: number
-        businessName?: string
-        photo?: string
-        currency?: string
-        lines?: Array<{ productId?: number, name?: string, quantity?: number, unitCents?: number }>
-      } | null
-      try {
-        parsed = JSON.parse(raw)
-      }
-      catch {
+      const parsed = decodeBasket(raw)
+      if (!parsed)
         continue
-      }
-      const lines = Array.isArray(parsed?.lines) ? parsed.lines : []
+      const lines = parsed.lines
       snapshots.push({
         slug,
         fulfilment: parsed?.fulfilment,
@@ -123,7 +111,7 @@ export function readAllActiveCarts(): ActiveCart[] {
         businessName: parsed?.businessName,
         photo: parsed?.photo,
         currency: parsed?.currency,
-        savedAt: Number(parsed?.savedAt ?? Date.now()),
+        savedAt: Number(parsed.savedAt ?? 0),
         lines: lines.map(item => ({
           productId: Number(item?.productId ?? 0),
           name: typeof item?.name === 'string' ? item.name : '',
@@ -276,10 +264,11 @@ export function bindEscapeOrOutsideClose(
     if (event.key === 'Escape')
       onClose(true)
   }
-  globalThis.addEventListener?.('click', onClick)
-  globalThis.addEventListener?.('keydown', onKeydown)
+  const target = globalThis.document?.defaultView ?? globalThis
+  target.addEventListener?.('click', onClick)
+  target.addEventListener?.('keydown', onKeydown)
   return () => {
-    globalThis.removeEventListener?.('click', onClick)
-    globalThis.removeEventListener?.('keydown', onKeydown)
+    target.removeEventListener?.('click', onClick)
+    target.removeEventListener?.('keydown', onKeydown)
   }
 }

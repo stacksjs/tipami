@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database/runtime'
+import { linkedCustomerIds, sharedBuyerDetails } from '../../Queries/Order/buyer-identity'
 
 /**
  * Every customer row that is the same buyer as the given ones.
@@ -20,32 +20,7 @@ export async function linkedBuyerCustomers(customerIds: readonly number[]): Prom
   const seed = [...new Set(customerIds.filter(id => Number.isSafeInteger(id) && id > 0))]
   if (!seed.length)
     return []
-
-  const marks = seed.map(() => '?').join(',')
-  const rows = await db.unsafe(`
-    WITH direct AS (
-      SELECT id FROM customers WHERE id IN (${marks})
-      UNION
-      SELECT account.id FROM customers AS account
-      JOIN customers AS given ON given.user_id = account.user_id
-      WHERE given.id IN (${marks}) AND given.user_id IS NOT NULL
-    ), linked AS (
-      SELECT id FROM direct
-      UNION
-      SELECT other.customer_id FROM payments AS other
-      WHERE other.customer_id IS NOT NULL AND other.payment_fingerprint IN (
-        SELECT payment_fingerprint FROM payments
-        WHERE customer_id IN (SELECT id FROM direct) AND payment_fingerprint IS NOT NULL
-      )
-      UNION
-      SELECT other.customer_id FROM orders AS other
-      WHERE other.customer_id IS NOT NULL AND ${addressKey('other')} IN (
-        SELECT ${addressKey('orders')} FROM orders
-        WHERE orders.customer_id IN (SELECT id FROM direct) AND ${addressKey('orders')} <> ''
-      )
-    )
-    SELECT DISTINCT id FROM linked WHERE id IS NOT NULL
-  `, [...seed, ...seed]).execute() as Array<{ id: number }>
+  const rows = await linkedCustomerIds(seed)
   return rows.map(row => Number(row.id))
 }
 
@@ -53,21 +28,6 @@ export async function linkedBuyerCustomers(customerIds: readonly number[]): Prom
 export async function buyersShareInstrumentOrAddress(left: readonly number[], right: readonly number[]): Promise<boolean> {
   if (!left.length || !right.length)
     return false
-  const leftMarks = left.map(() => '?').join(',')
-  const rightMarks = right.map(() => '?').join(',')
-  const [row] = await db.unsafe(`
-    SELECT EXISTS (
-      SELECT 1 FROM payments AS mine JOIN payments AS theirs ON theirs.payment_fingerprint = mine.payment_fingerprint
-      WHERE mine.customer_id IN (${leftMarks}) AND theirs.customer_id IN (${rightMarks}) AND mine.payment_fingerprint IS NOT NULL
-    ) OR EXISTS (
-      SELECT 1 FROM orders AS mine JOIN orders AS theirs ON ${addressKey('theirs')} = ${addressKey('mine')}
-      WHERE mine.customer_id IN (${leftMarks}) AND theirs.customer_id IN (${rightMarks}) AND ${addressKey('mine')} <> ''
-    ) AS shared
-  `, [...left, ...right, ...left, ...right]).execute() as Array<{ shared: number }>
+  const [row] = await sharedBuyerDetails(left, right)
   return Number(row?.shared ?? 0) === 1
-}
-
-/** The delivery address as one comparable key. Indexed as `orders_delivery_address_key_index`. */
-function addressKey(table: string): string {
-  return `lower(trim(${table}.delivery_address))`
 }

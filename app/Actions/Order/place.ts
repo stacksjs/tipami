@@ -134,6 +134,7 @@ export interface RejectedOrder {
   code?: 'business_unavailable' | 'order_empty' | 'fulfilment_unavailable' | 'table_unavailable' | 'below_minimum' | 'menu_item_unavailable' | 'option_invalid' | 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum' | 'line_quantity'
   /** Why a promo code was refused, when that is the reason. Kept server-side to pace code guessing. */
   promoRejection?: PromoRejection
+  promoMinimum?: { minimumCents: number, currency: string }
 }
 
 interface PreparedOrder {
@@ -395,7 +396,7 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
       // The courier's half of the order. Blank on anything nobody carries.
       dropoff_option: pinRequired || (delivered && input.dropoffOption === 'hand') ? 'hand' : 'door',
       delivery_instructions: delivered
-        ? [input.autonomousDelivery ? '[Autonomous delivery]' : '', input.deliveryInstructions ?? ''].filter(Boolean).join(' ').slice(0, 500)
+        ? [pricing.autonomousDelivery ? '[Autonomous delivery]' : '', (input.deliveryInstructions ?? '').slice(0, 500)].filter(Boolean).join(' ')
         : '',
       contact_phone: delivered ? input.contactPhone ?? '' : '',
       delivery_speed: delivered && input.deliverySpeed === 'priority' ? 'priority' : 'standard',
@@ -573,7 +574,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   // Checked against the food as priced here, never against a subtotal the
   // request claims: a code with a minimum is a code about the real bill.
   const subtotalCents = priced.lines.reduce((sum, line) => sum + lineTotalCents(line), 0)
-  const discounts = await orderDiscounts(input, business, subtotalCents, at, marketClock, deliveryAddress, includeLoyaltyReward)
+  const discounts = await orderDiscounts(input, business, subtotalCents, at, marketClock, deliveryAddress, includeLoyaltyReward, String(market?.currency ?? 'usd'))
   if (!discounts.ok)
     return discounts
   const { promo, loyaltyReward } = discounts
@@ -739,7 +740,7 @@ async function orderTiming(input: PlaceOrderInput, business: Row, market: Row | 
     return { ok: true, scheduledFor, timeZone: null }
 
   const maxBookingDays = sepaAdvanceBookingEnabled(market?.currency) ? ADVANCE_BOOKING_DAYS : undefined
-  const schedule = await orderSchedule(Number(business.id), marketClock, kitchenPrepMinutes(business), maxBookingDays)
+  const schedule = await orderSchedule(Number(business.id), marketClock, kitchenPrepMinutes(business), maxBookingDays, pausedUntil)
 
   if (scheduledFor !== null) {
     if (!isOrderTimeAvailable(schedule, scheduledFor, at))
@@ -792,6 +793,7 @@ async function orderDiscounts(
   marketClock: string,
   deliveryAddress: DeliveryAddress | null,
   includeLoyaltyReward: boolean,
+  currency: string,
 ): Promise<{ ok: true, promo: Promo | null, loyaltyReward: OrderLoyaltyReward | null } | RejectedOrder> {
   // A code's per-customer limit is read across everything that is this buyer.
   const promoBuyer = input.promoCode
@@ -801,9 +803,15 @@ async function orderDiscounts(
         deliveryAddress: deliveryAddress ? deliveryAddressLine(deliveryAddress) : null,
       }
     : undefined
-  const promoAnswer = await resolvePromo(input.promoCode, Number(business.id), subtotalCents, at, marketClock, promoBuyer)
+  const promoAnswer = await resolvePromo(input.promoCode, Number(business.id), subtotalCents, at, marketClock, promoBuyer, currency)
   if (!promoAnswer.ok)
-    return { ok: false, reason: promoAnswer.reason, code: 'promo_invalid', promoRejection: promoAnswer.rejection }
+    return {
+      ok: false,
+      reason: promoAnswer.reason,
+      code: 'promo_invalid',
+      promoRejection: promoAnswer.rejection,
+      ...(promoAnswer.minimumCents == null ? {} : { promoMinimum: { minimumCents: promoAnswer.minimumCents, currency } }),
+    }
 
   let loyaltyReward: OrderLoyaltyReward | null = null
   if ((includeLoyaltyReward || input.useLoyaltyReward) && Number(business.loyalty_target_stamps) > 0) {

@@ -100,20 +100,20 @@ export function cartHandlers(page: Cart.CartSignals) {
   const { refreshOrderTimes, menuCanSchedule, refreshMenuTime } = timing
 
   async function load(): Promise<boolean> {
-    // Awaited, not fired alongside: `restoreCart` reads the restored lines
-    // against the menu, and has nothing to read them against until it lands.
-    // Without a menu there is nothing to order from; a retry runs all of this.
+    if (basket.restorePending())
+      await placeOrder()
+    const refusal = !page.checkout().attemptPending && !page.placed() ? page.cartError() : ''
     if (!await loadMenu())
       return false
-
-    restoreCart()
-    if (page.checkout().attemptPending)
-      await placeOrder()
+    if (!page.placed())
+      restoreCart()
+    if (refusal)
+      page.cartError.set(refusal)
     if (!tableOrder)
       void loadAddresses()
     // Asked for every menu, not only ones with timed dishes: the facts above
     // the menu say how soon an order could arrive.
-    if (!tableOrder && !page.checkout().attemptPending && !page.menu()?.business.ordersPaused) {
+    if (!tableOrder && !page.checkout().attemptPending && !(page.menu()?.business.marketPaused ?? page.menu()?.business.ordersPaused)) {
       await refreshOrderTimes()
       if (menuCanSchedule() && page.checkout().scheduledFor)
         await refreshMenuTime()
@@ -129,7 +129,7 @@ export function cartHandlers(page: Cart.CartSignals) {
   const { addConfigured, allergenLine, applyPreset, chosenIn, closeItem, configCrossSell, configPrice, firstMissingGroup, groupProgress, groupRule, isPresetActive, openItem, optionPrice, quickAddCrossSell, quickRemoveCrossSell, setConfigQuantity, toggleChoice } = dish
   const { chooseTime, orderDays, orderFacts, orderSlots, pickScheduleDay, reloadCheckoutTimes, scheduleDays, scheduleSummary, scheduleWindows, setOrderDay, setOrderTime, timeCards, timeLabel } = timing
   const { addonItems, addonsTaken, addressPoint, applyPromo, backStep, cancelReview, chooseAddress, choosePinKind, closeSheet, confirmReview, continueCheckout, customTip, draftPinPoint, goToStep, openPins, openSheet, paymentChoices, paymentLabel, pinHelp, pinPoint, promoOffer, promoSummaryTitle, removePromo, saveAddress, savePins, saveSheet, setDraft, setPayment, setSummaryOpen, setTip, setTipPercent, startCheckout, startReview, storeTipLabel, tipHeadingLabel, tipPresets, toggleAutonomousDelivery, toggleStoreTip } = checkout
-  const { addDoorPhotos, baseDeliveryCents, dispose, doorPhotosLabel, loyaltyRewardActionLabel, loyaltyRewardLabel, originalBaseDeliveryCents, originalPriorityFeeCents, placedBody, refreshQuote, removeDoorPhoto, startGroupSplit, toggleLoyaltyReward, toggleWalletCredit, walletCreditActionLabel, walletCreditBalanceLabel } = placement
+  const { retryDoorPhotos, addDoorPhotos, baseDeliveryCents, dispose, doorPhotosLabel, loyaltyRewardActionLabel, loyaltyRewardLabel, originalBaseDeliveryCents, originalPriorityFeeCents, placedBody, refreshQuote, removeDoorPhoto, startGroupSplit, toggleLoyaltyReward, toggleWalletCredit, walletCreditActionLabel, walletCreditBalanceLabel } = placement
   const { addNamed, addOneNamed, cartDiscountedSubtotalCents, cartItemDealsSavingsCents, cartTotalSavingsCents, exclusiveDeals, lineOfferEval, offersForYou, removeNamed, removeOneNamed, savingHeadline, savingLabel, savingSubtext } = offers
 
   return {
@@ -250,6 +250,7 @@ export function cartHandlers(page: Cart.CartSignals) {
     baseDeliveryCents,
     originalBaseDeliveryCents,
     originalPriorityFeeCents,
+    retryDoorPhotos,
     addDoorPhotos,
     removeDoorPhoto,
     doorPhotosLabel,

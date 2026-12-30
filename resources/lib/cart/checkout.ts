@@ -86,9 +86,12 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
     goToStep('checkout')
   }
 
-  /** A tip is for the person who carries the order. A robot is not one. */
+  function zeroCourierTip(): boolean {
+    return page.checkout().autonomousDelivery && page.menu()?.passConfig?.zeroTipWhenMatched !== false
+  }
+
   function tipIsAsked(): boolean {
-    return carried() && !page.checkout().autonomousDelivery
+    return carried() && !zeroCourierTip()
   }
 
   /** From the checkout: a tip is asked for when somebody will carry it, otherwise straight to the review. */
@@ -185,13 +188,13 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
   }
 
   function toggleAutonomousDelivery(): void {
-    if (page.checkout().placing)
+    if (page.checkout().placing || !page.menu()?.passConfig?.autonomousDeliveryEnabled)
       return
     const next = !page.checkout().autonomousDelivery
     page.checkout.set({
       ...page.checkout(),
       autonomousDelivery: next,
-      ...(next ? { tipCents: 0, tipPercent: 0 } : {}),
+      ...(next && page.menu()?.passConfig?.zeroTipWhenMatched !== false ? { tipCents: 0, tipPercent: 0 } : {}),
     })
     void refreshQuote()
   }
@@ -212,7 +215,7 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
   }
 
   function tipHeadingLabel(): string {
-    if (page.checkout().autonomousDelivery)
+    if (zeroCourierTip())
       return say('order_flow.tip_autonomous_zero', 'Autonomous delivery selected, {amount} courier tip').replace('{amount}', price(0))
     return say('order_flow.tip_heading', 'You\'re tipping {amount}').replace('{amount}', price(page.checkout().tipCents ?? 0))
   }
@@ -246,7 +249,7 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
         ...page.checkout(),
         gift: String(flow.draft).trim().slice(0, 300),
         giftTo: delivered ? String(flow.draftGiftTo).trim().slice(0, 80) : '',
-        ...(delivered && phone ? { phone } : {}),
+        ...(delivered ? { phone } : {}),
       })
     }
     if (flow.sheet === 'instructions') {
@@ -385,6 +388,8 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
   }
 
   function setTip(cents: number, percent = 0): void {
+    if (zeroCourierTip())
+      return
     page.checkout.set({ ...page.checkout(), tipCents: Math.max(0, Math.round(cents)), tipPercent: percent })
     refreshQuote()
   }
@@ -461,10 +466,14 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
 
   function chooseAddress(address: any): void {
     state.addressVersion += 1
+    const prior = page.checkout().address
+    const same = prior && address.verifiedMarket && prior.verifiedMarket === address.verifiedMarket
+      && (prior.id != null || address.id != null
+        ? prior.id === address.id
+        : prior.line === address.line && prior.city === address.city && prior.postalCode === address.postalCode)
     page.checkout.set({
       ...page.checkout(),
-      // Pins belong to the address they were placed on.
-      pins: page.checkout().address?.line === address.line ? page.checkout().pins ?? NO_PINS : NO_PINS,
+      pins: same ? page.checkout().pins ?? NO_PINS : NO_PINS,
       address: address.verifiedMarket === page.menu()?.business.market && address.verifiedMarket ? address : null,
       addressLine: address.line,
       addressCity: address.city,

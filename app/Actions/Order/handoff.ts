@@ -1,4 +1,5 @@
 import { db, parseSqlDateTime } from '@stacksjs/database'
+import { courierRatingTotals } from '../../Queries/Order/handoff'
 import { storeJob } from '@stacksjs/queue/utils'
 import { orderCourier } from '../Delivery/order-courier'
 import { unreadMessages } from './messages'
@@ -48,10 +49,7 @@ const TOP_RATED_RATINGS = 20
 
 /** A courier's standing with the people they delivered to, from the thumbs those people gave. */
 export async function courierStanding(courierId: number): Promise<{ likedPercent: number | null, topRated: boolean }> {
-  const [row] = await db.unsafe(`
-    SELECT COUNT(*) AS total, SUM(CASE WHEN thumbs = 'up' THEN 1 ELSE 0 END) AS liked
-    FROM courier_ratings WHERE courier_id = ?
-  `, [courierId]).execute() as Array<{ total: number, liked: number | null }>
+  const [row] = await courierRatingTotals(courierId)
   const total = Number(row?.total ?? 0)
   const percent = total > 0 ? Math.round((Number(row?.liked ?? 0) * 100) / total) : 0
 

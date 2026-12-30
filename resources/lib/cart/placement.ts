@@ -106,12 +106,14 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
   }
 
   function checkoutRequest(walletCreditCents: number = page.checkout().walletCreditCents ?? 0): Record<string, unknown> {
+    const config = page.menu()?.passConfig
+    const autonomous = page.checkout().fulfilment === 'delivery' && page.checkout().autonomousDelivery && config?.autonomousDeliveryEnabled === true
     return {
       businessSlug: slug,
       fulfilment: page.checkout().fulfilment,
       scheduledFor: page.checkout().scheduledFor || null,
-      autonomousDelivery: Boolean(page.checkout().autonomousDelivery && page.checkout().fulfilment === 'delivery'),
-      tipCents: page.checkout().fulfilment === 'delivery' && !page.checkout().autonomousDelivery ? page.checkout().tipCents : 0,
+      autonomousDelivery: Boolean(autonomous),
+      tipCents: page.checkout().fulfilment === 'delivery' && (!autonomous || config?.zeroTipWhenMatched === false) ? page.checkout().tipCents : 0,
       notes: page.checkout().note,
       giftMessage: page.checkout().gift ?? '',
       giftRecipient: page.checkout().fulfilment === 'delivery' ? page.checkout().giftTo ?? '' : '',
@@ -191,7 +193,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     }
 
     try {
-      const response = await send('/api/orders/quote', checkoutRequest())
+      const response = await send('/api/orders/quote', checkoutRequest(), AbortSignal.timeout(15_000))
       const payload = await response.json()
 
       if (version === quoteVersion) {
@@ -233,7 +235,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
   function clearAttempt(): void {
     attemptRequest = null
     patch(page.checkout, 'attemptPending', false)
-    rememberAttempt()
+    links.releasePending()
   }
 
   function showReceipt(data: any): void {
@@ -288,7 +290,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     if (!state.placementKey)
       return 'unknown'
 
-    const response = await apiGet(`/api/checkout/attempts/${encodeURIComponent(state.placementKey)}`, 'no-store')
+    const response = await apiGet(`/api/checkout/attempts/${encodeURIComponent(state.placementKey)}`, 'no-store', AbortSignal.timeout(15_000))
     if (response.status === 404)
       return 'unknown'
     if (!response.ok)
@@ -296,7 +298,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
 
     const { data } = await response.json() as { data: CheckoutAttemptView }
     if (data.receipt) {
-      await finishPlacement(data.receipt)
+      finishPlacement(data.receipt)
       page.cartOpen.set(true)
       return 'placed'
     }
@@ -347,40 +349,38 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
       : say('checkout.door_photos_many', '{count} photos for the courier').replace('{count}', String(count))
   }
 
-  /**
-   * Attach the chosen photographs to the order that now exists.
-   *
-   * Only a delivery has a door. The order is placed whatever happens here:
-   * the answer is how many did not go, so the receipt can say where to add
-   * them, and none is kept either way, since the checkout is over.
-   */
-  async function sendDoorPhotos(trackingToken: string, fulfilment: string): Promise<number> {
-    const chosen = doorPhotos()
-    if (chosen.length === 0)
-      return 0
+  // Files that could not be attached belong only to this receipt. A retry
+  // sends those files alone, and never re-enters the placement path.
+  let retryFiles: Blob[] = []
 
-    let unsent = 0
-    if (fulfilment === 'delivery') {
-      const url = `/api/orders/track/${encodeURIComponent(trackingToken)}/photos`
-      for (const photo of chosen) {
-        if (!(await uploadPhoto(url, photo.file, 'instruction')).ok)
-          unsent += 1
-      }
+  async function retryDoorPhotos(): Promise<void> {
+    const receipt = page.placed()
+    if (!receipt || receipt.photosSending || !retryFiles.length || state.disposed)
+      return
+    const url = `/api/orders/track/${encodeURIComponent(receipt.trackingToken)}/photos`
+    page.placed.set({ ...receipt, photosUnsent: 0, photosSending: true })
+    const failed: Blob[] = []
+    for (const file of retryFiles) {
+      if (!(await uploadPhoto(url, file, 'instruction')).ok)
+        failed.push(file)
     }
-
-    for (const photo of chosen)
-      URL.revokeObjectURL(photo.src)
-    page.doorPhotos?.set([])
-    return unsent
+    if (!state.disposed && page.placed()?.trackingToken === receipt.trackingToken) {
+      retryFiles = failed
+      page.placed.set({ ...receipt, photosUnsent: failed.length, photosSending: false })
+    }
   }
 
-  /** The order exists: send what was waiting for it, then show the receipt. */
-  async function finishPlacement(data: any): Promise<void> {
+  function finishPlacement(data: any): void {
     if (!Number.isSafeInteger(data?.orderId) || data.orderId < 1 || typeof data.trackingToken !== 'string' || !data.trackingToken.trim())
       throw new Error('The checkout response did not contain a receipt')
 
-    const photosUnsent = await sendDoorPhotos(data.trackingToken, data.fulfilment ?? page.checkout().fulfilment)
-    showReceipt(photosUnsent > 0 ? { ...data, photosUnsent } : data)
+    showReceipt(data)
+    const chosen = doorPhotos()
+    retryFiles = page.placed()?.fulfilment === 'delivery' ? chosen.map(photo => photo.file) : []
+    for (const photo of chosen)
+      URL.revokeObjectURL(photo.src)
+    page.doorPhotos?.set([])
+    void retryDoorPhotos()
   }
 
   async function placeOrder(): Promise<void> {
@@ -398,13 +398,19 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     page.cartError.set('')
 
     try {
-      if (draft.attemptPending && !attemptRequest) {
-        if (await readAttempt() === 'unknown') {
+      if (draft.attemptPending) {
+        // Check the receipt before retrying, even in the tab that submitted
+        // the order. Only a 404 allows the original request to be replayed.
+        if (await readAttempt() !== 'unknown')
+          return
+        if (!attemptRequest) {
+          // After a reload the private delivery details must be re-entered.
           // Keep the same key if the first request arrives after this check.
           clearAttempt()
-          void refreshQuote(true)
+          if (basketSize() > 0)
+            void refreshQuote(true)
+          return
         }
-        return
       }
 
       if (!attemptRequest) {
@@ -417,10 +423,10 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
         rememberAttempt()
       }
 
-      const response = await send('/api/orders', attemptRequest)
+      const response = await send('/api/orders', attemptRequest, AbortSignal.timeout(30_000))
       const payload = await response.json().catch(() => ({}))
       if (response.ok) {
-        await finishPlacement(payload.data)
+        finishPlacement(payload.data)
         return
       }
 
@@ -448,12 +454,12 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
         return
       }
 
-      // Transient 429/5xx: keep attemptPending for idempotent retry, but surface the error clearly.
-      reportCheckoutError(payload, say('checkout.could_not_place', 'That order could not be placed.'))
+      // A transient response does not settle whether the order was written.
+      page.cartError.set(say('checkout.attempt_pending', 'We have not confirmed your order yet. Retry checkout to check whether it went through.'))
     }
     catch {
       // A lost reply leaves the attempt pending, with the same key on retry, while informing the buyer.
-      page.cartError.set(say('checkout.could_not_place', 'That order could not be placed.'))
+      page.cartError.set(say('checkout.attempt_pending', 'We have not confirmed your order yet. Retry checkout to check whether it went through.'))
     }
     finally {
       patch(page.checkout, 'placing', false)
@@ -463,6 +469,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
 
   function dispose(): void {
     state.disposed = true
+    retryFiles = []
     // A page with no checkout of its own has no door photos to let go of.
     for (const photo of doorPhotos())
       URL.revokeObjectURL(photo.src)
@@ -483,7 +490,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     page.cartError.set('')
     try {
       const code = String(request.groupCode)
-      const response = await send('/api/groups/' + encodeURIComponent(code) + '/split', { ...request, expectedTotalCents: quote.totalCents })
+      const response = await send('/api/groups/' + encodeURIComponent(code) + '/split', { ...request, expectedTotalCents: quote.totalCents }, AbortSignal.timeout(30_000))
       if (response.ok) {
         globalThis.location.assign(groupBillUrl(code))
         return
@@ -544,7 +551,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     addDoorPhotos,
     removeDoorPhoto,
     doorPhotosLabel,
-    sendDoorPhotos,
+    retryDoorPhotos,
     finishPlacement,
     placeOrder,
     dispose,

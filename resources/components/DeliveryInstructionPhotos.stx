@@ -18,7 +18,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 <script client>
 import type { PhotoRef } from '../lib/order-photos'
-import { photoSources } from '../lib/order-photos'
+import { createPhotoSources } from '../lib/order-photos'
 
 /* A photo of the door; the guide is one the buyer kept from an earlier delivery here. */
 type DoorPhoto = PhotoRef & { guide?: boolean }
@@ -31,8 +31,13 @@ const requested = derived((): DoorPhoto[] => [
   ...(photos() ?? []),
 ])
 const visiblePhotos = derived(() => loaded().filter(photo => requested().some(current => current.url === photo.url)))
-let requestedKey = ''
+let requestedKey: string | null = null
+const photoCache = createPhotoSources()
 let version = 0
+onDestroy(() => {
+  version += 1
+  photoCache.dispose()
+})
 
 effect(() => {
   const list = requested()
@@ -41,10 +46,10 @@ effect(() => {
     return
   requestedKey = key
   const request = ++version
-  void photoSources(list).then((ready) => {
+  void photoCache.photoSources(list).then((ready) => {
     if (request === version) {
       if (ready.length < list.length)
-        requestedKey = ''
+        requestedKey = null
       loaded.set(ready)
     }
   })

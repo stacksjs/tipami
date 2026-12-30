@@ -1,4 +1,5 @@
 import { db } from '@stacksjs/database/runtime'
+import { recentReorderItems, reorderBusiness } from '../../Queries/Order/reorder'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { t } from '../Locale/translate'
@@ -61,14 +62,9 @@ export async function buildReorderCart(
   if (!customerIds.includes(Number(order.customer_id)))
     return { ok: false, status: 403, reason: t('refusals.reorder_other') }
 
-  const business = await db.selectFrom('businesses')
-    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
-    .where('businesses.id', '=', Number(order.business_id))
-    .where('businesses.deleted_at', 'is', null)
-    .select(['businesses.id', 'businesses.slug', 'businesses.name', 'businesses.is_partner', 'markets.timezone', 'markets.currency', 'markets.orders_paused'])
-    .executeTakeFirst() as Record<string, unknown> | undefined
+  const [business] = await reorderBusiness(Number(order.business_id), now.toISOString())
 
-  if (!business || Number(business.is_partner) !== 1 || Number(business.orders_paused ?? 0) === 1)
+  if (!business)
     return { ok: false, status: 409, reason: t('refusals.reorder_closed') }
 
   const rawItems = await db.selectFrom('order_items')
@@ -149,57 +145,45 @@ export async function buildReorderCart(
   }
 }
 
+interface ReorderShortcut {
+  orderId: number
+  businessSlug: string
+  businessName: string
+  totalCents: number
+  currency: string
+  itemSummary: string
+  placedAt: string | null
+}
+
 export async function recentReorderShortcuts(
   buyer: { visitorToken: unknown, userId: number | null },
   limit = 4,
-): Promise<Array<{ orderId: number, businessSlug: string, businessName: string, totalCents: number, currency: string, itemSummary: string, placedAt: string | null }>> {
+): Promise<ReorderShortcut[]> {
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (customerIds.length === 0)
     return []
 
-  const rows = await db.unsafe(`
-    SELECT orders.id, orders.total_amount, orders.currency, orders.created_at,
-      businesses.slug, businesses.name
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    WHERE orders.customer_id IN (${customerIds.map(() => '?').join(',')})
-      AND orders.status = 'DELIVERED'
-      AND orders.order_type IN ('DELIVERY', 'PICKUP')
-      AND businesses.is_partner = 1
-      AND businesses.deleted_at IS NULL
-    ORDER BY orders.id DESC
-    LIMIT ?
-  `, [...customerIds, Math.max(1, Math.min(12, limit * 3))]).execute() as Array<Record<string, unknown>>
+  // Limit distinct restaurants, then rank only the lines of the chosen orders.
+  const take = Number.isSafeInteger(limit) ? Math.max(1, Math.min(12, limit)) : 4
+  const rows = await recentReorderItems(customerIds, new Date().toISOString(), take)
 
-  const seenSlugs = new Set<string>()
-  const shortcuts: Array<{ orderId: number, businessSlug: string, businessName: string, totalCents: number, currency: string, itemSummary: string, placedAt: string | null }> = []
-
+  const shortcuts = new Map<number, ReorderShortcut>()
   for (const row of rows) {
-    const slug = String(row.slug)
-    if (seenSlugs.has(slug))
-      continue
-    seenSlugs.add(slug)
-
-    const items = await db.selectFrom('order_items')
-      .where('order_id', '=', Number(row.id))
-      .orderBy('id')
-      .select(['product_name', 'quantity'])
-      .limit(3)
-      .execute() as Array<{ product_name: string | null, quantity: number }>
-
-    shortcuts.push({
-      orderId: Number(row.id),
-      businessSlug: slug,
-      businessName: String(row.name),
-      totalCents: Number(row.total_amount ?? 0),
-      currency: String(row.currency ?? 'usd'),
-      itemSummary: items.map(i => `${i.quantity}x ${i.product_name ?? 'Item'}`).join(', '),
-      placedAt: row.created_at ? String(row.created_at) : null,
-    })
-
-    if (shortcuts.length >= limit)
-      break
+    const orderId = Number(row.id)
+    const summary = `${row.quantity}x ${row.product_name ?? 'Item'}`
+    const existing = shortcuts.get(orderId)
+    if (existing)
+      existing.itemSummary += `, ${summary}`
+    else
+      shortcuts.set(orderId, {
+        orderId,
+        businessSlug: String(row.slug),
+        businessName: String(row.name),
+        totalCents: Number(row.total_amount ?? 0),
+        currency: String(row.currency ?? 'usd'),
+        itemSummary: summary,
+        placedAt: row.created_at ? String(row.created_at) : null,
+      })
   }
-
-  return shortcuts
+  return [...shortcuts.values()]
 }

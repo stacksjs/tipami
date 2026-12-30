@@ -3,6 +3,7 @@ import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import type { PlaceOrderInput, priceGroupSplit } from './place'
 import type { OrderConnectDestination } from '../Payment/order-connect'
 import { db, parseSqlDateTime } from '@stacksjs/database'
+import { matchedGroupPayments } from '../../Queries/Order/group-settlement'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { retrieveStripePaymentIntent } from '../Payment/group-card'
 import { normalizePlacementKey, placementAttempt, placementFingerprint } from './placement-attempt'
@@ -115,14 +116,7 @@ export async function recordGroupPayments(orderId: number, settlement: GroupSett
 
 /** A transfer and a cancellation must both account for every original diner. */
 export async function groupPaymentLinks(orderId: number, groupId: number) {
-  const links = await db.unsafe(`
-    SELECT p.id, s.uuid FROM group_order_shares s
-    JOIN payments p ON p.order_id = ? AND p.transaction_id = s.stripe_payment_intent_id
-      AND p.reference_number = s.uuid AND p.amount = s.amount_cents
-      AND lower(p.currency) = lower(s.currency) AND p.payment_provider = 'stripe'
-      AND s.member_key = 'c' || p.customer_id
-    WHERE s.group_order_id = ? AND s.status = 'paid'
-  `, [orderId, groupId]).execute() as { id: number, uuid: string }[]
+  const links = await matchedGroupPayments(orderId, groupId)
   const shares = await db.selectFrom('group_order_shares').where('group_order_id', '=', groupId).select(['id']).execute()
   if (!links.length || shares.length !== links.length || new Set(links.map(link => link.uuid)).size !== links.length
     || new Set(links.map(link => link.id)).size !== links.length)

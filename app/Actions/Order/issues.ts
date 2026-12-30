@@ -1,4 +1,5 @@
 import { evaluateBuyerIssueRisk, faultPartyForIssue } from '@stacksjs/commerce/issues'
+import { adminIssueQueue, approvedIssueTotal, buyerIssueHistory, orderIssueDetails } from '../../Queries/Order/issues'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import type { OrderIssueDecision } from '../../Validators/OrderIssueDecision'
 import { roundRefundedCents } from '../Dine/compensation'
@@ -14,7 +15,7 @@ import { allocateOrderIssue, issueAmounts, parseAffectedItems } from './issue-al
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
 import { orderInstant } from './arrival-window'
 import { linkedBuyerCustomers } from './buyer-identity'
-import { orderPaymentSettled, settledOrderPayment } from './settled-payment'
+import { orderPaymentSettled } from './settled-payment'
 import { creditedLines, removedItemIds, substitutionCredits } from './substitution-credit'
 import type { OrderIssueReimbursementRecord, ReimbursementMethod } from './support-refund-settlement'
 import { t, translateFor } from '../Locale/translate'
@@ -323,14 +324,7 @@ async function writeOrderIssue(
   // Claim history across the buyer's identity, not this one customer row: a
   // fresh browser token makes a fresh row, so per-row counts never add up.
   const identity = await linkedBuyerCustomers(customerIds)
-  const marks = identity.map(() => '?').join(',')
-  const [historyRow] = await db.unsafe(`
-    SELECT
-      (SELECT COUNT(*) FROM orders WHERE customer_id IN (${marks}) AND status = 'DELIVERED' AND id <> ?
-        AND ${settledOrderPayment}) AS completed_orders,
-      (SELECT COUNT(*) FROM order_issues WHERE customer_id IN (${marks}) AND created_at >= datetime('now', '-30 days')) AS recent_30d,
-      (SELECT COUNT(*) FROM order_issues WHERE customer_id IN (${marks})) AS lifetime_issues
-  `, [...identity, orderId, ...identity, ...identity]).execute() as Array<{ completed_orders: number, recent_30d: number, lifetime_issues: number }>
+  const [historyRow] = await buyerIssueHistory(identity, orderId)
 
   const completedOrders = Number(historyRow?.completed_orders ?? 0)
   const risk = evaluateRisk({
@@ -409,10 +403,7 @@ async function writeOrderIssue(
 
 /** What is left of a round to compensate, after its table's share refunds and the claims already paid. */
 async function uncompensatedCents(orderId: number, totalCents: number, shareRefundCents: number): Promise<number> {
-  const [row] = await db.unsafe(`
-    SELECT COALESCE(SUM(approved_cents), 0) AS paid FROM order_issues
-    WHERE order_id = ? AND status NOT IN ('rejected', 'needs_review', 'credit_superseded', 'refund_superseded')
-  `, [orderId]).execute() as Array<{ paid: number }>
+  const [row] = await approvedIssueTotal(orderId)
   return totalCents - shareRefundCents - Number(row?.paid ?? 0)
 }
 
@@ -427,21 +418,7 @@ export async function listOrderIssues(
   if (!order.customer_id || !customerIds.includes(Number(order.customer_id)))
     return { ok: false, status: 403, reason: t('refusals.issue_view') }
 
-  const rows = await db.unsafe(`
-    SELECT issue.*, COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-      WHERE restoration.order_issue_id = issue.id), 0) AS wallet_restored_cents,
-      reimbursement.uuid AS reimbursement_uuid,
-      reimbursement.method AS reimbursement_method,
-      reimbursement.amount_cents AS reimbursement_amount_cents,
-      reimbursement.currency AS reimbursement_currency,
-      reimbursement.reference AS reimbursement_reference,
-      reimbursement.original_stripe_refund_id AS reimbursement_original_refund_id,
-      reimbursement.note AS reimbursement_note,
-      reimbursement.reimbursed_at AS reimbursement_at
-    FROM order_issues AS issue
-    LEFT JOIN order_issue_reimbursements AS reimbursement ON reimbursement.order_issue_id = issue.id
-    WHERE issue.order_id = ? ORDER BY issue.id DESC
-  `, [order.id]).execute() as Array<Record<string, unknown>>
+  const rows = await orderIssueDetails(order.id)
 
   const canReport = REPORTABLE_ORDER_STATUSES.includes(String(order.status)) && await orderPaymentSettled(Number(order.id))
   const lines = canReport
@@ -467,62 +444,10 @@ export async function listOrderIssues(
   }
 }
 
-export const supportNeedsAttention = "status IN ('needs_review', 'refund_review', 'refund_uncertain', 'refund_failed', 'refund_settlement_review')"
-export const supportProcessing = "status IN ('refund_pending', 'refund_processing')"
+export { supportNeedsAttention, supportProcessing } from '../../Queries/Order/issues'
 
 export async function openAdminOrderIssues(includeResolved = false, orderId?: number) {
-  const rows = await db.unsafe(`
-    WITH support_issues AS (
-      SELECT issues.*, orders.currency, orders.status AS order_status, businesses.name AS business_name,
-        COALESCE(issues.resolved_at, strftime('%Y-%m-%dT%H:%M:%fZ', issues.created_at)) AS history_at,
-        EXISTS (SELECT 1 FROM order_connect_payments WHERE order_connect_payments.order_id = issues.order_id) AS connected_payment,
-        (SELECT MIN(review.id) FROM order_issues AS review
-          WHERE review.order_id = issues.order_id AND review.status = 'refund_settlement_review') AS settlement_review_id,
-        COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-          WHERE restoration.order_issue_id = issues.id), 0) AS wallet_restored_cents,
-        reimbursement.uuid AS reimbursement_uuid,
-        reimbursement.method AS reimbursement_method,
-        reimbursement.amount_cents AS reimbursement_amount_cents,
-        reimbursement.currency AS reimbursement_currency,
-        reimbursement.reference AS reimbursement_reference,
-        reimbursement.original_stripe_refund_id AS reimbursement_original_refund_id,
-        reimbursement.note AS reimbursement_note,
-        reimbursement.reimbursed_at AS reimbursement_at,
-        EXISTS (
-          SELECT 1 FROM ledger_entries
-          WHERE ledger_entries.order_id = issues.order_id
-            AND ledger_entries.kind = 'refund'
-            AND ledger_entries.external_reference = 'order-issue:' || issues.uuid
-        ) AS ledger_only
-      FROM order_issues AS issues
-      JOIN orders ON orders.id = issues.order_id
-      LEFT JOIN businesses ON businesses.id = orders.business_id
-      LEFT JOIN order_issue_reimbursements AS reimbursement ON reimbursement.order_issue_id = issues.id
-      ${orderId === undefined ? '' : 'WHERE issues.order_id = ?'}
-    ), recent_resolutions AS (
-      SELECT id FROM support_issues
-      WHERE ? = 1 AND (
-        (resolved_at IS NOT NULL AND (
-          status IN ('credit_issued', 'rejected')
-          OR (status = 'refunded' AND (stripe_refund_id IS NOT NULL OR wallet_restored_cents > 0))
-          OR (status = 'refund_reimbursed' AND reimbursement_uuid IS NOT NULL)
-        ))
-        ${orderId === undefined ? '' : "OR status = 'refund_superseded'"}
-      )
-      ORDER BY history_at DESC, id DESC ${orderId === undefined ? 'LIMIT 20' : ''}
-    )
-    SELECT *, id IN (SELECT id FROM recent_resolutions) AS recent_resolution FROM support_issues
-    WHERE (${supportNeedsAttention} OR ${supportProcessing})
-      OR (
-        status IN ('auto_approved', 'refunded') AND resolution_type = 'refund'
-        AND stripe_refund_id IS NULL AND wallet_restored_cents = 0 AND ledger_only = 1
-      )
-      OR id IN (SELECT id FROM recent_resolutions)
-    ORDER BY recent_resolution ASC,
-      CASE status WHEN 'refund_settlement_review' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END,
-      CASE WHEN recent_resolution THEN history_at END DESC,
-      CASE WHEN recent_resolution THEN id END DESC, id ASC
-  `, [...(orderId === undefined ? [] : [orderId]), includeResolved ? 1 : 0]).execute() as Array<Record<string, unknown>>
+  const rows = await adminIssueQueue(includeResolved, orderId)
   if (!rows.length)
     return []
 

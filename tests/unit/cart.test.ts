@@ -673,6 +673,22 @@ describe('a basket kept between visits', () => {
     expect(storedCart()).toEqual(pending)
   })
 
+  test('a changed basket replaces existing lines without rewriting the other tab’s snapshot', () => {
+    const { cart, page } = build()
+    cart.addOne(PLAIN.id)
+    writeStoredCart([{ productId: PLAIN.id, quantity: 3, modifierIds: [], notes: 'Sleeve' }])
+    const source = storage.getItem(CART_KEY)
+    cart.syncFromStorage(CART_KEY + '.tab.1')
+    expect(cart.qtyOf(PLAIN.id)).toBe(1)
+    cart.syncFromStorage(CART_KEY)
+    expect(page.cart()).toMatchObject([{ productId: PLAIN.id, quantity: 3, notes: 'Sleeve' }])
+    expect(storage.getItem(CART_KEY)).toBe(source)
+    storage.removeItem(CART_KEY)
+    cart.syncFromStorage()
+    expect(page.cart()).toEqual([])
+    expect(page.quote()).toBeNull()
+  })
+
   test('a stale tab cannot submit or clear a basket while another tab is awaiting its receipt', async () => {
     const { cart, page } = build()
     const submissions: string[] = []
@@ -991,10 +1007,14 @@ describe('a basket kept between visits', () => {
     expect(page.placed()).toBeNull()
   })
 
-  test('retains the submitted placement key and exact request after losing the response', async () => {
+  test.each(['lost', 'timeout'])('retains the submitted placement key and exact request after an uncertain response (%s)', async (failure) => {
     const { page, cart } = build()
     const requests: Array<Record<string, unknown>> = []
+    const signals: Array<AbortSignal | null | undefined> = []
     ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
+      signals.push(init?.signal)
+      if (url.startsWith('/api/checkout/attempts/'))
+        return new Response(null, { status: 404 })
       if (url.endsWith('/order-times'))
         return Response.json({ data: null })
       if (url === '/api/orders/quote')
@@ -1002,13 +1022,16 @@ describe('a basket kept between visits', () => {
 
       requests.push(JSON.parse(String(init?.body)))
       if (requests.length === 1)
-        throw new Error('Connection lost')
+        throw failure === 'timeout' ? new DOMException('Deadline', 'TimeoutError') : new Error('Connection lost')
       return Response.json({ data: { orderId: 7, trackingToken: 'original-receipt' } })
     }
     cart.addOne(PLAIN.id)
     cart.setCheckout('note', 'Original instructions')
     await Bun.sleep(0)
     await cart.placeOrder()
+    expect(page.cartError()).toContain('not confirmed your order yet')
+    expect(signals.length).toBeGreaterThanOrEqual(3)
+    expect(signals.every(signal => signal instanceof AbortSignal)).toBe(true)
     const key = storedCart().placementKey
     expect(key).toBe(requests[0]!.placementKey)
     expect(storedCart().attemptPending).toBe(true)
@@ -1021,6 +1044,28 @@ describe('a basket kept between visits', () => {
     expect(requests).toEqual([requests[0], requests[0]])
     expect(page.placed()).toMatchObject({ orderId: 7, trackingToken: 'original-receipt' })
     expect(storedCart()).toBe(null)
+  })
+
+  test('an order whose reply was lost can be confirmed from the same tab with no second submission', async () => {
+    const { page, cart } = build()
+    let posts = 0
+    ;(globalThis as any).fetch = async (url: string) => {
+      if (url.endsWith('/order-times'))
+        return Response.json({ data: null })
+      if (url === '/api/orders/quote')
+        return Response.json({ data: { totalCents: 600 } })
+      if (url.startsWith('/api/checkout/attempts/'))
+        return Response.json({ data: { state: 'succeeded', receipt: { orderId: 11, trackingToken: 'found' } } })
+      posts++
+      throw new TypeError('Response lost')
+    }
+    cart.addOne(PLAIN.id)
+    await Bun.sleep(0)
+    await cart.placeOrder()
+    expect(page.checkout().attemptPending).toBe(true)
+    await cart.placeOrder()
+    expect(page.placed()).toMatchObject({ orderId: 11, trackingToken: 'found' })
+    expect(posts).toBe(1)
   })
 
   test('recovers an unanswered placement after reload without submitting or repricing the order', async () => {
@@ -1046,6 +1091,26 @@ describe('a basket kept between visits', () => {
     expect(storedCart()).toBe(null)
     expect(requests).not.toContain('/api/orders')
     expect(requests).not.toContain('/api/orders/quote')
+  })
+
+  test('a damaged basket and offline menu cannot hide a confirmed receipt', async () => {
+    const placementKey = crypto.randomUUID()
+    const { cart, page } = build()
+    storage.setItem(CART_KEY, JSON.stringify({ placementKey, attemptPending: true, lines: [null] }))
+    const requests: string[] = []
+    ;(globalThis as any).fetch = async (url: string) => {
+      requests.push(url)
+      if (url === `/api/checkout/attempts/${placementKey}`)
+        return Response.json({ data: { state: 'payment_intent_created', receipt: { orderId: 12, trackingToken: 'recovered', currency: 'eur' } } })
+      return new Response(null, { status: 503 })
+    }
+
+    await cart.load()
+    expect(requests[0]).toBe(`/api/checkout/attempts/${placementKey}`)
+    expect(requests).not.toContain('/api/orders')
+    expect(page.placed()).toMatchObject({ orderId: 12, trackingToken: 'recovered', currency: 'eur' })
+    expect(page.cartOpen()).toBe(true)
+    expect(storedCart()).toBeNull()
   })
 
   test('a missing receipt restores the scheduled delivery without storing the address or quoting pickup', async () => {
@@ -1490,6 +1555,24 @@ describe('walking the checkout', () => {
     expect(sent.at(-1)!.body.dropoffOption).toBeUndefined()
   })
 
+  test.each([false, true])('the selected delivery policy and a cleared gift phone reach quote and placement (zero tip %s)', async (zeroTipWhenMatched) => {
+    const { page, cart, sent } = shop()
+    page.menu.set({ ...page.menu(), passConfig: { autonomousDeliveryEnabled: true, zeroTipWhenMatched } })
+    page.checkout.set({ ...page.checkout(), fulfilment: 'delivery', address: { id: 5 }, phone: '5550123' })
+    cart.addOne(PLAIN.id)
+    cart.openSheet('gift')
+    cart.setDraft('draftPhone', '')
+    cart.saveSheet()
+    cart.toggleAutonomousDelivery()
+    cart.setTip(400)
+    await settle()
+    const fields = { autonomousDelivery: true, contactPhone: '', tipCents: zeroTipWhenMatched ? 0 : 400 }
+    expect(sent.at(-1)).toMatchObject({ url: '/api/orders/quote', body: fields })
+    expect(page.checkout().tipCents).toBe(fields.tipCents)
+    await cart.placeOrder()
+    expect(sent.at(-1)).toMatchObject({ url: '/api/orders', body: fields })
+  })
+
   test('what the courier is told travels with the quote and the order', async () => {
     const { page, cart, sent } = shop()
 
@@ -1601,6 +1684,8 @@ describe('walking the checkout', () => {
       { orderId: 7, trackingToken: 'confirmed' },
     ]
     ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/checkout/attempts/'))
+        return new Response(null, { status: 404 })
       if (url === '/api/orders') {
         keys.push(JSON.parse(String(init?.body)).placementKey)
         return Response.json({ data: { ...receipts.shift(), fulfilment: 'delivery' } })
@@ -1630,6 +1715,7 @@ describe('walking the checkout', () => {
 
     await cart.placeOrder()
     expect(keys[0]).toBeTruthy()
+    await settle()
     expect(keys).toEqual(Array(4).fill(keys[0]))
     expect(uploads).toEqual(['/api/orders/track/confirmed/photos'])
     expect(page.doorPhotos()).toEqual([])
@@ -1708,6 +1794,8 @@ describe('walking the checkout', () => {
 
       refuse = 1
       await handlers.placeOrder()
+      expect(page.placed()).toMatchObject({ orderId: 9, photosSending: true })
+      await settle()
 
       expect(sent.at(-1)!.url).toBe('/api/orders')
       expect(uploads).toEqual([
@@ -1715,7 +1803,11 @@ describe('walking the checkout', () => {
         { url: '/api/orders/track/receipt-9/photos', kind: 'instruction' },
       ])
       // The order stands, the receipt says one did not go, and nothing is kept for a next order.
-      expect(page.placed()).toMatchObject({ orderId: 9, photosUnsent: 1 })
+      expect(page.placed()).toMatchObject({ orderId: 9, photosUnsent: 1, photosSending: false })
+      await handlers.retryDoorPhotos()
+      expect(page.placed()).toMatchObject({ orderId: 9, photosUnsent: 0, photosSending: false })
+      expect(uploads).toHaveLength(3)
+      expect(sent.filter(entry => entry.url === '/api/orders')).toHaveLength(1)
       expect(page.doorPhotos()).toEqual([])
       expect(urls.revoked).toBe(urls.made)
     }

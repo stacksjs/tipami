@@ -60,3 +60,59 @@ function isTrackingPosition(value: unknown): value is TrackingPosition {
   return 'courier' in event && 'roadLeg' in event && 'arrival' in event && typeof event.nearby === 'boolean'
     && (event.courier === null || typeof event.courier === 'object')
 }
+
+/** One pending fix per snapshot read. A replay cannot renew the expiry clock or undo a hidden position. */
+export function createTrackingPositionBuffer() {
+  let pending: TrackingPosition | undefined
+  let receivedAt = 0
+  return {
+    push(event: unknown, now = Date.now()): boolean {
+      if (!isTrackingPosition(event))
+        return false
+      const next = event.courier
+      const prior = pending?.courier
+      if (pending && next?.lastPingAt && prior?.assignment === next.assignment) {
+        if (!prior?.lastPingAt || Date.parse(next.lastPingAt) <= Date.parse(prior.lastPingAt))
+          return true
+      }
+      pending = event
+      receivedAt = now
+      return true
+    },
+    take(now = Date.now()): TrackingPosition | null | undefined {
+      const event = pending
+      pending = undefined
+      if (!event?.courier?.lastPingAt)
+        return event
+      const remaining = event.courier.positionValidForMs - Math.max(0, now - receivedAt)
+      if (!(remaining > 0))
+        return null
+      return { ...event, courier: { ...event.courier, positionValidForMs: remaining } }
+    },
+    clear() {
+      pending = undefined
+    },
+  }
+}
+
+/** Bound both the request and its response body, even if a host ignores fetch cancellation. */
+export async function readTrackingBeforeDeadline<T>(
+  page: AbortSignal,
+  read: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = 12_000,
+): Promise<T> {
+  page.throwIfAborted()
+  const deadline = new AbortController()
+  const signal = AbortSignal.any([page, deadline.signal])
+  const timer = setTimeout(() => deadline.abort(), timeoutMs)
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      signal.onabort = () => reject(signal.reason)
+      read(signal).then(resolve, reject)
+    })
+  }
+  finally {
+    clearTimeout(timer)
+    signal.onabort = null
+  }
+}

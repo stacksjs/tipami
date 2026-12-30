@@ -76,7 +76,7 @@ import { say } from '../functions/i18n'
 import { clockLabel } from '../../app/Shared/order-time'
 import { apiGet, send } from '../functions/session'
 import { lineKeys } from '../lib/line-keys'
-import { photoSource, uploadPhoto } from '../lib/order-photos'
+import { createPhotoSources, uploadPhoto } from '../lib/order-photos'
 
 const courierId = useReactiveProp('courierId', 0)
 const stop = useReactiveProp<CourierRun | null>('stop', null)
@@ -106,16 +106,18 @@ function patchThread(fields: Partial<ThreadView>) {
   thread.set({ ...thread(), ...fields })
 }
 
+const photoCache = createPhotoSources()
 let proofVersion = 0
 
 effect(() => {
   const url = serving() ? stop()?.proofPhoto ?? '' : ''
   const version = ++proofVersion
   if (!url) {
+    photoCache.dispose()
     proof.set('')
     return
   }
-  void photoSource(url).then((source) => {
+  void photoCache.photoSource(url).then((source) => {
     if (version === proofVersion)
       proof.set(source)
   })
@@ -271,6 +273,7 @@ effect(() => {
 
 onDestroy(() => {
   proofVersion += 1
+  photoCache.dispose()
   loadVersion += 1
 })
 </script>

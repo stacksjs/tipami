@@ -1,6 +1,7 @@
 import type { PlaceOrderInput } from './place'
 import { receiptRowKey } from './receipt-rows'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
+import { buyerOrderBusinesses, orderBusinessDetails, pendingOrderPayment, trackingStops } from '../../Queries/Order/api'
 import { NO_CHANGES, trackingChangesFor } from './adjustments'
 import { arrivalWindow } from './arrival-window'
 import { cancellationRefundTenders } from './cancel'
@@ -19,10 +20,8 @@ import { t } from '../Locale/translate'
 import { visualFor } from '../Business/identity'
 import { hidesAddress, publicCoordinates, publicLocation } from '../Business/privacy'
 import { livePositionMaxAge } from '../Courier/pings'
-import { currentRetry, retryRoundExhausted } from '../Delivery/issues'
 import { coordinates, requestRoadRoute, roadEngine, sameRoadLeg } from '../Delivery/road-routing'
 import { resumableOrderPayments } from '../Payment/checkout'
-import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { reviewPathFor } from '../Review/link'
 import { orderIsRateable, ratePathFor } from '../Review/order-rating'
 import { customerIdsForBuyer } from '../Visitor/identity'
@@ -248,55 +247,7 @@ export async function trackRoadRoute(token: string) {
  * ping sends (`trackingPosition`), so both apply the same privacy rule.
  */
 async function deliveryProgress(order: Record<string, unknown>) {
-  const stops = await db.unsafe(`
-    SELECT stop.id, stop.latitude AS stop_latitude, stop.longitude AS stop_longitude,
-      stop.delivery_route_id, stop.type, stop.status, stop.eta_at, stop.arrived_at, stop.notified_nearby_at,
-      delivery.status AS route_status, delivery.started_at AS route_started_at, delivery.vehicle_type, markets.slug AS market_slug,
-      businesses.type AS business_type,
-      courier.name AS courier_name, courier.latitude,
-      courier.longitude, courier.heading, courier.last_ping_at, retry.id AS retry_id, release.id AS release_id,
-      EXISTS (
-        SELECT 1 FROM courier_pings AS ping
-        WHERE ping.courier_id = courier.id AND ping.recorded_at = courier.last_ping_at AND ping.delivery_route_id = delivery.id
-      ) AS position_on_route,
-      (retry.id IS NOT NULL AND ${retryRoundExhausted}) AS retry_exhausted
-    FROM delivery_stops AS stop
-    JOIN orders ON orders.id = stop.order_id
-    LEFT JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    LEFT JOIN delivery_routes AS delivery ON delivery.id = stop.delivery_route_id
-    LEFT JOIN delivery_assignment_releases AS release ON release.delivery_stop_id = stop.id
-    LEFT JOIN delivery_retries AS retry ON retry.delivery_stop_id = stop.id AND ${currentRetry}
-    LEFT JOIN couriers AS courier ON courier.id = delivery.courier_id
-      AND delivery.status IN ('planned', 'active')
-      AND stop.status IN ('pending', 'en_route', 'arrived')
-    WHERE stop.order_id = ?
-    ORDER BY stop.delivery_route_id DESC, stop.sequence, stop.id
-  `, [Number(order.id)]).execute() as Array<{
-    id: number
-    stop_latitude: number | null
-    stop_longitude: number | null
-    delivery_route_id: number | null
-    type: 'pickup' | 'dropoff'
-    status: string
-    eta_at: unknown
-    arrived_at: unknown
-    notified_nearby_at: unknown
-    route_status: string | null
-    route_started_at: string | null
-    position_on_route: number
-    market_slug: string | null
-    business_type: string | null
-    vehicle_type: string | null
-    courier_name: string | null
-    latitude: number | null
-    longitude: number | null
-    heading: number | null
-    last_ping_at: unknown
-    retry_id: number | null
-    release_id: number | null
-    retry_exhausted: number | null
-  }>
+  const stops = await trackingStops(Number(order.id))
 
   const latestStops = stops.filter(stop => stop.delivery_route_id === stops[0]?.delivery_route_id)
   const closed = order.status === 'CANCELLED' || order.status === 'REFUNDED'
@@ -386,7 +337,7 @@ export async function trackingPosition(orderId: number): Promise<TrackingPositio
 }
 
 async function awaitingPayment(orderId: number): Promise<boolean> {
-  const rows = await db.unsafe(`SELECT 1 FROM orders WHERE orders.id = ? AND orders.status = 'PENDING' AND (${unconfirmedOrderPayment})`, [orderId]).execute() as unknown[]
+  const rows = await pendingOrderPayment(orderId)
   return rows.length > 0
 }
 
@@ -489,14 +440,7 @@ async function readTrackedOrder(token: string) {
 
 /** The business an order was placed at, with its market's time zone. */
 async function trackedOrderBusiness(orderId: number): Promise<Record<string, unknown> | undefined> {
-  const [business] = await db.unsafe(`
-    SELECT businesses.name, businesses.slug, businesses.type, businesses.address, businesses.city,
-      businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    WHERE orders.id = ?
-  `, [orderId]).execute() as Array<Record<string, unknown>>
+  const [business] = await orderBusinessDetails(orderId)
   return business
 }
 
@@ -586,16 +530,19 @@ export async function updateTrackedDelivery(token: string, buyer: { visitorToken
 }
 
 /** Orders placed as a guest on this browser or linked to the signed-in buyer. */
-export async function ordersForBuyer(visitorToken: unknown, userId: number | null, limit = 100) {
+export async function ordersForBuyer(visitorToken: unknown, userId: number | null, limit = 100, filter: { before?: number, orderId?: number } = {}) {
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
 
   if (customerIds.length === 0)
     return []
 
-  const safeLimit = Math.max(1, Math.min(200, Math.round(limit)))
-  const rows = await db.selectFrom('orders')
-    .where('customer_id', 'in', customerIds)
-    .orderBy('id', 'desc')
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(200, Math.round(limit))) : 100
+  let query = db.selectFrom('orders').where('customer_id', 'in', customerIds)
+  if (filter.before !== undefined)
+    query = query.where('id', '<', filter.before)
+  if (filter.orderId !== undefined)
+    query = query.where('id', '=', filter.orderId)
+  const rows = await query.orderBy('id', 'desc')
     .limit(safeLimit)
     .selectAll()
     .execute() as Array<Record<string, unknown>>
@@ -605,18 +552,11 @@ export async function ordersForBuyer(visitorToken: unknown, userId: number | nul
 
   const orderIds = rows.map(row => Number(row.id))
   const ratedOrderIds = rows.filter(row => Boolean(row.rated_at)).map(row => Number(row.id))
-  const placeholders = orderIds.map(() => '?').join(',')
 
   const [boxes, rawOrderBusinesses, rawOrderItems, rawReviews] = await Promise.all([
     db.selectFrom('csa_boxes').where('order_id', 'in', orderIds)
       .select(['order_id', 'plan_name', 'packing_date']).execute(),
-    db.unsafe(`
-      SELECT orders.id AS order_id, businesses.name, businesses.slug, businesses.type, businesses.cuisine, businesses.is_partner, markets.timezone
-      FROM orders
-      JOIN businesses ON businesses.id = orders.business_id
-      LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-      WHERE orders.id IN (${placeholders})
-    `, orderIds).execute() as unknown as Promise<Array<Record<string, unknown>>>,
+    buyerOrderBusinesses(orderIds, new Date().toISOString()),
     db.selectFrom('order_items')
       .leftJoin('products', 'products.id', '=', 'order_items.product_id')
       .where('order_items.order_id', 'in', orderIds)
@@ -677,7 +617,7 @@ export async function ordersForBuyer(visitorToken: unknown, userId: number | nul
       canQuickRate: canRate,
       ratedStars,
       itemCount,
-      canReorder: !csaBox && Number(business?.is_partner ?? 0) === 1 && items.length > 0,
+      canReorder: !csaBox && Number(business?.can_reorder) === 1 && items.length > 0,
       items: csaBox ? [csaBox.plan_name] : names,
       csaBox: csaBox ? { planName: csaBox.plan_name, packingDate: csaBox.packing_date } : null,
       placedAt: row.created_at ?? null,

@@ -8,7 +8,6 @@ import { isDestinationChargePlan, orderConnectPayment } from '../Payment/order-c
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { MAX_TIP_CENTS, TIP_WINDOW_MS } from './adjustment-limits'
 
-
 /**
  * The order a change is about, as the change code sees it: who may change it,
  * how it was paid, and which changes are still possible. See adjustments.ts.
@@ -141,12 +140,11 @@ async function subjectFor(order: Record<string, unknown>): Promise<Subject | nul
   const market = await db.selectFrom('markets').where('id', '=', Number(order.market_id ?? business.market_id)).selectAll()
     .executeTakeFirst() as Record<string, unknown> | undefined
 
-  const stops = await db.unsafe(`
-    SELECT stop.type, stop.status, delivery.status AS route_status
-    FROM delivery_stops AS stop
-    LEFT JOIN delivery_routes AS delivery ON delivery.id = stop.delivery_route_id
-    WHERE stop.order_id = ?
-  `, [orderId]).execute() as Array<{ type: string, status: string, route_status: string | null }>
+  const stops = await db.selectFrom('delivery_stops')
+    .leftJoin('delivery_routes', 'delivery_routes.id', '=', 'delivery_stops.delivery_route_id')
+    .where('delivery_stops.order_id', '=', orderId)
+    .select(['delivery_stops.type', 'delivery_stops.status', 'delivery_routes.status as route_status'])
+    .execute() as Array<{ type: string, status: string, route_status: string | null }>
   const offer = await db.selectFrom('delivery_offers').where('order_id', '=', orderId).where('status', '=', 'pending')
     .select(['id']).executeTakeFirst()
   const share = await db.selectFrom('csa_boxes').where('order_id', '=', orderId).select(['id']).executeTakeFirst()

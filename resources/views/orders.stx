@@ -298,6 +298,13 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
             actionHref="{{ ordersPrefix }}/discover?partners=1"
           />
         </div>
+
+        <div :if="nextCursor() && (primaryTab() === 'reorder' || orderTab() !== 'rescue')" x-cloak class="mt-6 text-center">
+          <p :if="olderFailed()" role="alert" class="mb-2 web-text-ink-soft">{{ t('purchase_history.older_failed') }}</p>
+          <button type="button" class="storefront-secondary" :disabled="loadingOlder()" @click="load(true)">
+            {{ t('purchase_history.older') }}
+          </button>
+        </div>
       </div>
 
       <Drawer title="{{ paymentDrawerTitle }}" :open="paymentOpen()" @close="closePayment()" size="xl" panelStyle="background: var(--paper-raised); color: var(--ink)" backdropClass="bg-black/40">
@@ -327,6 +334,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       useEventListener(ACCOUNT_CHANGED, () => {
         signedIn.set(Boolean(authToken()))
         closePayment()
+        returningOrderId = null
         orders.set([])
         reservations.set([])
         tableBookings.set([])
@@ -352,6 +360,9 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       const orderQuery = state('')
       const loading = state(true)
       const failed = state(false)
+      const nextCursor = state<string | null>(null)
+      const loadingOlder = state(false)
+      const olderFailed = state(false)
       const reorderingId = state<number | null>(null)
       const ratingId = state<number | null>(null)
       const cancellingBookingId = state<number | null>(null)
@@ -548,50 +559,73 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         }
       }
 
-      async function load() {
+      function historyOrder(order: BuyerOrder): HistoryOrder {
+        return {
+          ...order,
+          detailsPath: order.trackingToken ? `/${historyLocale}/track?code=${encodeURIComponent(order.trackingToken)}` : null,
+          ratePath: order.ratePath ? `/${historyLocale}${order.ratePath}` : null,
+          placedDate: placedOrderDate(order.placedAt, order.timeZone, historyLocale),
+          scheduledFor: orderHistorySchedule(order),
+          statusLabel: orderHistoryStatus(order, historyLabel),
+          typeLabel: historyLabel('order.' + String(order.orderType ?? '').toLowerCase(), ''),
+        }
+      }
+
+      async function load(older = false) {
+        const cursor = older ? nextCursor() : null
+        if (older && (!cursor || loadingOlder() || loading()))
+          return
         const version = ++loadVersion
-        void loadBookings()
-        loading.set(true)
-        failed.set(false)
+        loadingOlder.set(older)
+        olderFailed.set(false)
+        if (!older) {
+          void loadBookings()
+          loading.set(true)
+          failed.set(false)
+          nextCursor.set(null)
+        }
 
         try {
-          const response = await apiGet('/api/orders/mine', 'no-store')
+          const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : returningOrderId ? `?orderId=${returningOrderId}` : ''
+          const response = await apiGet('/api/orders/mine' + query, 'no-store')
           if (version !== loadVersion)
             return
-
           signedIn.set(Boolean(authToken()))
+          if (!response.ok)
+            throw new Error('Order history is unavailable')
 
-          if (!response.ok) {
-            failed.set(true)
-            return
-          }
-
-          const { data, surplusReservations }: { data: BuyerOrder[], surplusReservations?: SurplusReservationView[] } = await response.json()
+          const page: {
+            data: BuyerOrder[]
+            next_cursor?: string | null
+            surplusReservations?: SurplusReservationView[]
+            returningOrder?: BuyerOrder | null
+          } = await response.json()
           if (version !== loadVersion)
             return
-          const history = data.map(order => ({
-            ...order,
-            detailsPath: order.trackingToken ? `/${historyLocale}/track?code=${encodeURIComponent(order.trackingToken)}` : null,
-            ratePath: order.ratePath ? `/${historyLocale}${order.ratePath}` : null,
-            placedDate: placedOrderDate(order.placedAt, order.timeZone, historyLocale),
-            scheduledFor: orderHistorySchedule(order),
-            statusLabel: orderHistoryStatus(order, historyLabel),
-            typeLabel: historyLabel('order.' + String(order.orderType ?? '').toLowerCase(), ''),
-          }))
-          orders.set(history)
-          reservations.set(Array.isArray(surplusReservations) ? surplusReservations : [])
-          const returning = history.find(order => order.id === returningOrderId && order.canPay)
-          returningOrderId = null
-          if (returning)
-            openPayment(returning)
+          const history = page.data.map(historyOrder)
+          orders.set(older ? [...orders(), ...history] : history)
+          nextCursor.set(page.next_cursor ?? null)
+          if (!older) {
+            reservations.set(page.surplusReservations ?? [])
+            const returning = page.returningOrder
+            if (returning && returning.id === returningOrderId && returning.canPay)
+              openPayment(historyOrder(returning))
+            returningOrderId = null
+          }
         }
         catch {
-          if (version === loadVersion)
-            failed.set(true)
+          if (version === loadVersion) {
+            if (older)
+              olderFailed.set(true)
+            else
+              failed.set(true)
+          }
         }
         finally {
-          if (version === loadVersion)
+          if (version === loadVersion) {
+            loadingOlder.set(false)
             loading.set(false)
+          }
         }
       }
 

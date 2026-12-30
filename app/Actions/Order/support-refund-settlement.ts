@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { refundSettlementReview, reimbursedIssueDetails } from '../../Queries/Order/support-refund-settlement'
 import type { FailedDestinationRefundSettlement, SupportConnectProvider } from '../Payment/connect-support-refund'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
@@ -133,18 +134,7 @@ export async function readSupportRefundSettlement(
   connectProvider = stripeConnectProvider,
   loadWalletProvider: () => Promise<Omit<WalletReversalProvider, 'reverse'> | null> = stripeWalletTransfers,
 ): Promise<SupportRefundSettlement | null> {
-  const [issue] = await db.unsafe(`
-    SELECT issue.uuid, issue.order_id, issue.stripe_refund_id, issue.approved_cents, issue.tax_refund_cents, issue.fault_party,
-      orders.uuid AS order_uuid, orders.currency, orders.business_id,
-      COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-        WHERE restoration.order_issue_id = issue.id), 0) AS wallet_cents
-    FROM order_issues AS issue
-    JOIN orders ON orders.id = issue.order_id
-    WHERE issue.id = ? AND issue.status = 'refund_settlement_review' AND issue.resolution_type = 'refund'
-  `, [id]).execute() as Array<{
-    uuid: string, order_id: number, stripe_refund_id: string | null, approved_cents: number, order_uuid: string,
-    tax_refund_cents: number, fault_party: string, business_id: number, currency: string, wallet_cents: number,
-  }>
+  const [issue] = await refundSettlementReview(id)
   if (!issue?.stripe_refund_id)
     return null
 
@@ -224,21 +214,7 @@ export async function readSupportRefundSettlement(
 }
 
 export async function reimbursementsForOrder(orderId: number): Promise<OrderReimbursementRow[]> {
-  const rows = await db.unsafe(`
-    SELECT reimbursement.order_issue_id, issue.uuid AS issue_uuid, reimbursement.original_stripe_refund_id,
-      reimbursement.method, reimbursement.amount_cents, reimbursement.currency
-    FROM order_issue_reimbursements AS reimbursement
-    JOIN order_issues AS issue ON issue.id = reimbursement.order_issue_id
-    WHERE reimbursement.order_id = ? AND issue.order_id = ? AND issue.status = 'refund_reimbursed'
-    ORDER BY reimbursement.id ASC
-  `, [orderId, orderId]).execute() as Array<{
-    order_issue_id: number
-    issue_uuid: string
-    original_stripe_refund_id: string
-    method: string
-    amount_cents: number
-    currency: string
-  }>
+  const rows = await reimbursedIssueDetails(orderId)
   return rows.map(row => ({
     orderIssueId: Number(row.order_issue_id),
     issueUuid: String(row.issue_uuid),
@@ -309,29 +285,7 @@ export async function resolveSupportRefundSettlement(
     return { ok: false, status: 409, code: 'connect_unverified', reason: 'Verify the Stripe Connect transfer and fee reversals before clearing review.' }
 
   const saved = await db.transaction(async (): Promise<ResolveSupportRefundResult & { orderId?: number }> => {
-    const [issue] = await db.unsafe(`
-      SELECT issue.id, issue.uuid, issue.order_id, issue.customer_id, issue.stripe_refund_id,
-        issue.approved_cents, issue.tax_refund_cents, issue.fault_party,
-        orders.business_id, orders.currency,
-        COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-          WHERE restoration.order_issue_id = issue.id), 0) AS wallet_cents
-      FROM order_issues AS issue
-      JOIN orders ON orders.id = issue.order_id
-      WHERE issue.id = ? AND issue.status = 'refund_settlement_review' AND issue.resolution_type = 'refund'
-      LIMIT 1
-    `, [id]).execute() as Array<{
-      id: number
-      uuid: string
-      order_id: number
-      customer_id: number
-      stripe_refund_id: string | null
-      approved_cents: number
-      tax_refund_cents: number
-      fault_party: string
-      business_id: number
-      currency: string
-      wallet_cents: number
-    }>
+    const [issue] = await refundSettlementReview(id)
     if (!issue?.stripe_refund_id)
       return { ok: false, status: 404, code: 'not_found', reason: 'This support refund is no longer under settlement review.' }
 

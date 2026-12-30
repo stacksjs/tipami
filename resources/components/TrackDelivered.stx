@@ -78,7 +78,7 @@ import { clockLabel } from '../../app/Shared/order-time'
 import { localPath } from '../functions/local-path'
 import { send } from '../functions/session'
 import { dropoffMap } from '../lib/dropoff-map'
-import { photoSource } from '../lib/order-photos'
+import { createPhotoSources } from '../lib/order-photos'
 
 const code = useReactiveProp('code', '')
 type TrackingSnapshot = Awaited<ReturnType<typeof trackOrder>>
@@ -105,16 +105,18 @@ const savingGuide = state(false)
 const guideError = state('')
 const doorMap = useRef<HTMLElement>('doorMap')
 let map: ReturnType<typeof dropoffMap> = null
+const photoCache = createPhotoSources()
 let proofVersion = 0
 
 effect(() => {
   const version = ++proofVersion
   const url = visible() ? photos().dropoff?.url : ''
   if (!url) {
+    photoCache.dispose()
     proof.set('')
     return
   }
-  void photoSource(url).then((source) => {
+  void photoCache.photoSource(url).then((source) => {
     if (version === proofVersion)
       proof.set(source)
   })
@@ -136,6 +138,7 @@ effect(() => {
 
 onDestroy(() => {
   proofVersion += 1
+  photoCache.dispose()
   map?.dispose()
   map = null
 })

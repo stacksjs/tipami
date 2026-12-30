@@ -338,7 +338,7 @@ defineClientPayload({ supportHref })
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'
       import { trackingCodeFrom } from '../lib/tracking-code'
-      import { applyTrackingPosition } from '../lib/tracking-position'
+      import { applyTrackingPosition, createTrackingPositionBuffer, readTrackingBeforeDeadline } from '../lib/tracking-position'
 
       /*
        * The words this script writes, in the language the server served.
@@ -368,6 +368,7 @@ defineClientPayload({ supportHref })
 
       let trackingMap: ReturnType<typeof setupTrackingMap> = null
       const trackingRequest = new AbortController()
+      const pendingPosition = createTrackingPositionBuffer()
 
       const isPickup = derived(() => order()?.orderType === 'PICKUP')
       const isDineIn = derived(() => order()?.orderType === 'DINE_IN')
@@ -480,6 +481,7 @@ defineClientPayload({ supportHref })
       }
 
       function closeTrackingStream() {
+        pendingPosition.clear()
         stream?.close()
         stream = null
         connected = false
@@ -523,6 +525,8 @@ defineClientPayload({ supportHref })
       let buyerVersion = 0
       useEventListener(ACCOUNT_CHANGED, () => {
         buyerVersion++
+        closeTrackingStream()
+        updateMap(null)
         order.set(null)
         deliveryDraft.set({ ...deliveryDraft(), open: false, saving: false })
         loading.set(true)
@@ -554,7 +558,10 @@ defineClientPayload({ supportHref })
         try {
           // With the buyer's own tokens: the order's owner is also shown, and
           // may correct, what they told the courier.
-          const response = await apiGet(`/api/orders/track/${encodeURIComponent(code())}`, 'no-store', trackingRequest.signal)
+          const { response, payload } = await readTrackingBeforeDeadline(trackingRequest.signal, async (signal) => {
+            const response = await apiGet(`/api/orders/track/${encodeURIComponent(code())}`, 'no-store', signal)
+            return { response, payload: response.ok ? await response.json() : null }
+          })
           if (trackingRequest.signal.aborted || version !== buyerVersion)
             return
           if (response.status === 404) {
@@ -565,9 +572,7 @@ defineClientPayload({ supportHref })
             loading.set(false)
           }
           else if (response.ok) {
-            const { data } = await response.json()
-            if (trackingRequest.signal.aborted || version !== buyerVersion)
-              return
+            const { data } = payload
             order.set(data)
             unavailable.set(false)
             loading.set(false)
@@ -609,6 +614,9 @@ defineClientPayload({ supportHref })
         if (trackingRequest.signal.aborted || version !== buyerVersion)
           return
         failedReads = failed ? failedReads + 1 : 0
+        const pending = pendingPosition.take()
+        if (pending !== undefined && order() && !finished(order()) && !applyCourier(pending))
+          refreshQueued = true
         const data = order()
         if (failed && !data) {
           unavailable.set(true)
@@ -673,19 +681,26 @@ defineClientPayload({ supportHref })
       // without reading the whole order. Anything the event cannot express
       // (a new courier, a reply that is not a position) reads it instead.
       function moveCourier(event: unknown) {
-        const current = order()
-        if (refreshing() || !current)
-          return
-        const next = applyTrackingPosition(current, event)
-        if (!next) {
-          refreshTracking()
+        if (refreshing()) {
+          if (!pendingPosition.push(event))
+            refreshQueued = true
           return
         }
-        if (next === current)
-          return
-        order.set(next)
-        showActivity(next)
-        updateMap(next)
+        if (!applyCourier(event))
+          refreshTracking()
+      }
+
+      function applyCourier(event: unknown): boolean {
+        const current = order()
+        const next = applyTrackingPosition(current, event)
+        if (!next)
+          return false
+        if (next !== current) {
+          order.set(next)
+          showActivity(next)
+          updateMap(next)
+        }
+        return true
       }
 
       function updateMap(data: TrackingSnapshot) {

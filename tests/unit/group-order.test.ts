@@ -373,6 +373,23 @@ describe('checking a group out', () => {
     return { ...shop, code }
   }
 
+  test('BOGO pairs stay on one configured line for one diner, and member offers require a pass', async () => {
+    const { businessId, sized, regular, large } = seedShop()
+    const { code } = await start()
+    const offer = (memberExclusive: boolean) => {
+      const features = { itemOffers: { [sized]: { kind: 'bogo', memberExclusive } } }
+      database.connection().query('UPDATE businesses SET features_json = ? WHERE id = ?').run(JSON.stringify(features), businessId)
+    }
+    offer(false)
+    await put(code, HOST, 'Chris', [{ productId: sized, quantity: 1, modifierIds: [regular] }])
+    await put(code, ANA, 'Ana', [{ productId: sized, quantity: 1, modifierIds: [large] }])
+    expect(await previewOrder(checkout(code))).toMatchObject({ ok: true, pricing: { itemDealsDiscountCents: 0 } })
+    await put(code, ANA, 'Ana', [{ productId: sized, quantity: 2, modifierIds: [large] }])
+    expect(await previewOrder(checkout(code))).toMatchObject({ ok: true, pricing: { itemDealsDiscountCents: 1700 } })
+    offer(true)
+    expect(await previewOrder(checkout(code))).toMatchObject({ ok: true, pricing: { itemDealsDiscountCents: 0 } })
+  })
+
   test('allocates inclusive VAT once and gives a dish discount to the diner who chose it', async () => {
     const { code, businessId, marketId, sized } = await filled()
     database.connection().query("UPDATE markets SET currency = 'eur', tax_mode = 'inclusive', default_tax_rate = 19 WHERE id = ?").run(marketId)
@@ -464,6 +481,41 @@ describe('checking a group out', () => {
     expect((await runMarketplaceHousekeeping(new Date(cutoff - 1))).expiredGroupOrders).toBe(0)
     expect((await runMarketplaceHousekeeping(new Date(cutoff + 1))).expiredGroupOrders).toBe(1)
     expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { status: 'cancelled', share: { status: 'cancelled' } } })
+  })
+
+  test('an abandoned split cancels an uncaptured intent exactly once without refunding it', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares.find(s => s.memberName === 'Ana')!
+    const group = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
+    const intent = {
+      id: 'pi_uncaptured', status: 'requires_payment_method', livemode: false,
+      amount: share.amountCents, currency: share.currency, amount_received: 0, latest_charge: null,
+      metadata: { groupOrderId: String(group.id), groupShareUuid: share.uuid },
+    }
+    const prepared = await prepareGroupCard(code, share.uuid, ANA, async () => ({
+      ...intent, amountReceived: 0, clientSecret: 'private',
+    }))
+    expect(prepared.state).toBe('ready')
+    database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
+    expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(1)
+
+    const cancelled: string[] = []
+    const cards = {
+      retrieve: async () => intent,
+      cancel: async (id: string) => {
+        cancelled.push(id)
+        return { ...intent, status: 'canceled' }
+      },
+      list: async () => [],
+      refund: async () => { throw new Error('No captured money to refund') },
+    }
+    expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 1, refunded: 0, unresolved: 0 })
+    expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 0, refunded: 0, unresolved: 0 })
+    expect(cancelled).toEqual([intent.id])
+    expect(await unplacedGroupPayments()).toEqual([])
   })
 
   test('housekeeping closes expired splits before returning cards, even after a missed confirmation', async () => {

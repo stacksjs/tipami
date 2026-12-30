@@ -96,13 +96,15 @@ export const ordersHref = String($props.ordersHref || '')
         <p class="text-[13.5px] web-text-ink-soft">{{ dining.priceRange }}</p>
       </div>
     </div>
-    <div class="place-about-row">
-      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-credit-card" aria-hidden="true"></i></span>
-      <div class="flex-1 min-w-0">
-        <p class="font-semibold text-[14.5px]">{{ t('dine_out.payment_options') }}</p>
-        <p class="text-[13.5px] truncate web-text-ink-soft">{{ dining.paymentOptions.join(', ') }}</p>
+    @if(dining.paymentOptions.length)
+      <div class="place-about-row">
+        <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-credit-card" aria-hidden="true"></i></span>
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-[14.5px]">{{ t('dine_out.payment_options') }}</p>
+          <p class="text-[13.5px] truncate web-text-ink-soft">{{ dining.paymentOptions.join(', ') }}</p>
+        </div>
       </div>
-    </div>
+    @endif
     <div class="place-about-row">
       <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i></span>
       <div class="flex-1 min-w-0">
@@ -110,27 +112,33 @@ export const ordersHref = String($props.ordersHref || '')
         <p class="text-[13.5px] web-text-ink-soft">{{ dining.cuisine }}</p>
       </div>
     </div>
-    <div class="place-about-row">
-      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-t-shirt" aria-hidden="true"></i></span>
-      <div class="flex-1 min-w-0">
-        <p class="font-semibold text-[14.5px]">{{ t('dine_out.dress_code') }}</p>
-        <p class="text-[13.5px] web-text-ink-soft">{{ dining.dressCode }}</p>
+    @if(dining.dressCode)
+      <div class="place-about-row">
+        <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-t-shirt" aria-hidden="true"></i></span>
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-[14.5px]">{{ t('dine_out.dress_code') }}</p>
+          <p class="text-[13.5px] web-text-ink-soft">{{ dining.dressCode }}</p>
+        </div>
       </div>
-    </div>
-    <div class="place-about-row">
-      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-serving-food" aria-hidden="true"></i></span>
-      <div class="flex-1 min-w-0">
-        <p class="font-semibold text-[14.5px]">{{ t('dine_out.dining_style') }}</p>
-        <p class="text-[13.5px] web-text-ink-soft">{{ dining.diningStyle }}</p>
+    @endif
+    @if(dining.diningStyle)
+      <div class="place-about-row">
+        <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-serving-food" aria-hidden="true"></i></span>
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-[14.5px]">{{ t('dine_out.dining_style') }}</p>
+          <p class="text-[13.5px] web-text-ink-soft">{{ dining.diningStyle }}</p>
+        </div>
       </div>
-    </div>
-    <div class="place-about-row">
-      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-parking-area-circle" aria-hidden="true"></i></span>
-      <div class="flex-1 min-w-0">
-        <p class="font-semibold text-[14.5px]">{{ t('dine_out.parking') }}</p>
-        <p class="text-[13.5px] web-text-ink-soft">{{ dining.parking }}</p>
+    @endif
+    @if(dining.parking)
+      <div class="place-about-row">
+        <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-parking-area-circle" aria-hidden="true"></i></span>
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-[14.5px]">{{ t('dine_out.parking') }}</p>
+          <p class="text-[13.5px] web-text-ink-soft">{{ dining.parking }}</p>
+        </div>
       </div>
-    </div>
+    @endif
   </div>
 </section>
 

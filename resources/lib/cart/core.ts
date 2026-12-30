@@ -12,17 +12,6 @@ import { money } from '../../functions/session'
 export const PRIORITY_FEE_CENTS: number = Number(DEFAULT_PRIORITY_FEE_CENTS)
 
 
-/**
- * How long a basket is worth keeping.
- *
- * A basket is an intention to eat, and an intention has a shelf life. A
- * three-day-old one, priced off a menu that has since changed, is worse than
- * an empty one: it looks like a decision somebody made, and they did not make
- * this one. A day covers the walk home and the following morning, which is as
- * far as the intention usually survives anyway.
- */
-export const CART_MAX_AGE_MS = 24 * 60 * 60 * 1000
-
 export interface StoredBasket {
   savedAt: number
   lines: CartLine[]
@@ -118,7 +107,7 @@ export interface CheckoutState {
 }
 
 /** What the receipt shows once an order is placed: the order, where its tab is, and how it is fulfilled. */
-export type PlacedReceipt = Omit<PlacedOrder, 'ok'> & { tabUrl: string | null }
+export type PlacedReceipt = Omit<PlacedOrder, 'ok'> & { tabUrl: string | null, photosUnsent?: number, photosSending?: boolean }
 
 export interface CartSignals {
   slug: string
@@ -321,6 +310,14 @@ export function createCartCore(page: CartSignals, links: CartLinks) {
   }
 
 
+  function setMenu(menu: Menu): void {
+    page.menu.set(menu)
+    if (!menu.passConfig?.autonomousDeliveryEnabled)
+      patch(page.checkout, 'autonomousDelivery', false)
+    else if (menu.passConfig.zeroTipWhenMatched !== false && page.checkout().autonomousDelivery)
+      page.checkout.set({ ...page.checkout(), tipPercent: 0, tipCents: 0 })
+  }
+
   function setCheckout(field: keyof CheckoutState & string, value: unknown): void {
     if (field === 'addressLine' || field === 'addressCity' || field === 'addressPostalCode') {
       state.addressVersion += 1
@@ -338,7 +335,7 @@ export function createCartCore(page: CartSignals, links: CartLinks) {
   }
 
   function currency(): string {
-    return page.menu()?.business.currency ?? 'usd'
+    return page.placed()?.currency ?? page.menu()?.business.currency ?? 'usd'
   }
 
   /** A price, in the currency this business trades in. */
@@ -387,6 +384,7 @@ export function createCartCore(page: CartSignals, links: CartLinks) {
     tableOrder,
     state,
     patch,
+    setMenu,
     setCheckout,
     setConfig,
     currency,
@@ -418,6 +416,7 @@ export interface CartLinks {
   remember: (lines: CartLine[], source?: 'basket' | 'attempt') => void
   removeOne: (id: number) => void
   storedBasket: () => StoredBasket | null
+  releasePending: () => void
   // dish
   openItem: (id: number) => void
   // timing

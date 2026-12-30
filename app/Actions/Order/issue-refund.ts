@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { issueRefundForPayment, originalRefundOrder, priorOrderRefunds } from '../../Queries/Order/issue-refund'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
 import { reconcileRefundedRewards } from '../Loyalty/refunded-rewards'
@@ -12,7 +13,6 @@ import type { OrderConnectPayment } from '../Payment/order-connect'
 import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
 import { reconcileWalletSupportReversal, walletSupportAttempts } from '../Payment/wallet-support-refund'
-import { originalOrderCashCents } from './adjustment-charges'
 import { matchesOriginalOrderIntent } from './refund'
 import type { RefundIntent } from './refund'
 import { supportRefundLedgerEntries } from './support-refund-ledger'
@@ -95,18 +95,7 @@ export async function recordSupportRefundFailure(
 
   let notifiedOrderId: number | null = null
   const ok = await db.transaction(async () => {
-    const [issue] = await db.unsafe(`
-      SELECT issue.id, issue.order_id, issue.status, issue.approved_cents, issue.stripe_refund_id, payments.currency,
-        COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-          WHERE restoration.order_issue_id = issue.id), 0) AS wallet_restored_cents
-      FROM order_issues AS issue
-      JOIN payments ON payments.order_id = issue.order_id AND payments.payment_provider = 'stripe' AND payments.transaction_id = ?
-      WHERE issue.uuid = ? AND issue.resolution_type = 'refund' AND issue.status IN ('refund_processing', 'refunded')
-      LIMIT 1
-    `, [intentId, issueUuid]).execute() as Array<{
-      id: number, order_id: number, status: string, approved_cents: number, stripe_refund_id: string | null,
-      currency: string, wallet_restored_cents: number,
-    }>
+    const [issue] = await issueRefundForPayment(intentId, issueUuid, 'processed')
     if (!issue || refund.currency !== issue.currency.toLowerCase())
       return true
 
@@ -141,17 +130,7 @@ export async function recheckSupportRefundFromWebhook(
     || !Number.isSafeInteger(refund.amount) || refund.amount < 1)
     return true
 
-  const [issue] = await db.unsafe(`
-    SELECT issue.id, issue.approved_cents, payments.currency,
-      COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-        WHERE restoration.order_issue_id = issue.id), 0) AS wallet_restored_cents
-    FROM order_issues AS issue
-    JOIN payments ON payments.order_id = issue.order_id AND payments.payment_provider = 'stripe' AND payments.transaction_id = ?
-    WHERE issue.uuid = ? AND issue.resolution_type = 'refund' AND issue.status IN ('refund_review', 'refund_uncertain')
-    LIMIT 1
-  `, [intentId, issueUuid]).execute() as Array<{
-    id: number, approved_cents: number, currency: string, wallet_restored_cents: number,
-  }>
+  const [issue] = await issueRefundForPayment(intentId, issueUuid, 'review')
   if (!issue || refund.currency !== issue.currency.toLowerCase()
     || issue.approved_cents - issue.wallet_restored_cents !== refund.amount)
     return true
@@ -228,25 +207,7 @@ async function walletTenderRefund(issue: Issue, cash: number, credit: number, ap
     || await orderWalletCents(issue.order_id, true) !== credit)
     return null
 
-  const previous = await db.unsafe(`
-    SELECT issue.uuid, issue.status, issue.approved_cents, issue.stripe_refund_id,
-      reimbursement.amount_cents AS reimbursed_cents, reimbursement.original_stripe_refund_id,
-      COALESCE(SUM(restoration.amount_cents), 0) AS restored
-    FROM order_issues AS issue
-    LEFT JOIN order_wallet_restorations AS restoration ON restoration.order_issue_id = issue.id
-    LEFT JOIN order_issue_reimbursements AS reimbursement ON reimbursement.order_issue_id = issue.id
-    WHERE issue.order_id = ? AND issue.id <> ? AND issue.resolution_type = 'refund'
-      AND issue.status IN ('refunded', 'auto_approved', 'refund_reimbursed')
-    GROUP BY issue.id
-  `, [issue.order_id, issue.id]).execute() as Array<{
-    uuid: string
-    status: string
-    approved_cents: number
-    stripe_refund_id: string | null
-    reimbursed_cents: number | null
-    original_stripe_refund_id: string | null
-    restored: number
-  }>
+  const previous = await priorOrderRefunds(issue.order_id, issue.id)
   const receipts = new Map<string, number>()
   const reimbursedReceipts = new Map<string, { amount: number, issueUuid: string }>()
   let restored = 0
@@ -318,11 +279,7 @@ async function supportRefundOutcome(
   readOnly: boolean,
   loadWalletProvider: () => Promise<WalletReversalProvider | null>,
 ): Promise<Outcome> {
-  const [order] = await db.unsafe(`
-    SELECT orders.id AS order_id, orders.uuid AS order_uuid, orders.currency, orders.business_id, orders.checkout_wallet_cents,
-      ${originalOrderCashCents} AS total_amount
-    FROM orders WHERE orders.id = ?
-  `, [issue.order_id]).execute() as Array<{ order_id: number, order_uuid: string, currency: string, business_id: number | null, total_amount: number, checkout_wallet_cents: number }>
+  const [order] = await originalRefundOrder(issue.order_id)
   const approved = Number(issue.approved_cents)
   const tax = Number(issue.tax_refund_cents)
   if (!order || !Number.isSafeInteger(approved) || approved <= 0 || !Number.isSafeInteger(tax) || tax < 0 || tax > approved

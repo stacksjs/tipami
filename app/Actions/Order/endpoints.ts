@@ -1,3 +1,4 @@
+import { deserializeCursor, toCursorPaginator } from '@stacksjs/pagination'
 import { response } from '@stacksjs/router'
 import { toSvg } from 'ts-qr-codes'
 import { normalizePlacementKey } from './placement-attempt'
@@ -50,7 +51,7 @@ export async function postOrders(request: any) {
   if (!result.ok && 'promoRejection' in result && result.promoRejection === 'unknown')
     await countPromoMiss(request, visitor)
   if (!result.ok)
-    return Response.json({ message: result.reason, code: 'code' in result ? result.code : undefined }, {
+    return Response.json({ message: result.reason, code: 'code' in result ? result.code : undefined, ...('promoMinimum' in result ? result.promoMinimum : {}) }, {
       status: 'code' in result && (result.code === 'order_attempt_conflict' || result.code === 'kitchen_paused') ? 409 : 422,
       headers: privateNoStore,
     })
@@ -123,7 +124,7 @@ export async function postOrdersQuote(request: any) {
   if (!quote.ok && 'promoRejection' in quote && quote.promoRejection === 'unknown')
     await countPromoMiss(request, visitor)
   if (!quote.ok)
-    return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined }, { status: 422, headers: privateNoStore })
+    return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined, ...('promoMinimum' in quote ? quote.promoMinimum : {}) }, { status: 422, headers: privateNoStore })
 
   return Response.json({ data: quote.pricing }, { headers: privateNoStore })
 }
@@ -409,11 +410,26 @@ export async function getOrdersTrackReviewCode(request: any) {
 export async function getOrdersMine(request: any) {
   const visitor = visitorOf(request)
   const userId = await signedInUserId(request)
-  const [data, surplusReservations] = await Promise.all([
-    ordersForBuyer(visitor, userId),
-    surplusReservationsForBuyer(visitor, userId),
+  const cursor = request?.query?.cursor
+  const before = cursor === undefined ? undefined : deserializeCursor(cursor)
+  const requested = request?.query?.orderId
+  const orderId = requested === undefined ? undefined : Number(requested)
+  if ((cursor !== undefined && (typeof before !== 'number' || !Number.isSafeInteger(before) || before <= 0))
+    || (orderId !== undefined && (!Number.isSafeInteger(orderId) || orderId <= 0))) {
+    return Response.json({ message: t('purchase_history.invalid_page') }, { status: 422, headers: privateNoStore })
+  }
+
+  const perPage = 100
+  const [rows, surplusReservations, returning] = await Promise.all([
+    ordersForBuyer(visitor, userId, perPage + 1, { before: typeof before === 'number' ? before : undefined }),
+    cursor === undefined ? surplusReservationsForBuyer(visitor, userId) : undefined,
+    orderId === undefined ? undefined : ordersForBuyer(visitor, userId, 1, { orderId }),
   ])
-  return Response.json({ data, surplusReservations }, { headers: privateNoStore })
+  const data = rows.slice(0, perPage)
+  const nextCursor = rows.length > perPage ? data.at(-1)?.id : null
+  const page = toCursorPaginator({ data, meta: { perPage, nextCursor, prevCursor: null } })
+  const returningOrder = returning ? returning[0] ?? null : undefined
+  return Response.json({ ...page, surplusReservations, returningOrder }, { headers: privateNoStore })
 }
 
 export async function postOrderReorder(request: any) {

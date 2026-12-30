@@ -4,7 +4,7 @@ import { basketLineName, hasPendingPlacement } from '../../../app/Shared/commerc
 import { browserCartKey } from '../buyer-storage'
 import { say } from '../../functions/i18n'
 import type { BasketStore, CartCore, CartLinks, CheckoutState, StoredBasket } from './core'
-import { CART_MAX_AGE_MS } from './core'
+import { decodeBasket } from './snapshot'
 
 /**
  * The basket: the lines chosen, kept for a day in this browser, and counted and priced for the drawer.
@@ -50,7 +50,7 @@ export function cartBasket(core: CartCore, links: CartLinks) {
   /** Lines as a store kept them, read against the menu like a restored basket. */
   function basketFrom(stored: any[]): any[] {
     const index = itemsById()
-    return stored.map(line => [index.get(Number(line.productId)), line] as const)
+    return stored.filter(line => line?.productId).map(line => [index.get(Number(line.productId)), line] as const)
       .filter(([item]) => Boolean(item))
       .map(([item, line]) => relineFrom(item, line))
   }
@@ -133,19 +133,42 @@ export function cartBasket(core: CartCore, links: CartLinks) {
       if (!raw)
         return null
 
-      const stored = JSON.parse(raw)
-      const savedAt = Number(stored?.savedAt)
-      if (!Array.isArray(stored?.lines) || !(savedAt > 0) || (!hasPendingPlacement(stored) && Date.now() - savedAt > CART_MAX_AGE_MS)) {
+      const stored = decodeBasket(raw)
+      if (!stored)
         forget()
-        return null
-      }
-
       return stored
     }
     catch {
-      forget()
       return null
     }
+  }
+
+  /** Restore the key first. Rebuilding item lines requires a live menu, checking a receipt does not. */
+  function restorePending(): boolean {
+    const stored = storedBasket()
+    if (!stored?.placementKey || !hasPendingPlacement(stored))
+      return false
+    state.placementKey = stored.placementKey
+    patch(page.checkout, 'attemptPending', true)
+    if (search.get('openCart') === '1')
+      page.cartOpen.set(true)
+    return true
+  }
+
+  /** A refusal or 404 can arrive before menu hydration. Keep the original draft for that later pass. */
+  function releasePending(): void {
+    const stored = storedBasket()
+    if (stored?.placementKey && stored.placementKey !== state.placementKey)
+      return
+    if (stored && hasPendingPlacement(stored) && !page.cart().length && stored.lines.length) {
+      try {
+        localStorage.setItem(cartKey(), JSON.stringify({ ...stored, attemptPending: false }))
+        globalThis.dispatchEvent?.(new Event('tipami:cart-changed'))
+      }
+      catch {}
+      return
+    }
+    remember(page.cart(), 'attempt')
   }
 
   /**
@@ -200,12 +223,21 @@ export function cartBasket(core: CartCore, links: CartLinks) {
    * basket over one delisted side - throws away more than the kitchen did.
    * Whatever is left is re-quoted, so the total under it is today's.
    */
-  function restoreCart(): void {
-    if (!page.menu() || page.cart().length > 0)
+  function restoreCart(sync = false): void {
+    if (!page.menu() || (!sync && page.cart().length > 0))
       return
 
     const stored = storedBasket()
 
+    if (sync) {
+      page.cart.set([])
+      page.quote.set(null)
+      state.placementKey = null
+      page.reorderUnavailable?.set([])
+      page.checkout.set({ ...page.checkout(), orderDay: '', timeError: '', scheduledFor: '' })
+      if (!stored)
+        void refreshQuote()
+    }
     if (!stored)
       return
 
@@ -236,7 +268,13 @@ export function cartBasket(core: CartCore, links: CartLinks) {
       return
     }
 
-    editCart(lines)
+    if (sync) {
+      page.cart.set(lines)
+      void refreshQuote()
+    }
+    else {
+      editCart(lines)
+    }
     if (search.get('openCart') === '1' && lines.length > 0) {
       if (Array.isArray(stored.reorderUnavailable))
         page.reorderUnavailable?.set(stored.reorderUnavailable.filter(item => typeof item === 'string'))
@@ -442,12 +480,10 @@ export function cartBasket(core: CartCore, links: CartLinks) {
     ].filter(Boolean) as Array<{ value: CheckoutState['fulfilment'], label: string }>
   }
 
-  function syncFromStorage(): void {
-    if (state.disposed || page.checkout().placing || page.checkout().attemptPending)
+  function syncFromStorage(changedKey?: string | null): void {
+    if ((changedKey && changedKey !== cartKey()) || state.disposed || state.basketStore?.active() || page.checkout().placing || page.checkout().attemptPending)
       return
-    restoreCart()
-    if (page.cartOpen())
-      void refreshQuote()
+    restoreCart(true)
   }
 
   /* ------------------------------------------------------------- wording -- */
@@ -474,6 +510,8 @@ export function cartBasket(core: CartCore, links: CartLinks) {
     storedBasket,
     relineFrom,
     restoreCart,
+    restorePending,
+    releasePending,
     qtyOf,
     addOne,
     removeOne,

@@ -1,4 +1,5 @@
 import type { OpeningInterval, OpenState } from '../Business/hours'
+import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
 import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import { addDays, zonedTimeToUtc } from '@stacksjs/datetime'
 import { env } from '@stacksjs/env'
@@ -16,6 +17,7 @@ interface OrderSchedule {
   hours: OpeningInterval[]
   timeZone: string
   prepMinutes: number
+  pausedUntil?: string | null
   maxBookingDays?: number
 }
 
@@ -107,11 +109,13 @@ export async function orderSchedule(
   timezone: unknown,
   prep: unknown,
   maxBookingDays?: number,
+  pausedUntil?: string | null,
 ): Promise<OrderSchedule> {
   return {
     hours: (await loadHours([businessId])).get(businessId) ?? [],
     timeZone: marketTimezone(timezone),
     prepMinutes: preparationMinutes(prep),
+    pausedUntil,
     ...(maxBookingDays && maxBookingDays > BOOKING_DAYS ? { maxBookingDays } : {}),
   }
 }
@@ -134,10 +138,7 @@ export function kitchenPrepMinutes(business: { prep_time_minutes?: unknown, busy
   return preparationMinutes(preparationMinutes(business.prep_time_minutes) + bump)
 }
 
-/** `kitchenPrepMinutes` over a joined `businesses` row. */
-export const kitchenPrepMinutesSql = `
-  MIN(600, MAX(0, MIN(600, COALESCE(businesses.prep_time_minutes, 20))) + MAX(0, COALESCE(businesses.busy_prep_bump_minutes, 0)))
-`
+export { kitchenPrepMinutesSql } from '../../Queries/Order/order-times'
 
 /** Times sent by checkout are concrete UTC instants, including on a DST fold. */
 function requestedTime(value: string): Date | null {
@@ -152,9 +153,14 @@ function earliestSlot(now: Date, prepMinutes: number): number {
   )
 }
 
+function duringPause(schedule: Pick<OrderSchedule, 'pausedUntil'>, time: Date): boolean {
+  // A scheduled handoff must be strictly later than the kitchen's cutoff.
+  return Boolean(schedule.pausedUntil && time.valueOf() <= Date.parse(schedule.pausedUntil))
+}
+
 export function isOrderTimeAvailable(schedule: OrderSchedule, value: string, now: Date): boolean {
   const time = requestedTime(value)
-  if (!time || time.valueOf() % SLOT_MS !== 0 || time.valueOf() < earliestSlot(now, schedule.prepMinutes))
+  if (!time || duringPause(schedule, time) || time.valueOf() % SLOT_MS !== 0 || time.valueOf() < earliestSlot(now, schedule.prepMinutes))
     return false
 
   const bookingDays = schedule.maxBookingDays && schedule.maxBookingDays > BOOKING_DAYS ? schedule.maxBookingDays : BOOKING_DAYS
@@ -173,7 +179,9 @@ export function isOrderTimeAvailable(schedule: OrderSchedule, value: string, now
  * `openStatus` reads overnight and back-to-back shifts as one stretch, so a
  * shift that runs past midnight is not cut short at 00:00.
  */
-export function immediateOrderState(schedule: Pick<OrderSchedule, 'hours' | 'timeZone' | 'prepMinutes'>, now: Date): OpenState {
+export function immediateOrderState(schedule: Pick<OrderSchedule, 'hours' | 'timeZone' | 'prepMinutes' | 'pausedUntil'>, now: Date): OpenState {
+  if (isKitchenPaused(schedule.pausedUntil, now))
+    return 'closed'
   const status = openStatus(schedule.hours, schedule.timeZone, now)
   return status.state === 'open' && status.closesInMinutes !== undefined && status.closesInMinutes < schedule.prepMinutes
     ? 'closed'
@@ -197,7 +205,7 @@ export function availableOrderTimes(schedule: OrderSchedule, now: Date): OrderTi
   for (let time = earliestSlot(now, prepMinutes); time < end; time += SLOT_MS) {
     const instant = new Date(time)
     const clock = localTime(instant, timeZone)
-    if (openMinutesRemaining(hours, clock) === 0)
+    if (duringPause(schedule, instant) || openMinutesRemaining(hours, clock) === 0)
       continue
 
     const previous = days.at(-1)
@@ -216,14 +224,14 @@ export async function orderScheduleFor(slug: string): Promise<OrderSchedule | nu
     .where('businesses.slug', '=', slug)
     .where('businesses.deleted_at', 'is', null)
     .where('businesses.is_partner', '=', 1)
-    .select(['businesses.id', 'businesses.prep_time_minutes', 'businesses.busy_prep_bump_minutes', 'businesses.offers_pickup', 'businesses.offers_delivery', 'markets.timezone', 'markets.currency', 'markets.orders_paused'])
+    .select(['businesses.id', 'businesses.prep_time_minutes', 'businesses.busy_prep_bump_minutes', 'businesses.orders_paused_until', 'businesses.offers_pickup', 'businesses.offers_delivery', 'markets.timezone', 'markets.currency', 'markets.orders_paused'])
     .executeTakeFirst()
 
   if (!business || Number(business.orders_paused) === 1 || (!Number(business.offers_pickup) && !Number(business.offers_delivery)))
     return null
 
   const maxBookingDays = sepaAdvanceBookingEnabled(business.currency) ? ADVANCE_BOOKING_DAYS : undefined
-  return await orderSchedule(Number(business.id), business.timezone, kitchenPrepMinutes(business), maxBookingDays)
+  return await orderSchedule(Number(business.id), business.timezone, kitchenPrepMinutes(business), maxBookingDays, String(business.orders_paused_until ?? ''))
 }
 
 export async function orderTimesFor(slug: string): Promise<OrderTimes | null> {

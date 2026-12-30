@@ -1,19 +1,17 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import type { CancellationPaymentState, CancellationSource } from '../../Queries/Order/cancel'
+import { orderCancellationPayments, originalSupportDebits, returnedCancellationTenders } from '../../Queries/Order/cancel'
 import { storeJob } from '@stacksjs/queue/utils'
 import { releaseCancelledBox } from '../Csa/boxes'
 import { restoreOrderLoyaltyReward } from '../Loyalty/order-redemptions'
 import { releaseOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment } from '../Payment/order-connect'
-import type { PaymentReviewReason } from '../Payment/provider-error'
 import { balanceOrderReversals } from '../Payment/reversals'
 import { releasePromoRedemption } from './promo'
 import { publishTrackingChange } from './tracking-stream'
 
-export type CancellationPaymentState = 'none' | 'pending' | 'refunded' | 'review'
-
 export type Cancellation = { id: number, payment_state: CancellationPaymentState }
-type CancellationSource = 'delivery' | 'kitchen' | 'checkout'
 
 export async function enqueueCancellationPayment(cancellationId: number, attempt = 0, delay = 0): Promise<void> {
   await storeJob('ReconcileDeliveryCancellation', {
@@ -31,24 +29,7 @@ export async function findCancellation(column: 'order_id' | 'delivery_stop_id', 
 }
 
 export async function cancellationRefundTenders(orderId: number, cancellationId: number) {
-  const [row] = await db.unsafe(`
-    SELECT EXISTS(
-      SELECT 1 FROM order_wallet_allocations
-      WHERE order_id = ? AND captured_at IS NOT NULL AND released_at IS NOT NULL
-    ) AS wallet_restored,
-    EXISTS(
-      SELECT 1 FROM payments
-      WHERE order_id = ? AND payment_provider = 'stripe' AND status = 'refunded' AND refund_amount > 0
-      UNION ALL
-      SELECT 1 FROM order_adjustments
-      WHERE order_id = ? AND payment_reference IS NOT NULL AND status IN ('applied', 'paid')
-        AND CASE WHEN json_valid(payload) THEN
-          json_extract(payload, '$.refund.cents') > 0
-          AND json_extract(payload, '$.refund.cancellation') = ?
-          AND COALESCE(json_extract(payload, '$.refund.needsReview'), 0) = 0
-        END
-    ) AS card_refunded
-  `, [orderId, orderId, orderId, cancellationId]).execute() as Array<{ wallet_restored: number, card_refunded: number }>
+  const [row] = await returnedCancellationTenders(orderId, cancellationId)
 
   return { walletRestored: Number(row?.wallet_restored) === 1, cardRefunded: Number(row?.card_refunded) === 1 }
 }
@@ -142,11 +123,7 @@ export async function recordOrderCancellation(
   }
 
   // Confirmed support debits are already included in the full reversal.
-  const supportDebits = await db.unsafe(`
-    SELECT id, party_type, party_id, amount_cents, currency FROM ledger_entries
-    WHERE order_id = ? AND kind = 'refund'
-      AND (external_reference LIKE 'support-refund:%' OR external_reference LIKE 'support-credit:%')
-  `, [orderId]).execute() as Array<{ id: number, party_type: 'business' | 'courier' | 'platform' | 'tax', party_id: number, amount_cents: number, currency: string }>
+  const supportDebits = await originalSupportDebits(orderId)
   if (supportDebits.length) {
     await db.insertInto('ledger_entries').values(supportDebits.map(row => ({
       uuid: crypto.randomUUID(),
@@ -247,45 +224,11 @@ export async function retryCancellationPayment(cancellationId: number): Promise<
   return orderId !== null
 }
 
-type CancellationPaymentRow<State extends CancellationPaymentState> = {
-  id: number
-  orderId: number
-  businessName: string | null
-  source: CancellationSource
-  paymentState: State
-  totalCents: number
-  currency: string
-  /** Why the refund is in review, and the provider's words for it; null outside review. */
-  reviewReason: PaymentReviewReason | null
-  reviewDetail: string | null
-}
-
-const cancelledOrderRows = `
-    FROM delivery_cancellations AS cancellation
-    JOIN orders ON orders.id = cancellation.order_id
-    LEFT JOIN businesses ON businesses.id = orders.business_id
-    WHERE orders.status IN ('CANCELLED', 'REFUNDED')
-`
-
-export const openCancellationPaymentRows = `${cancelledOrderRows} AND cancellation.payment_state IN ('pending', 'review')`
-
-const cancellationPaymentFields = `
-    SELECT cancellation.id, orders.id AS orderId, businesses.name AS businessName,
-      cancellation.source, cancellation.payment_state AS paymentState,
-      cancellation.review_reason AS reviewReason, cancellation.review_detail AS reviewDetail,
-      orders.total_amount AS totalCents, lower(orders.currency) AS currency
-`
-
-export async function cancellationPayments() {
-  return await db.unsafe(`${cancellationPaymentFields} ${openCancellationPaymentRows}
-    ORDER BY CASE cancellation.payment_state WHEN 'review' THEN 0 ELSE 1 END, cancellation.id
-  `).execute() as CancellationPaymentRow<'pending' | 'review'>[]
-}
+export type { CancellationPaymentState } from '../../Queries/Order/cancel'
+export { cancellationPayments, openCancellationPaymentRows } from '../../Queries/Order/cancel'
 
 export async function cancellationPaymentForOrder(orderId: number) {
-  const [payment] = await db.unsafe(`${cancellationPaymentFields} ${cancelledOrderRows}
-    AND orders.id = ?
-  `, [orderId]).execute() as CancellationPaymentRow<CancellationPaymentState>[]
+  const [payment] = await orderCancellationPayments(orderId)
   if (!payment)
     return null
 

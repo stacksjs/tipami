@@ -24,6 +24,27 @@ function type(selector: string, value: string): void {
 describe('my orders', () => {
   const orders = (data: unknown[]) => Response.json({ data, surplusReservations: [] })
 
+  test('retrying older orders keeps the current receipts and appends the next page once', async () => {
+    let reads = 0
+    answers((url) => {
+      if (url === '/api/orders/mine')
+        return Response.json({ data: [order], next_cursor: 'older=' })
+      if (url === '/api/orders/mine?cursor=older%3D')
+        return ++reads === 1 ? down() : orders([{ ...order, id: 8, items: ['Earlier meal'] }])
+      return Response.json({ data: [] })
+    })
+    await page('orders.stx')
+    await until(() => words().includes('Cacio e Pepe'), 'latest order')
+    press(/Show older orders/)
+    await until(() => words().includes(en('purchase_history.older_failed')), 'retry prompt')
+    expect(words()).toContain('Cacio e Pepe')
+    press(/Show older orders/)
+    await until(() => words().includes('Earlier meal'), 'past order')
+    expect(words()).toContain('Cacio e Pepe')
+    expect(words()).not.toContain(en('purchase_history.older'))
+    expect(reads).toBe(2)
+  })
+
   test('bookings that could not be read are not "ordered nothing", and come back on retry', async () => {
     let bookings = down
     answers(url => url === '/api/orders/mine' ? orders([]) : url === '/api/reservations/mine' ? bookings() : undefined)

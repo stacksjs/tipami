@@ -39,7 +39,7 @@ import { t } from '../../app/Actions/Locale/translate'
 <script client>
 import { say } from '../functions/i18n'
 import type { PhotoRef } from '../lib/order-photos'
-import { photoSources, removePhoto, uploadPhoto } from '../lib/order-photos'
+import { createPhotoSources, removePhoto, uploadPhoto } from '../lib/order-photos'
 
 const code = useReactiveProp('code', '')
 const kind = useReactiveProp('kind', 'instruction')
@@ -57,14 +57,19 @@ function canEdit() {
   return value === true || value === 'true' || value === ''
 }
 
+const photoCache = createPhotoSources()
 let showVersion = 0
+onDestroy(() => {
+  showVersion += 1
+  photoCache.dispose()
+})
 
 /* Private photographs are fetched with the buyer's own tokens and shown from
    memory, which takes a moment: the list on screen follows the list handed in. */
 effect(() => {
   const version = ++showVersion
   const list = Array.isArray(photos()) ? photos() : []
-  void photoSources(list).then((ready) => {
+  void photoCache.photoSources(list).then((ready) => {
     if (version === showVersion)
       shown.set(ready)
   })
@@ -106,8 +111,11 @@ async function drop(photo: PhotoRef) {
   error.set('')
   const removed = await removePhoto(`${endpoint()}/${encodeURIComponent(photo.id)}`)
   busy.set(false)
-  if (removed)
+  if (removed) {
+    photoCache.release(photo.url)
+    shown.set(shown().filter(item => item.id !== photo.id))
     emit('changed')
+  }
   else
     error.set(say('order_photos.remove_failed', 'That photo could not be removed. Try again.'))
 }

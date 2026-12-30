@@ -180,7 +180,7 @@ export function allocateOrderIssue(
     for (const selection of input.affectedItems ?? []) {
       const line = itemsById.get(selection?.orderItemId)
       if (!line)
-        return { ok: false, status: 422, reason: 'Select affected items from your order.' }
+        return { ok: false, status: 422, reason: 'Choose affected items from your order.' }
       const orderedQuantity = Number(line.quantity)
       const quantity = selection.quantity === undefined ? orderedQuantity : selection.quantity
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > orderedQuantity)
@@ -196,7 +196,7 @@ export function allocateOrderIssue(
       affectedItems.push({ orderItemId: Number(line.id), quantity, cents })
     }
     if (!affectedItems.length)
-      return { ok: false, status: 422, reason: 'Select at least one affected item from your order.' }
+      return { ok: false, status: 422, reason: 'Choose at least one affected item from your order.' }
   }
 
   const feeEntitlement = input.category === 'never_delivered'

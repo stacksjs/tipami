@@ -142,12 +142,15 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
                 type="button"
                 class="inline-flex items-center justify-center h-9 w-9 rounded-full web-bg-paper-sunken web-text-ink"
                 :aria-label="optionsLabel(cart.businessName)"
-                @click="toggleMenu(cart.storageKey)"
+                :aria-expanded="menuSlug() === cart.storageKey ? 'true' : 'false'"
+                :aria-controls="'cart-options-' + cart.storageKey"
+                @click="toggleMenu(cart.storageKey, $event)"
               >
                 <i class="h-4 w-4 i-hugeicons-more-horizontal" aria-hidden="true"></i>
               </button>
               <div
                 :if="menuSlug() === cart.storageKey"
+                :id="'cart-options-' + cart.storageKey"
                 class="absolute right-0 z-20 mt-1.5 p-1.5 min-w-[10rem] rounded-2xl shadow-lg web-bg-paper-raised web-bordered-panel"
               >
                 <button
@@ -229,7 +232,9 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
         return `${cartsPrefix}/places/${encodeURIComponent(slug)}`
       }
 
-      function toggleMenu(slug: string): void {
+      let menuTrigger: HTMLElement | null = null
+      function toggleMenu(slug: string, event: Event): void {
+        menuTrigger = event.currentTarget as HTMLElement
         menuSlug.set(menuSlug() === slug ? '' : slug)
       }
 
@@ -256,7 +261,12 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, ca
           void load()
       }
 
-      onDestroy(bindEscapeOrOutsideClose(['[data-cart-menu]'], () => menuSlug.set('')))
+      onDestroy(bindEscapeOrOutsideClose(['[data-cart-menu]'], (byKey) => {
+        if (byKey && menuSlug())
+          menuTrigger?.focus()
+        menuSlug.set('')
+        menuTrigger = null
+      }))
 
       let loadVersion = 0
       async function load(): Promise<void> {

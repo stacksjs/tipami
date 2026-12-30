@@ -15,7 +15,7 @@ import { PRIORITY_FEE_CENTS } from './core'
  * any direction without a load order.
  */
 export function cartTiming(core: CartCore, links: CartLinks) {
-  const { page, slug, tableOrder, patch, price, setFlow, carried, state } = core
+  const { page, slug, tableOrder, setMenu, patch, price, setFlow, carried, state } = core
   const basketSize: CartLinks['basketSize'] = (...args) => links.basketSize(...args)
   const openSheet: CartLinks['openSheet'] = (...args) => links.openSheet(...args)
   const refreshQuote: CartLinks['refreshQuote'] = (...args) => links.refreshQuote(...args)
@@ -29,7 +29,7 @@ export function cartTiming(core: CartCore, links: CartLinks) {
 
   function menuCanSchedule(): boolean {
     const business = page.menu()?.business
-    return Boolean(!tableOrder && business && !business.ordersPaused
+    return Boolean(!tableOrder && business && !(business.marketPaused ?? business.ordersPaused)
       && (business.offersPickup || business.offersDelivery) && hasTimedItems())
   }
 
@@ -42,13 +42,13 @@ export function cartTiming(core: CartCore, links: CartLinks) {
     const query = '?' + new URLSearchParams(scheduledFor ? { scheduledFor, locale: pageLocale() } : { locale: pageLocale() })
     patch(page.checkout, 'menuTimingLoading', true)
     try {
-      const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu${query}`)
+      const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu${query}`, { signal: AbortSignal.timeout(15_000) })
       if (!response.ok)
         throw new Error('Menu availability failed')
 
       const { data } = await response.json()
       if (version === menuTimeVersion) {
-        page.menu.set(data)
+        setMenu(data)
         patch(page.checkout, 'menuTimingFailed', false)
       }
     }
@@ -94,7 +94,7 @@ export function cartTiming(core: CartCore, links: CartLinks) {
   async function fetchOrderTimes(): Promise<void> {
     patch(page.checkout, 'timingLoading', true)
     try {
-      const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/order-times`)
+      const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/order-times`, { signal: AbortSignal.timeout(15_000) })
       if (!response.ok)
         throw new Error('Order times failed')
 

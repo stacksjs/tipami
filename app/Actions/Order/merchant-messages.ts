@@ -1,4 +1,5 @@
 import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
+import { insertKitchenMessage } from '../../Queries/Order/merchant-messages'
 import type { Buyer } from './photos'
 import { buyerOrder } from './photos'
 import { cleanMessage, MESSAGE_LIMIT, MESSAGE_MAX_LENGTH, MESSAGE_WINDOW_MS, sendKeyFrom } from './messages'
@@ -85,10 +86,7 @@ async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: 
     return { ok: false, status: 429, reason: t('refusals.message_slow') }
 
   // Two copies of one line can arrive together; the unique key keeps the first.
-  await db.unsafe(`
-    INSERT INTO kitchen_messages (uuid, order_id, sender, body, send_key) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT (order_id, sender, send_key) DO NOTHING
-  `, [crypto.randomUUID(), orderId, sender, text, key]).execute()
+  await insertKitchenMessage(orderId, sender, text, key)
 
   return { ok: true }
 }

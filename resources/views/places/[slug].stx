@@ -509,7 +509,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
         walletCreditBalanceLabel, walletCreditActionLabel, toggleWalletCredit, toggleLoyaltyReward, loyaltyRewardLabel, loyaltyRewardActionLabel, itemsLabel,
         addressPoint, pinPoint, draftPinPoint, openPins, choosePinKind, savePins, pinHelp, paymentChoices, paymentLabel, setPayment, dropoffLabel, baseDeliveryCents, originalBaseDeliveryCents, originalPriorityFeeCents,
         useBasketStore, basketFrom, keepBasket, forgetBasket, refreshQuote,
-        addDoorPhotos, removeDoorPhoto, doorPhotosLabel,
+        addDoorPhotos, removeDoorPhoto, retryDoorPhotos, doorPhotosLabel,
         applyPreset, isPresetActive, groupProgress, firstMissingGroup, configCrossSell, quickAddCrossSell, quickRemoveCrossSell,
         load: loadCart, dispose: disposeCart, syncFromStorage,
       } = cartHandlers({ slug: placePoint.slug, menu, cart, cartOpen, config, checkout, addresses, quote, placed, cartError, reorderUnavailable, flow, doorPhotos })
@@ -679,8 +679,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
           void refreshQuote()
       })
       useEventListener('storage', (event: StorageEvent) => {
-        if (!event.key || event.key === `tipami.cart.${placePoint.slug}`)
-          syncFromStorage()
+        syncFromStorage(event.key)
       })
 
       onDestroy(stopGroup)
@@ -779,9 +778,10 @@ defineClientPayload({ galleryPhotos, takesReservations })
         savePins(editorMap?.center())
       }
 
-      let stopSectionObserver: (() => void) | null = null
-      let disposePlaceMap: (() => void) | null = null
-      let stopWaitingForMap: (() => void) | null = null
+      type Cleanup = () => void
+      let stopSectionObserver: Cleanup | null = null
+      let disposePlaceMap: Cleanup | null = null
+      let stopWaitingForMap: Cleanup | null = null
 
       onDestroy(() => {
         pageDestroyed = true
