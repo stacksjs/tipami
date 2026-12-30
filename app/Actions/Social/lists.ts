@@ -1,6 +1,14 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, sql, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { schema } from '@stacksjs/validation'
+import {
+  followedListRows,
+  followedReviewRows,
+  listItemRows,
+  listsFeaturingBusiness,
+  recordFollow,
+  userListRows,
+} from '../../Queries/Social/lists'
 import { publicCoordinates } from '../Business/privacy'
 import { visualFor } from '../Business/identity'
 import { personMark, publicHandles } from './profile'
@@ -75,17 +83,12 @@ export async function followTaster(
   if (!targetCheck.valid)
     return { ok: false, reason: t('refusals.taster_not_found') }
 
-  const profile = await db.unsafe(
-    'SELECT is_public FROM profiles WHERE user_id = ? LIMIT 1',
-    [followedUserId],
-  ).execute() as unknown as Array<{ is_public?: number }>
-  if (profile[0] && Number(profile[0].is_public) === 0)
+  const profile = await db.selectFrom('profiles').select('is_public')
+    .where('user_id', '=', followedUserId).executeTakeFirst()
+  if (profile && Number(profile.is_public) === 0)
     return { ok: false, reason: t('refusals.taster_not_found') }
 
-  await db.unsafe(
-    'INSERT OR IGNORE INTO taster_follows (follower_user_id, followed_user_id) VALUES (?, ?)',
-    [followerUserId, followedUserId],
-  ).execute()
+  await recordFollow(followerUserId, followedUserId)
 
   return { ok: true, following: true }
 }
@@ -277,10 +280,9 @@ export async function updateCuratedList(
   const city = input.city === undefined ? String(list.city ?? '') : String(input.city).trim().slice(0, 80)
   const isPublic = input.isPublic === undefined ? Number(list.is_public) === 1 : Boolean(input.isPublic)
 
-  await db.unsafe(
-    'UPDATE curated_lists SET title = ?, description = ?, city = ?, is_public = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [title, description, city, isPublic ? 1 : 0, Number(list.id)],
-  ).execute()
+  await db.updateTable('curated_lists')
+    .set({ title, description, city, is_public: isPublic ? 1 : 0, updated_at: sql`CURRENT_TIMESTAMP` })
+    .where('id', '=', Number(list.id)).execute()
 
   const full = await loadListView(listSlug, userId)
   return { ok: true, list: full! }
@@ -349,16 +351,7 @@ async function loadListView(listSlug: string, viewerUserId: number | null): Prom
   const [author, handles, items] = await Promise.all([
     Promise.resolve(db.selectFrom('users').where('id', '=', authorUserId).select(['name']).executeTakeFirst()) as unknown as Promise<{ name?: string } | undefined>,
     publicHandles([authorUserId]),
-    Promise.resolve(db.unsafe(`
-      SELECT
-        cli.business_id, cli.note, cli.recommended_dish, cli.position,
-        b.slug, b.name, b.type, b.cuisine, b.city, b.latitude, b.longitude, b.rating_average, b.price_tier
-      FROM curated_list_items cli
-      JOIN businesses b ON b.id = cli.business_id
-      WHERE cli.curated_list_id = ?
-        AND b.deleted_at IS NULL
-      ORDER BY cli.position ASC, cli.id ASC
-    `, [Number(list.id)]).execute()) as unknown as Promise<Array<Record<string, unknown>>>,
+    listItemRows(Number(list.id)),
   ])
 
   const authorName = String(author?.name ?? 'Local Taster')
@@ -420,14 +413,7 @@ export async function ownsPrivateCuratedList(slug: string, userId: number): Prom
 }
 
 export async function userCuratedLists(userId: number): Promise<Array<{ slug: string, title: string, city: string, itemCount: number, isPublic: boolean }>> {
-  const rows = await db.unsafe(`
-    SELECT cl.slug, cl.title, cl.city, cl.is_public,
-      (SELECT COUNT(*) FROM curated_list_items WHERE curated_list_id = cl.id) AS item_count
-    FROM curated_lists cl
-    WHERE cl.user_id = ?
-    ORDER BY cl.id DESC
-    LIMIT 30
-  `, [userId]).execute() as Array<Record<string, unknown>>
+  const rows = await userListRows(userId)
 
   return rows.map(r => ({
     slug: String(r.slug),
@@ -452,41 +438,10 @@ export async function followedTasterRecommendations(userId: number, limit = 12):
   if (followed.length === 0)
     return []
 
-  const placeholders = followed.map(() => '?').join(',')
-
-  const [rawReviewRows, rawListRows] = await Promise.all([
-    db.unsafe(`
-      SELECT u.name AS taster_name, b.slug AS business_slug, b.name AS business_name,
-        br.rating, br.title AS note, br.dishes AS recommended_dish, br.created_at
-      FROM business_reviews br
-      JOIN customers c ON c.id = br.customer_id
-      JOIN users u ON u.id = c.user_id
-      LEFT JOIN profiles p ON p.user_id = u.id
-      JOIN businesses b ON b.id = br.business_id
-      WHERE c.user_id IN (${placeholders})
-        AND COALESCE(p.is_public, 1) = 1
-        AND br.is_published = 1
-        AND br.rating >= 4
-        AND b.deleted_at IS NULL
-      ORDER BY br.id DESC
-      LIMIT ?
-    `, [...followed, limit]).execute(),
-    db.unsafe(`
-      SELECT u.name AS taster_name, b.slug AS business_slug, b.name AS business_name,
-        cli.note, cli.recommended_dish, cli.created_at
-      FROM curated_list_items cli
-      JOIN curated_lists cl ON cl.id = cli.curated_list_id
-      JOIN users u ON u.id = cl.user_id
-      JOIN businesses b ON b.id = cli.business_id
-      WHERE cl.user_id IN (${placeholders})
-        AND cl.is_public = 1
-        AND b.deleted_at IS NULL
-      ORDER BY cli.id DESC
-      LIMIT ?
-    `, [...followed, limit]).execute(),
+  const [reviewRows, listRows] = await Promise.all([
+    followedReviewRows(followed, limit),
+    followedListRows(followed, limit),
   ])
-  const reviewRows = rawReviewRows as unknown as Array<Record<string, unknown>>
-  const listRows = rawListRows as unknown as Array<Record<string, unknown>>
 
   const combined = [
     ...reviewRows.map(r => ({
@@ -531,22 +486,7 @@ export interface PlaceCuratedListSummary {
 /** Public curated lists that feature a specific place, for cross-linking on /places/[slug]. */
 export async function publicListsFeaturingBusiness(businessSlug: string, limit = 6): Promise<PlaceCuratedListSummary[]> {
   const safeLimit = Math.min(12, Math.max(1, Number(limit) || 6))
-  const rows = await db.unsafe(`
-    SELECT
-      cl.id, cl.slug, cl.title, cl.city, cl.user_id,
-      u.name AS author_name,
-      cli.note, cli.recommended_dish,
-      (SELECT COUNT(*) FROM curated_list_items all_i WHERE all_i.curated_list_id = cl.id) AS item_count
-    FROM curated_list_items cli
-    JOIN curated_lists cl ON cl.id = cli.curated_list_id
-    JOIN businesses b ON b.id = cli.business_id
-    JOIN users u ON u.id = cl.user_id
-    WHERE b.slug = ?
-      AND b.deleted_at IS NULL
-      AND cl.is_public = 1
-    ORDER BY item_count DESC, cl.id DESC
-    LIMIT ?
-  `, [String(businessSlug), safeLimit]).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await listsFeaturingBusiness(String(businessSlug), safeLimit)
 
   const handles = await publicHandles(rows.map(r => Number(r.user_id)))
   return rows.map((row) => {

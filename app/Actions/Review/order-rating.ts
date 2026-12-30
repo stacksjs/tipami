@@ -1,5 +1,6 @@
 import type { CourierThumbs } from './rating-tags'
-import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sql, sqliteWriteOptions } from '@stacksjs/database'
+import { businessForOrder } from '../../Queries/Review/order-rating'
 import { marketTimezone } from '../Business/business-hours'
 import { dishIcon, visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
@@ -142,14 +143,7 @@ async function ownedOrder(token: string, buyer: Buyer): Promise<{ ok: true, owne
   if (order.customer_id == null || !customerIds.includes(Number(order.customer_id)))
     return { ok: false, status: 403, reason: t('rating.not_yours') }
 
-  const [business] = await db.unsafe(`
-    SELECT businesses.id, businesses.name, businesses.slug, businesses.type,
-      businesses.cuisine, businesses.is_partner, markets.timezone
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    WHERE orders.id = ?
-  `, [Number(order.id)]).execute() as Array<Record<string, unknown>>
+  const [business] = await businessForOrder(Number(order.id))
   const csaBox = await db.selectFrom('csa_boxes').where('order_id', '=', Number(order.id)).select(['id']).executeTakeFirst()
 
   if (!business || !orderIsRateable(order, business, csaBox))
@@ -278,11 +272,11 @@ export async function rateOrder(token: string, buyer: Buyer, body: any): Promise
   }
 
   const refused = await db.transaction(async (): Promise<Refusal | null> => {
-    const claimed = await db.unsafe(
-      'UPDATE orders SET rated_at = CURRENT_TIMESTAMP WHERE id = ? AND rated_at IS NULL RETURNING id',
-      [orderId],
-    ).execute() as unknown[]
-    if (claimed.length === 0)
+    const claimed = await db.updateTable('orders')
+      .set({ rated_at: sql`CURRENT_TIMESTAMP` })
+      .where('id', '=', orderId).where('rated_at', 'is', null)
+      .returning('id').executeTakeFirst()
+    if (!claimed)
       return { ok: false, status: 409, reason: t('rating.already') }
 
     const review = await saveOrderReview({ orderId, businessId: Number(business.id), customerId, customerIds, rating: stars, body: text, tags: storeTags })
@@ -355,11 +349,11 @@ async function correctStars({ order, business }: OwnedOrder, given: number): Pro
     return { ok: false, status: 422, reason: t('rating.stars_required') }
 
   return await db.transaction(async (): Promise<{ ok: true } | Refusal> => {
-    const changed = await db.unsafe(
-      'UPDATE business_reviews SET rating = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ? AND deleted_at IS NULL RETURNING id',
-      [stars, Number(order.id)],
-    ).execute() as unknown[]
-    if (changed.length === 0)
+    const changed = await db.updateTable('business_reviews')
+      .set({ rating: stars, updated_at: sql`CURRENT_TIMESTAMP` })
+      .where('order_id', '=', Number(order.id)).where('deleted_at', 'is', null)
+      .returning('id').executeTakeFirst()
+    if (!changed)
       return { ok: false, status: 409, reason: t('rating.already') }
     await recomputeRating(Number(business.id))
     return { ok: true }

@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { heldReviewRecords, pendingFlagRecords } from '../../Queries/Review/moderation'
 import { customerForBuyer } from '../Visitor/identity'
 import { recomputeRating } from './write'
 import { t } from '../Locale/translate'
@@ -76,23 +77,8 @@ export async function flagReview(
   }, sqliteWriteOptions())
 }
 
-export const pendingFlagRows = `
-    FROM review_flags rf
-    JOIN business_reviews br ON br.id = rf.business_review_id
-    JOIN businesses b ON b.id = br.business_id
-    WHERE rf.status = 'pending'
-`
-
 export async function pendingReviewFlags(): Promise<ReviewFlagRecord[]> {
-  const rows = await db.unsafe(`
-    SELECT
-      rf.id, rf.uuid, rf.business_review_id, rf.reason, rf.details, rf.status, rf.created_at,
-      br.business_id, br.title AS review_title, br.body AS review_body,
-      b.name AS business_name
-    ${pendingFlagRows}
-    ORDER BY rf.id ASC
-    LIMIT 100
-  `).execute() as Array<Record<string, unknown>>
+  const rows = await pendingFlagRecords()
 
   return rows.map(r => ({
     id: Number(r.id),
@@ -185,23 +171,8 @@ export interface HeldReviewRecord {
   heldAt: string | null
 }
 
-export const heldReviewRows = `
-    FROM business_reviews br
-    JOIN businesses b ON b.id = br.business_id
-    WHERE br.held_at IS NOT NULL AND br.is_published = 0 AND br.deleted_at IS NULL
-`
-
 export async function heldReviews(): Promise<HeldReviewRecord[]> {
-  const rows = await db.unsafe(`
-    SELECT br.id, br.business_id, br.rating, br.title, br.body, br.held_at,
-      b.name AS business_name, b.slug AS business_slug, c.name AS author_name
-    FROM business_reviews br
-    JOIN businesses b ON b.id = br.business_id
-    LEFT JOIN customers c ON c.id = br.customer_id
-    WHERE br.held_at IS NOT NULL AND br.is_published = 0 AND br.deleted_at IS NULL
-    ORDER BY br.id ASC
-    LIMIT 100
-  `).execute() as Array<Record<string, unknown>>
+  const rows = await heldReviewRecords()
 
   return rows.map(r => ({
     id: Number(r.id),

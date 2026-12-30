@@ -1,3 +1,4 @@
+import { parseCoordinates } from '@stacksjs/commerce/geo'
 import type { BusinessSearchQuery } from './search'
 import { DISCOVERY_SERVICES, DISCOVERY_SORTS, parseDiscoveryBounds } from '../../Shared/discovery-filters'
 import type { DiscoveryService, DiscoverySort } from '../../Shared/discovery-filters'
@@ -12,7 +13,7 @@ import type { DiscoveryService, DiscoverySort } from '../../Shared/discovery-fil
  */
 export function businessSearchQueryFrom(params: Record<string, unknown>): BusinessSearchQuery {
   const number = (value: unknown): number | undefined => {
-    if (value === undefined || value === null || value === '')
+    if (value === undefined || value === null || String(value).trim() === '')
       return undefined
     const parsed = Number(value)
     return Number.isFinite(parsed) ? parsed : undefined
@@ -27,9 +28,10 @@ export function businessSearchQueryFrom(params: Record<string, unknown>): Busine
   const oneOf = <T extends string>(allowed: readonly T[], value: unknown): T | undefined =>
     (allowed as readonly string[]).includes(String(value)) ? value as T : undefined
 
+  const centre = parseCoordinates(params.lat, params.lng)
   return {
-    latitude: number(params.lat),
-    longitude: number(params.lng),
+    latitude: centre?.latitude,
+    longitude: centre?.longitude,
     radiusMeters: number(params.radius),
     bounds: parseDiscoveryBounds(params.bounds),
     q: params.q ? String(params.q) : undefined,

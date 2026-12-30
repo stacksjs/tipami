@@ -1,8 +1,13 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
+import {
+  answerPreviewRows,
+  publishedAnswerRows,
+  publishedQuestionRows,
+  questionCount,
+} from '../../Queries/Social/community'
 import { operates, viewerFor } from '../Account/access'
 import { personMark, publicHandles } from './profile'
-import { rows } from './rows'
 import { t } from '../Locale/translate'
 
 /**
@@ -61,7 +66,8 @@ function person(name: string, userId: number, handles: Map<number, string>): Com
 
 /** A listed place's id, or null. */
 export async function placeIdBySlug(slug: string): Promise<number | null> {
-  const [row] = await rows('SELECT id FROM businesses WHERE slug = ? AND deleted_at IS NULL LIMIT 1', [String(slug ?? '')])
+  const row = await db.selectFrom('businesses').select('id')
+    .where('slug', '=', String(slug ?? '')).where('deleted_at', 'is', null).executeTakeFirst()
   return row ? Number(row.id) : null
 }
 
@@ -74,30 +80,15 @@ export async function questionsFor(
   const offset = pageOffset(options.offset)
   const viewer = Number(options.viewerUserId) || 0
 
-  const [counted] = await rows(`
-    SELECT COUNT(*) AS n FROM place_questions q JOIN businesses b ON b.id = q.business_id
-    WHERE q.business_id = ? AND q.is_published = 1 AND b.is_partner = 1 AND b.deleted_at IS NULL`, [businessId])
+  const [counted] = await questionCount(businessId)
   const total = Number(counted?.n ?? 0)
 
-  const questionRows = await rows(`
-    SELECT q.id, q.body, q.created_at, q.user_id, u.name AS author_name,
-      (SELECT COUNT(*) FROM place_answers a WHERE a.place_question_id = q.id AND a.is_published = 1) AS answer_count
-    FROM place_questions q
-    JOIN users u ON u.id = q.user_id
-    JOIN businesses b ON b.id = q.business_id
-    WHERE q.business_id = ? AND q.is_published = 1 AND b.is_partner = 1 AND b.deleted_at IS NULL
-    ORDER BY q.created_at DESC, q.id DESC
-    LIMIT ? OFFSET ?`, [businessId, limit, offset])
+  const questionRows = await publishedQuestionRows(businessId, limit, offset)
 
   const ids = questionRows.map(row => Number(row.id))
   const answerRows = ids.length === 0
     ? []
-    : await rows(`
-      SELECT a.id, a.body, a.created_at, a.from_business, a.user_id, a.place_question_id, u.name AS author_name
-      FROM place_answers a
-      JOIN users u ON u.id = a.user_id
-      WHERE a.place_question_id IN (${ids.map(() => '?').join(',')}) AND a.is_published = 1
-      ORDER BY a.from_business DESC, a.created_at ASC, a.id ASC`, ids)
+    : await answerPreviewRows(ids)
 
   const handles = await publicHandles([
     ...questionRows.map(row => Number(row.user_id)),
@@ -142,15 +133,7 @@ export async function answersFor(
 ): Promise<CommunityAnswer[]> {
   const viewer = Number(viewerUserId) || 0
   const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 100), 1), 100)
-  const answerRows = await rows(`
-    SELECT a.id, a.body, a.created_at, a.from_business, a.user_id, u.name AS author_name
-    FROM place_answers a
-    JOIN users u ON u.id = a.user_id
-    JOIN place_questions q ON q.id = a.place_question_id
-    JOIN businesses b ON b.id = q.business_id AND b.is_partner = 1 AND b.deleted_at IS NULL
-    WHERE a.place_question_id = ? AND a.is_published = 1 AND q.is_published = 1
-    ORDER BY a.from_business DESC, a.created_at ASC, a.id ASC
-    LIMIT ? OFFSET ?`, [questionId, limit, pageOffset(options.offset)])
+  const answerRows = await publishedAnswerRows(questionId, limit, pageOffset(options.offset))
   const handles = await publicHandles(answerRows.map(row => Number(row.user_id)))
 
   return answerRows.map(row => ({

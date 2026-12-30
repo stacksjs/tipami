@@ -24,6 +24,21 @@ async function world() {
 const closeProfile = (userId: number) => db.updateTable('profiles').set({ is_public: 0 } as never).where('user_id', '=', userId).execute()
 
 describe('check-ins', () => {
+  test('a second tap updates the same visit for that diner alone', async () => {
+    const { maya, noor } = await world()
+    const first = await createPlaceCheckin(maya, 'ramen', { note: 'Counter seat' })
+    if (!first.ok)
+      throw new Error(first.reason)
+    await createPlaceCheckin(noor, 'ramen', { note: 'Window seat' })
+    const edited = await createPlaceCheckin(maya, 'ramen', { note: "Chef's table" })
+
+    expect(edited).toMatchObject({ ok: true, checkin: { id: first.checkin.id, note: "Chef's table" } })
+    expect(await placeCheckinsFor('ramen', 10, noor)).toMatchObject([
+      { mine: true, note: 'Window seat' },
+      { mine: false, note: "Chef's table" },
+    ])
+  })
+
   test('of a closed profile are shown to nobody else, on the place or in the feed', async () => {
     const { maya, noor } = await world()
     await createPlaceCheckin(maya, 'ramen', { note: 'Counter seat' })

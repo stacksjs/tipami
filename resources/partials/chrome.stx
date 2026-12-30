@@ -193,7 +193,7 @@ const chromeStrings = JSON.stringify({
             <a :for="dish in typeahead().dishes" :key="dish.businessSlug + dish.name" :href="placePath(dish.businessSlug) + '#menu'" class="header-typeahead-row" role="option" tabindex="-1" :id="optionId('dish:' + dish.businessSlug + ':' + dish.name)" :aria-selected="isRowActive('dish:' + dish.businessSlug + ':' + dish.name) ? 'true' : 'false'" :data-active="isRowActive('dish:' + dish.businessSlug + ':' + dish.name) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ dish.name }}</span>
-              <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}<span :if="dish.availableAtMenuTime === false"> · {{ t('discovery_status.outside_window') }}</span></span>
             </a>
           </div>
           <div :if="typeahead().lists.length > 0" role="group" aria-label="{{ t('header_tools.typeahead_lists') }}" class="header-typeahead-group">
@@ -343,7 +343,7 @@ const chromeStrings = JSON.stringify({
             <a :for="dish in typeahead().dishes" :key="dish.businessSlug + dish.name" :href="placePath(dish.businessSlug) + '#menu'" class="header-typeahead-row" @click="mobileSearchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ dish.name }}</span>
-              <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}<span :if="dish.availableAtMenuTime === false"> · {{ t('discovery_status.outside_window') }}</span></span>
             </a>
           </div>
           <div :if="typeahead().lists.length > 0">

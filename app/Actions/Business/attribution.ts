@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database'
+import { listingSourceCounts, photoCreditCounts } from '../../Queries/Business/attribution'
 import { currentLocale, t } from '../Locale/translate'
 
 /**
@@ -76,12 +76,7 @@ export async function loadAttributionSummary(localeOverride?: string): Promise<A
   const photoCredits: PhotoCreditSummary[] = []
 
   try {
-    const sourceRows = await db.unsafe(`
-      SELECT COALESCE(source, 'curated') AS source, COUNT(*) AS count
-      FROM businesses
-      WHERE deleted_at IS NULL
-      GROUP BY COALESCE(source, 'curated')
-    `).execute() as unknown as Array<{ source?: string, count?: number | string }>
+    const sourceRows = await listingSourceCounts()
 
     hasLiveData = true
 
@@ -97,15 +92,7 @@ export async function loadAttributionSummary(localeOverride?: string): Promise<A
       totalListings += count
     }
 
-    const creditRows = await db.unsafe(`
-      SELECT TRIM(bp.credit) AS credit, COUNT(*) AS count
-      FROM business_photos bp
-      INNER JOIN businesses b ON b.id = bp.business_id
-      WHERE b.deleted_at IS NULL AND TRIM(COALESCE(bp.credit, '')) <> ''
-      GROUP BY TRIM(bp.credit)
-      ORDER BY COUNT(*) DESC, TRIM(bp.credit) ASC
-      LIMIT ${MAX_PHOTO_CREDITS}
-    `).execute() as unknown as Array<{ credit?: string, count?: number | string }>
+    const creditRows = await photoCreditCounts(MAX_PHOTO_CREDITS)
 
     for (const row of creditRows) {
       const credit = String(row.credit ?? '').trim()

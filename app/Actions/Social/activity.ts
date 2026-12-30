@@ -1,10 +1,16 @@
+import { db } from '@stacksjs/database/runtime'
+import {
+  type ActivityScope,
+  checkinActivityRows,
+  listActivityRows,
+  reviewActivityRows,
+} from '../../Queries/Social/activity'
 import type { Region } from '../Business/regions'
 import { visualFor } from '../Business/identity'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { followedTasterIds } from './lists'
 import { personMark, publicHandles } from './profile'
-import { regionalBusinessCondition, regionalBusinessIds } from './region'
-import { rows } from './rows'
+import { regionalBusinessIds } from './region'
 
 /**
  * What people have been doing, newest first.
@@ -145,7 +151,7 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
   const reviewRows = await reviewActivityRows(scope, reach)
   // Filtering by a single place type (e.g. "Coffee") focuses on place reviews only.
   const listRows = query.type ? [] : await listActivityRows(scope, reach)
-  const checkinRows = await checkinActivityRows(scope, reach)
+  const checkinRows = await checkinActivityRows(scope, reach).catch(() => [])
 
   const merged = [
     ...reviewRows.map(row => ({ kind: 'review' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
@@ -165,108 +171,6 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
 
 type Row = Record<string, unknown>
 
-/** Which activity a feed reads: its place filters, whose activity, and the region's places. */
-interface ActivityScope {
-  query: ActivityQuery
-  followedIds: number[] | null
-  /** The region's business ids, or empty when no region narrows the feed. */
-  regionPlaces: string
-}
-
-/** The place filters reviews and check-ins share: the region or market, and the kind of place. */
-function placeConditions({ query, regionPlaces }: ActivityScope, where: string[], params: unknown[]): void {
-  if (regionPlaces) {
-    where.push(regionalBusinessCondition)
-    params.push(regionPlaces)
-  }
-  else if (query.market) {
-    where.push('b.market_id IN (SELECT id FROM markets WHERE slug = ?)')
-    params.push(query.market)
-  }
-  if (query.type) {
-    where.push('b.type = ?')
-    params.push(query.type)
-  }
-}
-
-/** Whose activity: one profile's, or the people a reader follows. */
-function authorConditions({ query, followedIds }: ActivityScope, column: string, where: string[], params: unknown[]): void {
-  if (query.authorUserId) {
-    where.push(`${column} = ?`)
-    params.push(query.authorUserId)
-  }
-  if (followedIds) {
-    where.push(`${column} IN (${followedIds.map(() => '?').join(',')})`)
-    params.push(...followedIds)
-  }
-}
-
-async function reviewActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
-  const where: string[] = ['br.is_published = 1', 'br.deleted_at IS NULL', 'b.deleted_at IS NULL']
-  const params: unknown[] = []
-  placeConditions(scope, where, params)
-  authorConditions(scope, 'c.user_id', where, params)
-
-  return await rows(`
-    SELECT br.id, br.rating, br.body, br.helpful_count, br.order_id, br.created_at,
-      c.name AS author_name, c.user_id AS author_user_id,
-      b.slug, b.name AS business_name, b.type, b.cuisine, b.city
-    FROM business_reviews br
-    JOIN businesses b ON b.id = br.business_id
-    LEFT JOIN customers c ON c.id = br.customer_id
-    WHERE ${where.join(' AND ')}
-    ORDER BY br.created_at DESC, br.id DESC
-    LIMIT ?`, [...params, reach])
-}
-
-/**
- * Public curated lists appear on the unfiltered feed, on profiles, on
- * following feeds, and on market-scoped feeds when at least one place in the
- * list sits in that market.
- */
-async function listActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
-  const { query, regionPlaces } = scope
-  const listWhere: string[] = ['cl.is_public = 1']
-  const listParams: unknown[] = []
-  authorConditions(scope, 'cl.user_id', listWhere, listParams)
-  if (regionPlaces || query.market) {
-    listWhere.push(`EXISTS (
-      SELECT 1 FROM curated_list_items cli
-      JOIN businesses b ON b.id = cli.business_id
-      WHERE cli.curated_list_id = cl.id AND b.deleted_at IS NULL
-        AND ${regionPlaces ? regionalBusinessCondition : 'b.market_id IN (SELECT id FROM markets WHERE slug = ?)'}
-    )`)
-    listParams.push(regionPlaces || query.market)
-  }
-
-  return await rows(`
-    SELECT cl.id, cl.slug, cl.title, cl.city, cl.created_at, cl.user_id, u.name AS author_name,
-      (SELECT COUNT(*) FROM curated_list_items cli WHERE cli.curated_list_id = cl.id) AS item_count
-    FROM curated_lists cl
-    JOIN users u ON u.id = cl.user_id
-    WHERE ${listWhere.join(' AND ')}
-    ORDER BY cl.created_at DESC, cl.id DESC
-    LIMIT ?`, [...listParams, reach])
-}
-
-async function checkinActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
-  // Where somebody ate says more than a review does, so a closed profile keeps it.
-  const checkinWhere: string[] = ['b.deleted_at IS NULL', 'NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = pc.user_id AND p.is_public = 0)']
-  const checkinParams: unknown[] = []
-  placeConditions(scope, checkinWhere, checkinParams)
-  authorConditions(scope, 'pc.user_id', checkinWhere, checkinParams)
-
-  return await rows(`
-    SELECT pc.id, pc.user_id, pc.dish_name, pc.note, pc.created_at, u.name AS author_name,
-      b.slug, b.name AS business_name, b.type, b.cuisine, b.city
-    FROM place_checkins pc
-    JOIN businesses b ON b.id = pc.business_id
-    JOIN users u ON u.id = pc.user_id
-    WHERE ${checkinWhere.join(' AND ')}
-    ORDER BY pc.created_at DESC, pc.id DESC
-    LIMIT ?`, [...checkinParams, reach]).catch(() => [])
-}
-
 interface ReviewExtras {
   photosByReview: Map<number, Array<{ url: string, alt: string }>>
   votedReviewIds: Set<number>
@@ -279,11 +183,12 @@ async function reviewExtras(reviewIds: number[], query: ActivityQuery): Promise<
   if (reviewIds.length === 0)
     return { photosByReview, votedReviewIds }
 
-  const placeholders = reviewIds.map(() => '?').join(',')
-  const photoRows = await rows(
-    `SELECT business_review_id, url, alt FROM review_photos WHERE business_review_id IN (${placeholders}) ORDER BY position ASC, id ASC`,
-    reviewIds,
-  )
+  const photoRows = await db.selectFrom('review_photos')
+    .select(['business_review_id', 'url', 'alt'])
+    .where('business_review_id', 'in', reviewIds)
+    .orderBy('position', 'asc')
+    .orderBy('id', 'asc')
+    .execute()
   for (const photo of photoRows) {
     const reviewId = Number(photo.business_review_id)
     const list = photosByReview.get(reviewId) ?? []
@@ -295,10 +200,12 @@ async function reviewExtras(reviewIds: number[], query: ActivityQuery): Promise<
     // Reading the feed only looks the reader up: a GET never creates a customer.
     const viewerCustomerIds = await customerIdsForBuyer(query.viewerVisitorToken || undefined, query.viewerUserId ?? undefined).catch(() => [] as number[])
     if (viewerCustomerIds.length > 0) {
-      const voteRows = await rows(
-        `SELECT business_review_id FROM review_votes WHERE customer_id IN (${viewerCustomerIds.map(() => '?').join(',')}) AND helpful = 1 AND business_review_id IN (${placeholders})`,
-        [...viewerCustomerIds, ...reviewIds],
-      )
+      const voteRows = await db.selectFrom('review_votes')
+        .select('business_review_id')
+        .where('customer_id', 'in', viewerCustomerIds)
+        .where('helpful', '=', 1)
+        .where('business_review_id', 'in', reviewIds)
+        .execute()
       for (const vote of voteRows)
         votedReviewIds.add(Number(vote.business_review_id))
     }

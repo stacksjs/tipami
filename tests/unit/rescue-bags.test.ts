@@ -118,6 +118,18 @@ describe('rescue bags', () => {
     expect(await reserveSurplusBag(published, buyer, 1, attemptKey, nextMorning)).toMatchObject({ ok: true, replayed: true })
   })
 
+  test('validates the exact discount and quantity before publishing rescue bags', async () => {
+    await seedKitchens(database)
+    const now = new Date('2026-12-04T15:00:00Z')
+    const draft = {
+      title: 'Bakery Bag', originalPriceCents: 1000, rescuePriceCents: 700, quantityTotal: 1,
+      pickupStart: '17:00', pickupEnd: '19:00',
+    }
+    for (const invalid of [{ rescuePriceCents: 704 }, { quantityTotal: 0 }, { quantityTotal: 1.5 }])
+      expect(await createSurplusBag('baeckerei-morgenrot', { ...draft, ...invalid }, now)).toMatchObject({ ok: false })
+    expect(await createSurplusBag('baeckerei-morgenrot', draft, now)).toMatchObject({ ok: true, bag: { savingsPercent: 30 } })
+  })
+
   test('surplus rescue bags support creation, atomic reservation, decrement, and sold-out rejection', async () => {
     const world = await seedKitchens(database)
     const now = new Date('2026-12-04T15:00:00Z')

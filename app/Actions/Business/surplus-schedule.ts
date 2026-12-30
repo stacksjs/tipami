@@ -1,18 +1,16 @@
+import { parsePickupMinutes, pickupWindowPassed } from '@stacksjs/commerce/surplus'
+import { zonedTimeToUtc } from '@stacksjs/datetime'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { republishBag, savedBagRows, scheduledBags } from '../../Queries/Business/surplus-schedule'
 import { getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { orderInstant } from '../Order/arrival-window'
 import { marketTimezone } from './business-hours'
 import { localTime } from './hours'
 
-export function parsePickupMinutes(hhmm: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm ?? '').trim())
-  if (!match)
-    return null
-  const h = Number(match[1])
-  const m = Number(match[2])
-  if (h < 0 || h > 23 || m < 0 || m > 59)
-    return null
-  return h * 60 + m
+export { parsePickupMinutes }
+
+export function isPublicSurplusBag(row: Record<string, unknown>, now: Date, autoExpirePastWindow: boolean): boolean {
+  return parseBusinessFeatures(row.features_json).rescueBagsEnabled && surplusScheduleFor(row, now, autoExpirePastWindow).availableForPickup
 }
 
 export function parseRecurringDays(raw: unknown): number[] {
@@ -42,11 +40,7 @@ export function holdWindowPassed(row: { pickup_date?: unknown, pickup_end?: unkn
     const made = parseSqlDateTime(row.created_at)
     return made === null || now.getTime() - made.getTime() >= 24 * 60 * 60 * 1000
   }
-  const local = localTime(now, marketTimezone(row.timezone))
-  if (date !== local.date)
-    return date < local.date
-  const end = parsePickupMinutes(String(row.pickup_end ?? ''))
-  return end !== null && local.minuteOfDay >= end
+  return pickupWindowPassed(date, String(row.pickup_end ?? ''), marketTimezone(row.timezone), now)
 }
 
 export function surplusScheduleFor(row: Record<string, unknown>, now: Date, autoExpirePastWindow: boolean) {
@@ -81,14 +75,7 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
     return { republished: 0, expired: 0 }
 
   return await db.transaction(async () => {
-    const rows = await db.unsafe(`
-      SELECT sb.id, sb.business_id, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days,
-        sb.published_on, sb.created_at, sb.updated_at, b.features_json, m.timezone
-      FROM surplus_bags sb
-      JOIN businesses b ON b.id = sb.business_id
-      LEFT JOIN markets m ON m.id = b.market_id
-      WHERE b.deleted_at IS NULL AND (sb.is_active = 1 OR sb.is_recurring = 1)
-    `).execute() as unknown as Array<Record<string, unknown>>
+    const rows = await scheduledBags()
 
     let republished = 0
     let expired = 0
@@ -99,33 +86,21 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
       const active = Number(row.is_active) === 1
       const canPublish = runsToday && beforeClose && parseBusinessFeatures(row.features_json).rescueBagsEnabled
       if (recurring && canPublish && (!publishedOn || publishedOn < date)) {
-        await db.unsafe(
-          'UPDATE surplus_bags SET is_active = 1, quantity_remaining = quantity_total, published_on = ?, updated_at = ? WHERE id = ?',
-          [date, updatedAt, Number(row.id)],
-        ).execute()
+        await republishBag(Number(row.id), date, updatedAt)
         republished += 1
       }
       else if (active && (recurring ? !canPublish || publishedOn !== date : oneTimeExpired)) {
-        await db.unsafe(
-          'UPDATE surplus_bags SET is_active = 0, published_on = ?, updated_at = ? WHERE id = ?',
-          [publishedOn, updatedAt, Number(row.id)],
-        ).execute()
+        await db.updateTable('surplus_bags').set({ is_active: 0, published_on: publishedOn, updated_at: updatedAt })
+          .where('id', '=', Number(row.id)).execute()
         expired += 1
       }
       else if (recurring && !row.published_on && publishedOn) {
-        await db.unsafe('UPDATE surplus_bags SET published_on = ? WHERE id = ?', [publishedOn, Number(row.id)]).execute()
+        await db.updateTable('surplus_bags').set({ published_on: publishedOn }).where('id', '=', Number(row.id)).execute()
       }
     }
 
     return { republished, expired }
   }, sqliteWriteOptions())
-}
-
-/** The moment a recurring bag went on offer: the start of the market day it was published for. */
-function marketDayStart(date: string, timezone: string): Date {
-  const utc = Date.parse(`${date}T00:00:00Z`)
-  const local = localTime(new Date(utc), timezone)
-  return new Date(2 * utc - (Date.parse(`${local.date}T00:00:00Z`) + local.minuteOfDay * 60_000))
 }
 
 export interface SurplusDrop { bagId: number, title: string, at: Date, placeSlug: string, placeName: string }
@@ -135,24 +110,15 @@ export async function surplusDropsFor(userId: number, limit: number, now = new D
   const config = await getMarketplaceConfig()
   if (!config.features.rescueBags)
     return []
-  const bags = await db.unsafe(`
-    SELECT DISTINCT sb.id, sb.title, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days,
-      sb.published_on, sb.created_at, sb.updated_at, b.slug, b.name, b.features_json, m.timezone
-    FROM customers c
-    JOIN favorites f ON f.customer_id = c.id
-    JOIN businesses b ON b.id = f.business_id AND b.deleted_at IS NULL
-    JOIN surplus_bags sb ON sb.business_id = b.id AND sb.is_active = 1 AND sb.quantity_remaining > 0
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE c.user_id = ?
-  `, [userId]).execute() as unknown as Array<Record<string, unknown>>
+  const bags = await savedBagRows(userId)
 
   return bags.flatMap((bag) => {
-    const schedule = surplusScheduleFor(bag, now, config.surplus.autoExpirePastWindow)
-    if (!schedule.availableForPickup || !parseBusinessFeatures(bag.features_json).rescueBagsEnabled)
+    if (!isPublicSurplusBag(bag, now, config.surplus.autoExpirePastWindow))
       return []
     const created = parseSqlDateTime(bag.created_at) ?? now
-    const published = Number(bag.is_recurring) === 1 && schedule.publishedOn
-      ? marketDayStart(schedule.publishedOn, marketTimezone(bag.timezone))
+    const timezone = marketTimezone(bag.timezone)
+    const published = Number(bag.is_recurring) === 1
+      ? zonedTimeToUtc(localTime(now, timezone).date, timezone)
       : created
     return [{ bagId: Number(bag.id), title: String(bag.title ?? ''), at: published > created ? published : created, placeSlug: String(bag.slug), placeName: String(bag.name) }]
   }).sort((one, other) => other.at.getTime() - one.at.getTime()).slice(0, limit)

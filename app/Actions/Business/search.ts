@@ -1,8 +1,11 @@
+import { activeCouponRows, discoveryCandidates, dishStatsRows } from '../../Queries/Business/search'
 import type { OpeningInterval, OpenState } from './hours'
 import type { BusinessVisual } from './identity'
+import { parseCoordinates } from '@stacksjs/commerce/geo'
 import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
-import { scoreDiscoveryCandidate } from '@stacksjs/commerce/ranking'
-import { db } from '@stacksjs/database'
+import { estimateHandoff } from '@stacksjs/commerce/marketplace-pricing'
+import { bayesianRating, scoreDiscoveryCandidate } from '@stacksjs/commerce/ranking'
+import { db, sql } from '@stacksjs/database'
 import type { DiscoveryBounds, DiscoveryService } from '../../Shared/discovery-filters'
 import { discoverySearchWords, foldSearchText, matchesDiscoveryWords, matchesTaste } from '../../Shared/discovery-search'
 import type { BusinessFeatureSettings } from '../Config/marketplace'
@@ -11,9 +14,10 @@ import { diningProfileFor } from '../Dine/reservations'
 import { listBusinessPhotos } from '../Media/photos'
 import type { BusinessStory } from '../Merchant/story'
 import { storyFromRow } from '../Merchant/story'
-import { deliveryFee } from '../Order/pricing'
+import { kitchenPrepMinutes } from '../Order/order-times'
+import { evaluateRestaurantPromo } from '../Order/promo'
 import { menuProducts } from '../Order/menu'
-import { menuAvailability } from '../Order/menu-availability'
+import { menuAvailability, menuAvailabilityForBusinesses } from '../Order/menu-availability'
 import { loadHours, marketTimezone } from './business-hours'
 import { boundingBox, distanceInMeters } from './geo'
 import { localTime, openStatus } from './hours'
@@ -93,6 +97,7 @@ export interface MatchingDishSnippet {
   id: number
   name: string
   priceCents: number
+  availableAtMenuTime: boolean
 }
 
 interface BusinessSearchMatch {
@@ -121,7 +126,9 @@ interface BusinessSearchMatch {
   offersDineIn: boolean
   prepTimeMinutes: number
   estimatedEtaMinutes: number
-  deliveryFeeCents: number
+  deliveryFeeCents: number | null
+  estimatedEtaUpperMinutes: number
+  estimateMode: DiscoveryService
   hasActivePromo: boolean
   dietaryTags: string[]
   inStorePriceGuarantee: boolean
@@ -139,19 +146,11 @@ interface BusinessSearchMatch {
 export type BusinessResult = BusinessSearchMatch & BusinessVisual
 
 const DEFAULT_RADIUS_METERS = 5000
-/** The columns that decide whether a place is in a page and where it ranks. */
-const DISCOVERY_COLUMNS = [
-  'id', 'name', 'slug', 'type', 'cuisine', 'city', 'latitude', 'longitude', 'price_tier',
-  'rating_average', 'rating_count', 'is_partner', 'is_claimed', 'offers_delivery', 'offers_pickup',
-  'offers_dine_in', 'prep_time_minutes', 'busy_prep_bump_minutes', 'orders_paused_until', 'market_id',
-  'accepts_waitlist',
-]
 const MAX_LIMIT = 400
 /** A map draws every place in its view; pins are small, so it may ask for more of them than for cards. */
 const MAX_PINS = 1000
 const MAX_CUISINES = 20
 const MAX_ONLY_SLUGS = 500
-const FULFILMENT_COLUMNS = { delivery: 'offers_delivery', pickup: 'offers_pickup', dinein: 'offers_dine_in' } as const
 
 export interface BusinessSearchPage {
   data: BusinessResult[]
@@ -330,13 +329,7 @@ export async function searchBusinessPins(query: BusinessSearchQuery = {}): Promi
 async function rankedMatches(query: BusinessSearchQuery): Promise<{ results: BusinessSearchMatch[], closedCount: number }> {
   const marketplaceCfg = await getMarketplaceConfig()
   const now = new Date()
-  const rawLat = query.latitude
-  const rawLng = query.longitude
-  const centre = typeof rawLat === 'number' && typeof rawLng === 'number'
-    && Number.isFinite(rawLat) && Number.isFinite(rawLng)
-    && rawLat >= -90 && rawLat <= 90 && rawLng >= -180 && rawLng <= 180
-    ? { latitude: rawLat, longitude: rawLng }
-    : null
+  const centre = parseCoordinates(query.latitude, query.longitude)
   const radius = Math.max(500, Math.min(250_000, Number(query.radiusMeters ?? DEFAULT_RADIUS_METERS) || DEFAULT_RADIUS_METERS))
   const orderableOnly = query.partnersOnly || Boolean(query.fulfilment)
   const words = discoverySearchWords(query.q ?? '')
@@ -428,75 +421,15 @@ async function candidateRows(
   orderableOnly: boolean | undefined,
   now: Date,
 ): Promise<Row[]> {
-  const nowIso = now.toISOString()
-  const where: string[] = ['deleted_at IS NULL']
-  const params: unknown[] = []
-
-  if (query.bounds) {
-    where.push('latitude >= ? AND latitude <= ? AND longitude >= ? AND longitude <= ?')
-    params.push(query.bounds.south, query.bounds.north, query.bounds.west, query.bounds.east)
-  }
-  else if (centre) {
-    const box = boundingBox(centre, radius)
-    where.push('latitude >= ? AND latitude <= ? AND longitude >= ? AND longitude <= ?')
-    params.push(box.minLatitude, box.maxLatitude, box.minLongitude, box.maxLongitude)
-  }
-
-  if (query.onlySlugs) {
-    const slugs = query.onlySlugs.slice(0, MAX_ONLY_SLUGS)
-    where.push(`slug IN (${slugs.map(() => '?').join(', ')})`)
-    params.push(...slugs)
-  }
-
-  if (query.type) {
-    where.push('type = ?')
-    params.push(query.type)
-  }
-
-
-  if (orderableOnly) {
-    where.push('is_partner = 1')
-    // A paused kitchen or market cannot take the order this filter promises.
-    where.push('COALESCE(julianday(orders_paused_until) > julianday(?), 0) = 0')
-    params.push(nowIso)
-    const pausedMarkets = [...(await markets()).entries()].filter(([, market]) => market.ordersPaused).map(([id]) => id)
-    if (pausedMarkets.length > 0) {
-      where.push(`(market_id IS NULL OR market_id NOT IN (${pausedMarkets.map(() => '?').join(', ')}))`)
-      params.push(...pausedMarkets)
-    }
-  }
-
-  if (query.fulfilment)
-    where.push(`${FULFILMENT_COLUMNS[query.fulfilment]} = 1`)
-
-  if (query.service)
-    where.push(`${FULFILMENT_COLUMNS[query.service]} = 1`)
-
-  if (typeof query.maxPriceTier === 'number' && Number.isFinite(query.maxPriceTier)) {
-    // A place with no tier recorded reads as the middle one, as its card does.
-    where.push('COALESCE(NULLIF(price_tier, 0), 2) <= ?')
-    params.push(Math.max(1, Math.min(4, Math.round(query.maxPriceTier))))
-  }
-
-  if (typeof query.minRating === 'number' && Number.isFinite(query.minRating) && query.minRating > 0) {
-    where.push('rating_average >= ?')
-    params.push(query.minRating)
-  }
-
-  if (query.hasPromo) {
-    where.push(`EXISTS (
-      SELECT 1 FROM coupons
-      WHERE coupons.business_id = businesses.id AND coupons.is_active = 1
-        AND (coupons.end_date IS NULL OR coupons.end_date = '' OR coupons.end_date >= ?)
-    )`)
-    params.push(nowIso)
-  }
-
-  const columns = words.length > 0 || (query.tasteTerms?.length ?? 0) > 0 ? [...DISCOVERY_COLUMNS, 'description'] : DISCOVERY_COLUMNS
-  return await db.unsafe(
-    `SELECT ${columns.join(', ')} FROM businesses WHERE ${where.join(' AND ')}`,
-    params,
-  ).execute() as Row[]
+  const box = query.bounds
+    ? { minLatitude: query.bounds.south, maxLatitude: query.bounds.north, minLongitude: query.bounds.west, maxLongitude: query.bounds.east }
+    : centre ? boundingBox(centre, radius) : null
+  const slugs = query.onlySlugs?.slice(0, MAX_ONLY_SLUGS)
+  const withDescription = words.length > 0 || (query.tasteTerms?.length ?? 0) > 0
+  const pausedMarkets = orderableOnly
+    ? [...(await markets()).entries()].filter(([, market]) => market.ordersPaused).map(([id]) => id)
+    : []
+  return discoveryCandidates(query, box, slugs, withDescription, orderableOnly ? { now, pausedMarkets } : null)
 }
 
 /**
@@ -508,7 +441,10 @@ export function withinRadius(rows: Row[], centre: { latitude: number, longitude:
   for (const row of rows) {
     let distanceMeters: number | null = null
     if (centre) {
-      distanceMeters = Math.round(distanceInMeters(centre, { latitude: Number(row.latitude), longitude: Number(row.longitude) }))
+      const point = parseCoordinates(row.latitude, row.longitude)
+      if (!point)
+        continue
+      distanceMeters = Math.round(distanceInMeters(centre, point))
       if (radius !== null && distanceMeters > radius)
         continue
     }
@@ -545,7 +481,7 @@ async function candidateSignals(candidateIds: number[], filters: ProductFilters,
   const { words, wantedDietary, excludedAllergens } = filters
   // Dishes: a full scan only when text, dietary, or allergen filtering needs them; lightweight dietary tags otherwise.
   if (words.length > 0 || wantedDietary.length > 0 || excludedAllergens.length > 0)
-    await scanDishes(idChunks, filters, signals)
+    await scanDishes(idChunks, filters, signals, now)
   else
     await scanDietaryTags(idChunks, signals)
 
@@ -554,16 +490,17 @@ async function candidateSignals(candidateIds: number[], filters: ProductFilters,
 }
 
 /** Each candidate's dietary tags, which of them pass the dietary and allergen filters, and up to four dishes matching the words. */
-async function scanDishes(idChunks: number[][], { words, wantedDietary, excludedAllergens }: ProductFilters, signals: CandidateSignals): Promise<void> {
+async function scanDishes(idChunks: number[][], { words, wantedDietary, excludedAllergens }: ProductFilters, signals: CandidateSignals, now: Date): Promise<void> {
   const productRows = (await Promise.all(idChunks.map(chunk =>
     db.selectFrom('products')
       .where('business_id', 'in', chunk)
       .where('is_available', '=', 1)
       .where('archived_at', 'is', null)
-      .select(['id', 'business_id', 'name', 'description', 'price', 'allergens', 'dietary_tags'] as never)
+      .select(['id', 'business_id', 'category_id', 'name', 'description', 'price', 'allergens', 'dietary_tags'] as never)
       .execute() as unknown as Promise<Row[]>,
   ))).flat()
 
+  const categories = new Map<number, number>()
   for (const p of productRows) {
     const bizId = Number(p.business_id)
     const pName = String(p.name ?? '')
@@ -583,29 +520,33 @@ async function scanDishes(idChunks: number[][], { words, wantedDietary, excluded
       const dishHaystack = foldSearchText(`${pName} ${pDesc} ${tags.join(' ')}`)
       if (matchesDiscoveryWords(words, dishHaystack)) {
         const list = signals.matchingDishesByBiz.get(bizId) ?? []
-        if (list.length < 4)
-          list.push({ id: Number(p.id), name: pName, priceCents: Number(p.price ?? 0) })
+        if (list.length < 4) {
+          categories.set(Number(p.id), Number(p.category_id))
+          list.push({ id: Number(p.id), name: pName, priceCents: Number(p.price ?? 0), availableAtMenuTime: true })
+        }
         signals.matchingDishesByBiz.set(bizId, list)
       }
     }
+  }
+
+  const availability = await menuAvailabilityForBusinesses([...signals.matchingDishesByBiz.keys()], now)
+  for (const [id, dishes] of signals.matchingDishesByBiz) {
+    for (const dish of dishes)
+      dish.availableAtMenuTime = availability.get(id)?.available(dish.id, categories.get(dish.id)!) ?? true
   }
 }
 
 /** Dietary tags only, skipping descriptions and allergens, for browse views. */
 async function scanDietaryTags(idChunks: number[][], signals: CandidateSignals): Promise<void> {
-  const tagRows = (await Promise.all(idChunks.map((chunk) => {
-    const ph = chunk.map(() => '?').join(',')
-    return db.unsafe(`
-      SELECT business_id, dietary_tags
-      FROM products
-      WHERE business_id IN (${ph})
-        AND is_available = 1
-        AND archived_at IS NULL
-        AND dietary_tags IS NOT NULL
-        AND dietary_tags != '[]'
-        AND dietary_tags != ''
-    `, chunk).execute() as unknown as Promise<Array<{ business_id: number, dietary_tags: string }>>
-  }))).flat()
+  const tagRows = (await Promise.all(idChunks.map(chunk => db.selectFrom('products')
+    .select(['business_id', 'dietary_tags'])
+    .where('business_id', 'in', chunk)
+    .where('is_available', '=', 1)
+    .where('archived_at', 'is', null)
+    .where('dietary_tags', 'is not', null)
+    .where('dietary_tags', '!=', '[]')
+    .where('dietary_tags', '!=', '')
+    .execute()))).flat()
 
   for (const row of tagRows)
     addDietaryTags(signals.dietaryTagsByBiz, Number(row.business_id), parseJsonStringArray(row.dietary_tags))
@@ -613,36 +554,24 @@ async function scanDietaryTags(idChunks: number[][], signals: CandidateSignals):
 
 /** Active promo codes, local five-star reviews and rescue bags on offer, per candidate. */
 async function readOfferSignals(idChunks: number[][], now: Date, marketplaceCfg: MarketplaceConfig, signals: CandidateSignals): Promise<void> {
-  const nowIso = now.toISOString()
   const [rawCoupons, rawFiveStars, rawSurplus] = await Promise.all([
-    Promise.all(idChunks.map((chunk) => {
-      const ph = chunk.map(() => '?').join(',')
-      return db.unsafe(`
-        SELECT DISTINCT business_id
-        FROM coupons
-        WHERE business_id IN (${ph})
-          AND is_active = 1
-          AND (end_date IS NULL OR end_date = '' OR end_date >= ?)
-      `, [...chunk, nowIso]).execute() as unknown as Promise<Array<{ business_id: number }>>
-    })).then(parts => parts.flat()),
-    Promise.all(idChunks.map((chunk) => {
-      const ph = chunk.map(() => '?').join(',')
-      return db.unsafe(`
-        SELECT business_id, COUNT(*) AS n
-        FROM business_reviews
-        WHERE business_id IN (${ph})
-          AND is_published = 1
-          AND deleted_at IS NULL
-          AND rating >= 5
-        GROUP BY business_id
-      `, chunk).execute() as unknown as Promise<Array<{ business_id: number, n: number }>>
-    })).then(parts => parts.flat()),
+    Promise.all(idChunks.map(activeCouponRows)).then(parts => parts.flat()),
+    Promise.all(idChunks.map(chunk => db.selectFrom('business_reviews')
+      .select(['business_id', sql`COUNT(*)`.as('n')])
+      .where('business_id', 'in', chunk)
+      .where('is_published', '=', 1)
+      .where('deleted_at', 'is', null)
+      .where('rating', '>=', 5)
+      .groupBy('business_id')
+      .execute())).then(parts => parts.flat()),
     marketplaceCfg.features.rescueBags
       ? Promise.all(idChunks.map(chunk => availableSurplusBusinessIds(chunk, now, marketplaceCfg.surplus.autoExpirePastWindow))).then(parts => parts.flat())
       : [],
   ])
-  for (const c of rawCoupons)
-    signals.promoBizIds.add(Number(c.business_id))
+  for (const c of rawCoupons) {
+    if (evaluateRestaurantPromo(c, null, now, marketTimezone(c.market_timezone)).ok)
+      signals.promoBizIds.add(Number(c.business_id))
+  }
   for (const fs of rawFiveStars)
     signals.fiveStarCountByBiz.set(Number(fs.business_id), Number(fs.n ?? 0))
   for (const businessId of rawSurplus)
@@ -727,26 +656,23 @@ function searchMatch(
 
   const status = openStatus(hoursByBusiness.get(bizId) ?? [], market?.timezone ?? marketTimezone(), now)
 
-  const basePrep = Number(row.prep_time_minutes ?? 0)
-  const busyBump = Math.max(0, Number(row.busy_prep_bump_minutes ?? 0))
-  const effectivePrep = basePrep + busyBump
-  const travelMin = distanceMeters != null ? Math.max(6, Math.round((distanceMeters / 1000) * 3.5)) : 12
-  const estimatedEtaMinutes = (effectivePrep || 20) + (query.fulfilment === 'pickup' ? 0 : travelMin)
+  const effectivePrep = kitchenPrepMinutes(row)
+  const offersDelivery = Number(row.offers_delivery) === 1
+  const estimateMode = query.fulfilment ?? query.service ?? (offersDelivery ? 'delivery' : 'pickup')
+  const quote = estimateHandoff(effectivePrep, estimateMode === 'delivery' ? 'delivery' : 'pickup', distanceMeters)
+  const estimatedEtaMinutes = quote.minutes
+  const computedDeliveryFeeCents = isPartner && offersDelivery
+    ? (estimateMode === 'delivery' ? quote : estimateHandoff(effectivePrep, 'delivery', distanceMeters)).feeCents
+    : null
 
-  // An arrival time is a promise only a place taking orders can make.
   if (typeof query.maxEtaMinutes === 'number' && Number.isFinite(query.maxEtaMinutes) && query.maxEtaMinutes > 0
     && (!isPartner || ordersPaused || estimatedEtaMinutes > query.maxEtaMinutes))
     return null
 
   const point = publicCoordinates(row.latitude, row.longitude, row.type)
   const isClaimed = isPartner || Number(row.is_claimed ?? 0) === 1
-  const offersDelivery = Number(row.offers_delivery) === 1
-  const computedDeliveryFeeCents = isPartner && offersDelivery && distanceMeters !== null
-    ? deliveryFee(distanceMeters)
-    : 0
-
   if (typeof query.maxDeliveryFeeCents === 'number' && Number.isFinite(query.maxDeliveryFeeCents)) {
-    if (!isPartner || ordersPaused || !offersDelivery || computedDeliveryFeeCents > query.maxDeliveryFeeCents)
+    if (!isPartner || ordersPaused || computedDeliveryFeeCents === null || computedDeliveryFeeCents > query.maxDeliveryFeeCents)
       return null
   }
 
@@ -783,6 +709,8 @@ function searchMatch(
     offersDineIn: Number(row.offers_dine_in) === 1,
     prepTimeMinutes: effectivePrep,
     estimatedEtaMinutes,
+    estimatedEtaUpperMinutes: estimatedEtaMinutes + 15,
+    estimateMode,
     deliveryFeeCents: computedDeliveryFeeCents,
     hasActivePromo: signals.promoBizIds.has(bizId),
     dietaryTags: [...(signals.dietaryTagsByBiz.get(bizId) ?? [])],
@@ -862,7 +790,7 @@ function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating'
   if (sort === 'delivery_fee') {
     results.sort((a, b) =>
       Number(b.isPartner && b.offersDelivery && !b.ordersPaused) - Number(a.isPartner && a.offersDelivery && !a.ordersPaused)
-      || a.deliveryFeeCents - b.deliveryFeeCents
+      || (a.deliveryFeeCents ?? Infinity) - (b.deliveryFeeCents ?? Infinity)
       || (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity)
       || a.id - b.id)
     return
@@ -875,8 +803,10 @@ function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating'
   }
 
   if (sort === 'rating') {
+    const confidence = new Map(results.map(item => [item.id, bayesianRating(item.ratingAverage, item.ratingCount)]))
     results.sort((a, b) =>
-      b.ratingAverage - a.ratingAverage
+      confidence.get(b.id)! - confidence.get(a.id)!
+      || b.ratingAverage - a.ratingAverage
       || b.ratingCount - a.ratingCount
       || Number(b.isPartner && !b.ordersPaused) - Number(a.isPartner && !a.ordersPaused)
       || a.name.localeCompare(b.name)
@@ -972,6 +902,7 @@ export interface BusinessDetails {
   business: Record<string, unknown>
   currency: string
   ordersPaused: boolean
+  marketPaused: boolean
   effectivePrepMinutes: number
   acceptsWaitlist: boolean
   inStorePriceGuarantee: boolean
@@ -1005,8 +936,10 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
     loadHours([businessId]),
     marketFor(business.market_id),
     menuProducts(businessId),
-    db.unsafe('SELECT COUNT(*) AS total FROM business_reviews WHERE business_id = ? AND is_published = 1 AND rating >= 5', [businessId])
-      .execute() as unknown as Promise<Array<{ total?: number }>>,
+    db.selectFrom('business_reviews').select(sql`COUNT(*)`.as('total'))
+      .where('business_id', '=', businessId)
+      .where('is_published', '=', 1)
+      .where('rating', '>=', 5).execute(),
     listBusinessPhotos(businessId),
     dishStatsFor(businessId),
     getMarketplaceConfig(),
@@ -1025,7 +958,7 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
 
   const features = parseBusinessFeatures(business.features_json)
   const kitchenPaused = isKitchenPausedNow(business.orders_paused_until, now.getTime())
-  const effectivePrepMinutes = Math.max(5, Number(business.prep_time_minutes ?? 20)) + Math.max(0, Number(business.busy_prep_bump_minutes ?? 0))
+  const effectivePrepMinutes = kitchenPrepMinutes(business)
   const localFiveStarCount = Number(fiveStarRows[0]?.total ?? 0)
   const localsRecommended = evaluateConfigurableLocalsSeal(
     localFiveStarCount,
@@ -1038,8 +971,9 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
     business,
     currency: market.currency,
     ordersPaused: market.ordersPaused || kitchenPaused,
+    marketPaused: market.ordersPaused,
     effectivePrepMinutes,
-    acceptsWaitlist: Number(business.accepts_waitlist ?? 0) === 1 || features.waitlistEnabled,
+    acceptsWaitlist: Number(business.accepts_waitlist ?? 0) === 1,
     inStorePriceGuarantee: Number(business.is_partner) === 1,
     localFiveStarCount,
     localsRecommended,
@@ -1059,19 +993,7 @@ interface DishStats { orderCount: number, thumbsUp: number, thumbsDown: number, 
 
 /** How often each dish was ordered and how buyers rated it, from orders that were not cancelled or refunded. */
 async function dishStatsFor(businessId: number): Promise<Map<number, DishStats>> {
-  const rows = await db.unsafe(`
-    SELECT
-      oi.product_id,
-      SUM(oi.quantity) AS order_count,
-      SUM(CASE WHEN oi.rating = 1 THEN 1 ELSE 0 END) AS thumbs_up,
-      SUM(CASE WHEN oi.rating = -1 THEN 1 ELSE 0 END) AS thumbs_down
-    FROM order_items oi
-    JOIN orders o ON o.id = oi.order_id
-    WHERE o.business_id = ?
-      AND o.status NOT IN ('CANCELLED', 'REFUNDED')
-      AND oi.product_id IS NOT NULL
-    GROUP BY oi.product_id
-  `, [businessId]).execute() as unknown as Array<{ product_id: number, order_count: number, thumbs_up: number, thumbs_down: number }>
+  const rows = await dishStatsRows(businessId)
 
   const statsByProduct = new Map<number, DishStats>()
   for (const row of rows) {

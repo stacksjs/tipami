@@ -1,7 +1,8 @@
-import { db, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
+import { db, sql, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import type { SimplePaginator } from '@stacksjs/pagination'
 import { toSimplePaginator } from '@stacksjs/pagination'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { recordVote, visibleReviewRows } from '../../Queries/Review/write'
 import type { Viewer } from '../Account/access'
 import { canActOnBusiness } from '../Account/access'
 import { t } from '../Locale/translate'
@@ -296,10 +297,7 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
         .execute()
     }
     else {
-      await db.unsafe(
-        'INSERT OR IGNORE INTO review_votes (uuid, business_review_id, customer_id, helpful) VALUES (?, ?, ?, ?)',
-        [crypto.randomUUID(), Number(reviewId), customerId, helpful ? 1 : 0],
-      ).execute()
+      await recordVote(Number(reviewId), customerId, !!helpful)
     }
 
     const helpfulCount = await countVotes(Number(reviewId))
@@ -401,13 +399,6 @@ export interface ReviewPageOptions {
   query?: unknown
 }
 
-const REVIEW_ORDER_SQL: Record<ReviewOrder, string> = {
-  newest: 'r.id DESC',
-  highest: 'r.rating DESC, r.id DESC',
-  lowest: 'r.rating ASC, r.id DESC',
-  helpful: 'r.helpful_count DESC, r.id DESC',
-}
-
 export type ReviewView = Awaited<ReturnType<typeof reviewViews>>[number]
 
 /**
@@ -423,23 +414,10 @@ export async function reviewsFor(businessId: number, visitorToken?: unknown, use
   const page = Math.min(Math.max(Math.trunc(Number(options.page) || 1), 1), 10_000)
   const sort = REVIEW_ORDERS.includes(options.sort as ReviewOrder) ? options.sort as ReviewOrder : 'newest'
   const needle = String(options.query ?? '').trim().slice(0, 80)
-  const like = `%${needle.replace(/[\\%_]/g, '\\$&')}%`
 
   // The reader's own review waiting for a moderator is shown to them, and to nobody else.
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
-  const own = customerIds.length > 0
-    ? `OR (r.held_at IS NOT NULL AND r.customer_id IN (${customerIds.map(() => '?').join(',')}))`
-    : ''
-
-  const rows = await db.unsafe(`
-    SELECT r.*, c.name AS author_name, c.user_id AS author_user_id
-    FROM business_reviews r
-    LEFT JOIN customers c ON c.id = r.customer_id
-    WHERE r.business_id = ? AND (r.is_published = 1 ${own})
-      ${needle ? "AND (r.title LIKE ? ESCAPE '\\' OR r.body LIKE ? ESCAPE '\\' OR r.dishes LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')" : ''}
-    ORDER BY ${REVIEW_ORDER_SQL[sort]}
-    LIMIT ? OFFSET ?
-  `, [Number(businessId), ...customerIds, ...(needle ? [like, like, like, like] : []), perPage + 1, (page - 1) * perPage]).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await visibleReviewRows(Number(businessId), customerIds, sort, needle, perPage + 1, (page - 1) * perPage)
 
   const hasMore = rows.length > perPage
   const data = await reviewViews(rows.slice(0, perPage), customerIds)
@@ -520,10 +498,11 @@ async function reviewViews(rows: Array<Record<string, unknown>>, customerIds: nu
 }
 
 async function countVotes(reviewId: number): Promise<number> {
-  const rows = await db.unsafe('SELECT COUNT(*) AS total FROM review_votes WHERE business_review_id = ? AND helpful = 1', [Number(reviewId)])
-    .execute() as unknown as Array<{ total?: number }>
-
-  return Number(rows[0]?.total ?? 0)
+  const row = await db.selectFrom('review_votes')
+    .select(sql`COUNT(*)`.as('total'))
+    .where('business_review_id', '=', Number(reviewId)).where('helpful', '=', 1)
+    .executeTakeFirst()
+  return Number(row?.total ?? 0)
 }
 
 /** An order this customer placed at this business that reached them: delivered, collected or served. */

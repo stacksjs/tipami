@@ -1,6 +1,6 @@
-import { db } from '@stacksjs/database/runtime'
+import { db, sql } from '@stacksjs/database/runtime'
+import { recentPlaceCheckin, visiblePlaceCheckins } from '../../Queries/Social/checkins'
 import { personMark, publicHandles } from './profile'
-import { rows } from './rows'
 import { t } from '../Locale/translate'
 
 /**
@@ -30,10 +30,8 @@ export async function createPlaceCheckin(
   businessSlug: string,
   input: { dishName?: string, note?: string } = {},
 ): Promise<{ ok: true, checkin: PlaceCheckinView } | { ok: false, status: 404 | 422, reason: string }> {
-  const [biz] = await rows(
-    'SELECT id FROM businesses WHERE slug = ? AND deleted_at IS NULL LIMIT 1',
-    [businessSlug],
-  )
+  const biz = await db.selectFrom('businesses').select('id')
+    .where('slug', '=', businessSlug).where('deleted_at', 'is', null).executeTakeFirst()
   if (!biz)
     return { ok: false, status: 404, reason: t('refusals.place_not_listed') }
 
@@ -41,39 +39,26 @@ export async function createPlaceCheckin(
   const dishName = String(input.dishName ?? '').trim().slice(0, 120)
   const note = String(input.note ?? '').trim().slice(0, 240)
 
-  const [recent] = await rows(`
-    SELECT id FROM place_checkins
-    WHERE user_id = ? AND business_id = ?
-      AND created_at >= datetime('now', '-6 hours')
-    LIMIT 1
-  `, [userId, businessId])
+  const [recent] = await recentPlaceCheckin(userId, businessId)
 
   let checkinId: number
   if (recent) {
     checkinId = Number(recent.id)
-    await db.unsafe(
-      'UPDATE place_checkins SET dish_name = ?, note = ?, created_at = CURRENT_TIMESTAMP WHERE id = ?',
-      [dishName, note, checkinId],
-    ).execute()
+    await db.updateTable('place_checkins')
+      .set({ dish_name: dishName, note, created_at: sql`CURRENT_TIMESTAMP` })
+      .where('id', '=', checkinId).execute()
   }
   else {
-    await db.unsafe(
-      'INSERT INTO place_checkins (user_id, business_id, dish_name, note) VALUES (?, ?, ?, ?)',
-      [userId, businessId, dishName, note],
-    ).execute()
-    const [created] = await rows(
-      'SELECT id FROM place_checkins WHERE user_id = ? AND business_id = ? ORDER BY id DESC LIMIT 1',
-      [userId, businessId],
-    )
-    checkinId = Number(created?.id ?? 0)
+    const created = await db.insertInto('place_checkins')
+      .values({ user_id: userId, business_id: businessId, dish_name: dishName, note })
+      .returning('id').executeTakeFirstOrThrow()
+    checkinId = Number(created.id)
   }
 
-  const [row] = await rows(`
-    SELECT pc.id, pc.dish_name, pc.note, pc.created_at, u.name
-    FROM place_checkins pc
-    JOIN users u ON u.id = pc.user_id
-    WHERE pc.id = ? LIMIT 1
-  `, [checkinId])
+  const row = await db.selectFrom('place_checkins')
+    .innerJoin('users', 'users.id', '=', 'place_checkins.user_id')
+    .select(['place_checkins.created_at', 'place_checkins.dish_name', 'place_checkins.note', 'users.name'])
+    .where('place_checkins.id', '=', checkinId).executeTakeFirst()
 
   const handles = await publicHandles([userId])
   const name = String(row?.name ?? 'Taster')
@@ -96,8 +81,10 @@ export async function createPlaceCheckin(
 
 /** Take back one's own check-in. Where somebody ate is theirs to unsay. */
 export async function removePlaceCheckin(userId: number, checkinId: number): Promise<boolean> {
-  const removed = await db.unsafe('DELETE FROM place_checkins WHERE id = ? AND user_id = ? RETURNING id', [checkinId, userId]).execute() as unknown as unknown[]
-  return removed.length > 0
+  const removed = await db.deleteFrom('place_checkins')
+    .where('id', '=', checkinId).where('user_id', '=', userId)
+    .returning('id').executeTakeFirst()
+  return !!removed
 }
 
 /**
@@ -107,17 +94,7 @@ export async function removePlaceCheckin(userId: number, checkinId: number): Pro
  */
 export async function placeCheckinsFor(businessSlug: string, limit = 10, viewerUserId: number | null = null): Promise<PlaceCheckinView[]> {
   const safeLimit = Math.min(Math.max(Math.trunc(Number(limit) || 10), 1), 30)
-  const items = await rows(`
-    SELECT pc.id, pc.user_id, pc.dish_name, pc.note, pc.created_at, u.name
-    FROM place_checkins pc
-    JOIN businesses b ON b.id = pc.business_id
-    JOIN users u ON u.id = pc.user_id
-    WHERE b.slug = ? AND b.deleted_at IS NULL
-      AND (pc.user_id = ? OR NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = pc.user_id AND p.is_public = 0))
-    ORDER BY pc.id = (SELECT MAX(own.id) FROM place_checkins own WHERE own.business_id = b.id AND own.user_id = ?) DESC,
-      pc.created_at DESC, pc.id DESC
-    LIMIT ?
-  `, [businessSlug, viewerUserId ?? 0, viewerUserId ?? 0, safeLimit])
+  const items = await visiblePlaceCheckins(businessSlug, viewerUserId ?? 0, safeLimit)
 
   const handles = await publicHandles(items.map(r => Number(r.user_id)))
 

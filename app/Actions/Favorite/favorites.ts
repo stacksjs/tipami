@@ -1,4 +1,4 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, sql, sqliteWriteOptions } from '@stacksjs/database'
 import type { BusinessVisual } from '../Business/identity'
 import { visualFor } from '../Business/identity'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
@@ -135,6 +135,13 @@ export async function favoritesFor(visitorToken: unknown, userId?: number | null
   return places
 }
 
+function savedBusinesses(customerIds: number[]) {
+  return db.selectFrom('favorites')
+    .innerJoin('businesses', 'businesses.id', '=', 'favorites.business_id')
+    .where('favorites.customer_id', 'in', customerIds)
+    .where('businesses.deleted_at', 'is', null)
+}
+
 /** Which places this browser has saved, as slugs, for marking a list of cards. One query, nothing else loaded. */
 export async function savedSlugs(visitorToken: unknown, userId?: number | null): Promise<string[]> {
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
@@ -142,14 +149,10 @@ export async function savedSlugs(visitorToken: unknown, userId?: number | null):
   if (customerIds.length === 0)
     return []
 
-  const rows = await db.unsafe(`
-    SELECT b.slug, MAX(f.id) AS latest
-    FROM favorites f
-    JOIN businesses b ON b.id = f.business_id
-    WHERE f.customer_id IN (${customerIds.map(() => '?').join(',')}) AND b.deleted_at IS NULL
-    GROUP BY b.id
-    ORDER BY latest DESC
-  `, customerIds).execute() as unknown as Array<{ slug: string }>
+  const rows = await savedBusinesses(customerIds)
+    .select(['businesses.slug', sql`MAX(favorites.id)`.as('latest')])
+    .groupBy('businesses.id').orderBy('latest', 'desc')
+    .execute()
 
   return rows.map(row => String(row.slug))
 }
@@ -161,14 +164,10 @@ export async function savedCount(visitorToken: unknown, userId?: number | null):
   if (customerIds.length === 0)
     return 0
 
-  const rows = await db.unsafe(`
-    SELECT COUNT(DISTINCT f.business_id) AS total
-    FROM favorites f
-    JOIN businesses b ON b.id = f.business_id
-    WHERE f.customer_id IN (${customerIds.map(() => '?').join(',')}) AND b.deleted_at IS NULL
-  `, customerIds).execute() as unknown as Array<{ total?: number }>
-
-  return Number(rows[0]?.total ?? 0)
+  const row = await savedBusinesses(customerIds)
+    .select(sql`COUNT(DISTINCT favorites.business_id)`.as('total'))
+    .executeTakeFirst()
+  return Number(row?.total ?? 0)
 }
 
 /** The full class, since a class assembled in a template is never generated. */

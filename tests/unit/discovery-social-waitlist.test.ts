@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+import { db } from '@stacksjs/database/runtime'
+import { saveBusinessFeatureSettings } from '../../app/Actions/Config/marketplace'
 import { businessBySlug, searchBusinesses } from '../../app/Actions/Business/search'
 import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, leaveWaitlist, setWaitlistEnabled } from '../../app/Actions/Dine/waitlist'
 import { decideReviewFlag, flagReview, pendingReviewFlags } from '../../app/Actions/Review/moderation'
@@ -227,6 +229,39 @@ describe('local taster social graph and curated lists', () => {
 })
 
 describe('live dine-in waitlist', () => {
+  test('a stale notify action cannot undo a completed seating', async () => {
+    database.seed('businesses', [factory.business({ slug: 'oyster-bar', is_partner: 1, offers_dine_in: 1, accepts_waitlist: 1 })])
+    const joined = await joinWaitlist('oyster-bar', { visitorToken: 'waitlistguest1111111', userId: null }, { guestName: 'Maya', partySize: 2 })
+    if (!joined.ok)
+      throw new Error(joined.reason)
+    const update = db.updateTable.bind(db)
+    const write = spyOn(db, 'updateTable').mockImplementation(((table: never) => {
+      database.connection().query("UPDATE waitlist_entries SET status = 'seated' WHERE uuid = ?").run(joined.entry.uuid)
+      return update(table)
+    }) as never)
+    try {
+      expect(await advanceWaitlistEntry('oyster-bar', joined.entry.uuid, 'notified')).toMatchObject({ ok: false, status: 409 })
+    }
+    finally {
+      write.mockRestore()
+    }
+    expect(await businessWaitlist('oyster-bar')).toMatchObject({ entries: [] })
+  })
+
+  test('feature edits keep the current waitlist setting and every unrelated item offer', async () => {
+    const itemOffers = { 1: { kind: 'bogo' } }
+    database.seed('businesses', [factory.business({
+      slug: 'oyster-bar', is_partner: 1, accepts_waitlist: 0,
+      features_json: JSON.stringify({ itemOffers, waitlistEnabled: true }),
+    })])
+    expect(await saveBusinessFeatureSettings('oyster-bar', { storyEnabled: true })).toMatchObject({ features: { waitlistEnabled: false } })
+    expect(await businessWaitlist('oyster-bar')).toMatchObject({ acceptsWaitlist: false })
+    await saveBusinessFeatureSettings('oyster-bar', { waitlistEnabled: true })
+    expect(await businessWaitlist('oyster-bar')).toMatchObject({ acceptsWaitlist: true })
+    const saved = database.connection().query<{ features_json: string }, []>("SELECT features_json FROM businesses WHERE slug = 'oyster-bar'").get()!
+    expect(JSON.parse(saved.features_json)).toMatchObject({ itemOffers, storyEnabled: true })
+  })
+
   test('a party can leave, only it can, and everyone behind it moves up', async () => {
     const [marketId] = database.seed('markets', [factory.market()])
     database.seed('businesses', [factory.business({ slug: 'oyster-bar', name: 'Oyster Bar', is_partner: 1, offers_dine_in: 1, accepts_waitlist: 1, market_id: marketId })])
@@ -276,6 +311,7 @@ describe('live dine-in waitlist', () => {
 
     const notified = await advanceWaitlistEntry('oyster-bar', p1.entry.uuid, 'notified')
     expect(notified.ok).toBe(true)
+    expect(await advanceWaitlistEntry('oyster-bar', p1.entry.uuid, 'notified')).toMatchObject({ ok: false, status: 409 })
     if (notified.ok)
       expect(notified.entry.notifiedAt).not.toBeNull()
 

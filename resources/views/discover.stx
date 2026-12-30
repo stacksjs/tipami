@@ -139,7 +139,7 @@ const discoverClientStrings = JSON.stringify({
   'filters_ux.price': t('filters_ux.price'),
   'filters_ux.delivery_fee': t('filters_ux.delivery_fee'),
   'filters_ux.any_fee': t('filters_ux.any_fee'),
-  'filters_ux.under_fee': t('filters_ux.under_fee'),
+  'discovery_status.up_to': t('discovery_status.up_to'),
   'filters_ux.dietary': t('filters_ux.dietary'),
   'filters_ux.vegetarian': t('filters_ux.vegetarian'),
   'filters_ux.gluten_free': t('filters_ux.gluten_free'),
@@ -340,6 +340,10 @@ const discoverClientStrings = JSON.stringify({
           <div id="discover-map-panel" class="discover-map" hidden :hidden="!mapView()">
             <div id="discover-map-shell" class="relative h-full discover-map-shell">
               <div id="discover-map" ref="discoveryMap" class="overflow-hidden h-full w-full rounded-[inherit] web-bg-paper-sunken"></div>
+              <div :if="pinsFailed() && !mapFailed()" x-cloak class="flex absolute left-3 right-16 top-3 z-[500] gap-2 items-center justify-between p-3 text-[13px] rounded-xl web-bg-paper web-bordered-panel" role="alert">
+                <span>{{ t('discovery_status.pins_failed') }}</span>
+                <button type="button" class="shrink-0 pill" @click="retryPins()">{{ t('common.retry') }}</button>
+              </div>
               <div :if="mapFailed()" x-cloak class="flex absolute inset-0 z-[600] items-center justify-center p-6 rounded-[inherit] web-bg-paper-sunken">
                 <ScreenState icon="i-hugeicons-maps" message="{{ t('discover.map_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="initMap()" />
               </div>
@@ -473,7 +477,7 @@ const discoverClientStrings = JSON.stringify({
                     <i class="h-9 w-9 cover-mark" :class="'i-hugeicons-' + card.icon" aria-hidden="true"></i>
                     <img class="cover-photo" :src="card.photo" :srcset="card.photoSrcset" sizes="(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw" alt="" :loading="card.eager ? 'eager' : 'lazy'" :fetchpriority="card.eager ? 'high' : 'auto'" decoding="async" width="800" height="560">
                     <span class="cover-scrim"></span>
-                    <span :if="card.eta" class="tabular-nums cover-eta"><i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>{{ card.eta }}</span>
+                    <span :if="card.eta" class="tabular-nums cover-eta"><i class="h-3.5 w-3.5" :class="card.estimateMode === 'pickup' ? 'i-hugeicons-shopping-bag-02' : 'i-hugeicons-bicycle-01'" aria-hidden="true"></i>{{ card.eta }}</span>
                   </div>
                   <div class="storefront-listing-copy">
                     <div class="flex gap-2 items-start justify-between">
@@ -488,6 +492,7 @@ const discoverClientStrings = JSON.stringify({
                       <span :class="card.openState === 'open' ? 'listing-open' : ''"><span :if="card.openState === 'open'" class="status-dot" aria-hidden="true"></span>{{ card.openLabel }}</span>
                       <span :if="card.distance"><i class="i-hugeicons-navigation-03" aria-hidden="true"></i>{{ card.distance }}</span>
                     </div>
+                    <p :if="card.laterDishes" class="text-[13px] web-text-ink-soft">{{ card.laterDishes }} · {{ t('discovery_status.outside_window') }}</p>
                     <div :if="card.ordersPaused" class="listing-service meta-row">
                       <span>{{ t('search.orders_paused') }}</span>
                     </div>
@@ -558,10 +563,11 @@ const discoverClientStrings = JSON.stringify({
     <script client>
       import type { TsMap } from 'ts-maps'
       import type { BusinessResult as SearchResult, BusinessSearchPage, DiscoveryPin } from '../../app/Actions/Business/search'
-      import type { SavedPlace } from '../../app/Actions/Favorite/favorites'
+      import { discoveryAccount } from '../lib/discovery-account'
+      import { discoveryRequest } from '../lib/discovery-request'
       import type { FollowedPlaceProof } from '../../app/Actions/Social/discovery'
       import type { DiscoveryBounds, DiscoveryFilters, DiscoveryService, DiscoverySort } from '../../app/Shared/discovery-filters'
-      import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
+      import { ACCOUNT_CHANGED, authToken } from '../functions/session'
       import { say } from '../functions/i18n'
       import { showToast } from '../functions/toast'
       import { discoveryListing as toDiscoveryListing, priceMark } from '../lib/discovery-listing'
@@ -579,7 +585,7 @@ const discoverClientStrings = JSON.stringify({
 
       const { firstPage, facets, centre, placeBase, pageLocale, currency, currencyCode } = discoveryPage
 
-      /** Fees read the way this page's language writes money: "Unter 2 €" on a German page. */
+      /** Fees read the way this page's language writes money: "Bis 4 €" on a German page. */
       const feeFormat = { currencyCode, locale: pageLocale }
 
       /*
@@ -690,35 +696,10 @@ const discoverClientStrings = JSON.stringify({
         return tasteMatches([...favoriteCuisines(), ...dietaryTags()], card.haystack)
       }
 
-      async function loadFollowedProof() {
-        if (!authToken()) {
-          followedProof.set({})
-          followedOnly.set(false)
-          myTasteOnly.set(false)
-          favoriteCuisines.set([])
-          dietaryTags.set([])
-          return
-        }
-        try {
-          const [proofRes, profileRes] = await Promise.all([
-            apiGet('/api/social/proof', 'no-store'),
-            apiGet('/api/profile', 'no-store'),
-          ])
-          if (proofRes.ok) {
-            const body = await proofRes.json()
-            followedProof.set(body?.data && typeof body.data === 'object' ? body.data : {})
-          }
-          if (profileRes.ok) {
-            const pBody = await profileRes.json()
-            favoriteCuisines.set(Array.isArray(pBody?.data?.favoriteCuisines) ? pBody.data.favoriteCuisines : [])
-            dietaryTags.set(Array.isArray(pBody?.data?.dietaryTags) ? pBody.data.dietaryTags : [])
-          }
-        }
-        catch {}
+      if (!authToken()) {
+        followedOnly.set(false)
+        myTasteOnly.set(false)
       }
-
-      useEventListener(ACCOUNT_CHANGED, () => { void loadFollowedProof() })
-      void loadFollowedProof()
 
       useEventListener('keydown', (event: KeyboardEvent) => {
         if (event.key === 'Escape' && openPopover())
@@ -776,37 +757,20 @@ const discoverClientStrings = JSON.stringify({
         }
       }
 
-      async function readPage(params: string, signal?: AbortSignal): Promise<BusinessSearchPage> {
-        // apiGet carries the native session; a browser's rides in its cookie.
-        const response = await apiGet(`/api/businesses?${params}`, undefined, signal)
-        if (!response.ok)
-          throw new Error('Places are unavailable')
-        return await response.json() as BusinessSearchPage
-      }
+      const listRequest = discoveryRequest<BusinessSearchPage>({
+        failed: value => loadFailed.set(value),
+        busy: value => loading.set(value),
+      })
+      const moreRequest = discoveryRequest<BusinessSearchPage>({
+        failed: value => moreFailed.set(value),
+        busy: value => loadingMore.set(value),
+      })
 
-      let listRequest: AbortController | undefined
-
-      async function loadResults(params: string) {
-        listRequest?.abort()
-        const request = new AbortController()
-        listRequest = request
-        loading.set(true)
-        loadFailed.set(false)
-        moreFailed.set(false)
-        try {
-          const page = await readPage(params, request.signal)
-          if (request.signal.aborted || params !== listParams())
-            return
+      function loadResults(params: string) {
+        moreRequest.reset()
+        return listRequest.load(params, () => params === listParams(), (page) => {
           results.set({ params, cards: page.data.map(toCard), total: page.total, nextOffset: page.nextOffset, closedCount: page.closedCount })
-        }
-        catch {
-          if (!request.signal.aborted)
-            loadFailed.set(true)
-        }
-        finally {
-          if (listRequest === request && params === listParams())
-            loading.set(false)
-        }
+        })
       }
 
       // Typing asks once the buyer pauses, not on every letter.
@@ -816,11 +780,10 @@ const discoverClientStrings = JSON.stringify({
       }, 250)
 
       watch(listParams, (params) => {
-        listRequest?.abort()
-        if (params === results().params && !loadFailed()) {
-          loading.set(false)
+        listRequest.reset()
+        moreRequest.reset()
+        if (params === results().params)
           return
-        }
         loading.set(true)
         loadResultsSoon(params)
       }, { immediate: true })
@@ -829,18 +792,14 @@ const discoverClientStrings = JSON.stringify({
         void loadResults(listParams())
       }
 
-      async function loadMore() {
+      function loadMore() {
         const current = results()
-        if (current.nextOffset === null || loadingMore())
+        if (current.nextOffset === null || loadingMore() || loading() || current.params !== listParams())
           return
-        loadingMore.set(true)
-        moreFailed.set(false)
-        try {
-          const next = new URLSearchParams(current.params)
-          next.set('offset', String(current.nextOffset))
-          const page = await readPage(next.toString())
-          if (results() !== current)
-            return
+        const next = new URLSearchParams(current.params)
+        next.set('offset', String(current.nextOffset))
+        const stillCurrent = () => current === results() && current.params === listParams()
+        return moreRequest.load(next.toString(), stillCurrent, (page) => {
           const seen = new Set(current.cards.map(card => card.slug))
           results.set({
             ...current,
@@ -848,13 +807,7 @@ const discoverClientStrings = JSON.stringify({
             total: page.total,
             nextOffset: page.nextOffset,
           })
-        }
-        catch {
-          moreFailed.set(true)
-        }
-        finally {
-          loadingMore.set(false)
-        }
+        })
       }
 
       const activeChips = derived(() => {
@@ -991,55 +944,23 @@ const discoverClientStrings = JSON.stringify({
       const saved = state<string[]>([])
       const saveFailed = state(false)
 
-      async function loadSaved() {
-        const response = await apiGet('/api/saved').catch(() => null)
+      const account = discoveryAccount({
+        saved: slugs => saved.set(slugs),
+        proof: proof => followedProof.set(proof),
+        taste: (cuisines, tags) => {
+          favoriteCuisines.set(cuisines)
+          dietaryTags.set(tags)
+        },
+        failed: failed => saveFailed.set(failed),
+        changed: value => showToast(
+          value ? say('story.toast_saved', 'Saved to your places') : say('story.toast_removed', 'Removed from saved places'),
+          value ? 'success' : 'default',
+        ),
+      })
+      void account.refresh(Boolean(authToken()))
 
-        if (!response || !response.ok)
-          return
-
-        const { data }: { data: Pick<SavedPlace, 'slug'>[] } = await response.json()
-
-        saved.set(data.map(place => place.slug))
-      }
-
-      const savedReady = loadSaved()
-      const pendingSaves = new Set()
-
-      async function toggleSaved(slug: string) {
-        if (pendingSaves.has(slug))
-          return
-
-        pendingSaves.add(slug)
-        await savedReady.catch(() => {})
-        saveFailed.set(false)
-        const wasSaved = saved().includes(slug)
-        setSaved(slug, !wasSaved)
-
-        try {
-          const response = await send(`/api/businesses/${slug}/save`, { saved: !wasSaved })
-          if (!response.ok)
-            throw new Error('Save failed')
-
-          const { data } = await response.json()
-          setSaved(slug, data.saved)
-          showToast(
-            data.saved
-              ? say('story.toast_saved', 'Saved to your places')
-              : say('story.toast_removed', 'Removed from saved places'),
-            data.saved ? 'success' : 'default',
-          )
-        }
-        catch {
-          setSaved(slug, wasSaved)
-          saveFailed.set(true)
-        }
-        finally {
-          pendingSaves.delete(slug)
-        }
-      }
-
-      function setSaved(slug: string, value: boolean) {
-        saved.update(items => value ? [...new Set([...items, slug])] : items.filter(item => item !== slug))
+      function toggleSaved(slug: string) {
+        return account.toggle(slug)
       }
 
       function toggleCuisine(value: string) {
@@ -1124,33 +1045,59 @@ const discoverClientStrings = JSON.stringify({
       const mapRef = useRef('discoveryMap')
       const mapFailed = state(false)
       let map: TsMap | null = null
-      let disposeMap: (() => void) | null = null
+      type Cleanup = () => void
+      let disposeMap: Cleanup | null = null
       const pins = state<Pin[]>([])
+      const displayedPinsFor = state('')
+      const pinsFailed = state(false)
       const pinParams = derived(() => mapView() && viewport()
         ? discoveryApiParams(filters(), centre, { bounds: viewport(), view: 'pins', limit: 1000 }).toString()
         : '')
-      let pinRequest: AbortController | undefined
+      const pinRequest = discoveryRequest<{ data: DiscoveryPin[] }>({ failed: value => pinsFailed.set(value) })
 
-      const loadPins = useDebounce(async (params: string) => {
-        if (!params || params !== pinParams())
+      function readPins(params: string) {
+        if (!params)
           return
-        pinRequest?.abort()
-        const request = new AbortController()
-        pinRequest = request
-        try {
-          const response = await apiGet(`/api/businesses?${params}`, undefined, request.signal)
-          if (!response.ok)
-            return
-          const { data }: { data: DiscoveryPin[] } = await response.json()
-          if (!request.signal.aborted && params === pinParams())
-            pins.set(data.map(pin => ({ ...pin, price: priceMark(pin.priceTier, currency) })))
-        }
-        catch {
-          // The pins already drawn stay until the next move asks again.
-        }
-      }, 200)
+        return pinRequest.load(params, () => params === pinParams(), ({ data }) => {
+          pins.set(data.map(pin => ({ ...pin, price: priceMark(pin.priceTier, currency) })))
+          displayedPinsFor.set(params)
+        })
+      }
 
-      watch(pinParams, params => loadPins(params))
+      const loadPins = useDebounce(readPins, 200)
+      watch(pinParams, (params) => {
+        pinRequest.reset()
+        if (params)
+          loadPins(params)
+      })
+
+      function retryPins() {
+        void readPins(pinParams())
+      }
+      useEventListener('online', () => {
+        if (pinsFailed())
+          retryPins()
+      })
+
+      useEventListener(ACCOUNT_CHANGED, () => {
+        const signedIn = Boolean(authToken())
+        void account.refresh(signedIn)
+        if (!signedIn) {
+          followedOnly.set(false)
+          myTasteOnly.set(false)
+        }
+        // The same filter string now refers to a different person's choices.
+        listRequest.reset()
+        moreRequest.reset()
+        const previous = new URLSearchParams(results().params)
+        if (followedOnly() || myTasteOnly() || previous.has('followed') || previous.has('taste'))
+          results.set({ params: '', cards: [], total: 0, nextOffset: null, closedCount: 0 })
+        void loadResults(listParams())
+        pinRequest.reset()
+        displayedPinsFor.set('')
+        if (pinParams())
+          retryPins()
+      })
 
       effect(() => {
         if (mapView())
@@ -1158,8 +1105,10 @@ const discoverClientStrings = JSON.stringify({
       })
 
       onDestroy(() => {
-        listRequest?.abort()
-        pinRequest?.abort()
+        account.stop()
+        listRequest.reset()
+        moreRequest.reset()
+        pinRequest.reset()
         disposeMap?.()
         disposeMap = null
       })
@@ -1244,7 +1193,7 @@ const discoverClientStrings = JSON.stringify({
         map.on('zoomend', publishViewport)
         publishViewport()
 
-        const stopPins = effect(() => discoveryMap.setListings(pins()))
+        const stopPins = effect(() => discoveryMap.setListings(displayedPinsFor() === pinParams() ? pins() : []))
         const stopHover = effect(() => discoveryMap.setHighlightedSlug(hoveredSlug() || selectedPinSlug() || null))
 
         disposeMap = () => {

@@ -39,11 +39,12 @@ export interface DiscoveryFacets {
 export async function discoveryFacets(area: { latitude: number, longitude: number, radiusMeters: number }): Promise<DiscoveryFacets> {
   const centre = { latitude: area.latitude, longitude: area.longitude }
   const box = boundingBox(centre, area.radiusMeters)
-  const rows = await db.unsafe(
-    `SELECT type, cuisine, price_tier, latitude, longitude FROM businesses
-     WHERE deleted_at IS NULL AND latitude >= ? AND latitude <= ? AND longitude >= ? AND longitude <= ?`,
-    [box.minLatitude, box.maxLatitude, box.minLongitude, box.maxLongitude],
-  ).execute() as Array<Record<string, unknown>>
+  const rows = await db.selectFrom('businesses')
+    .select(['type', 'cuisine', 'price_tier', 'latitude', 'longitude'])
+    .where('deleted_at', 'is', null)
+    .where('latitude', '>=', box.minLatitude).where('latitude', '<=', box.maxLatitude)
+    .where('longitude', '>=', box.minLongitude).where('longitude', '<=', box.maxLongitude)
+    .execute()
 
   return tallyFacets(withinRadius(rows, centre, area.radiusMeters).map(({ row }) => row))
 }
@@ -59,11 +60,15 @@ export function tallyFacets(rows: Array<Record<string, unknown>>): DiscoveryFace
     const type = String(row.type ?? '')
     types.set(type, (types.get(type) ?? 0) + 1)
 
+    const counted = new Set<string>()
     for (const part of String(row.cuisine ?? '').split(',')) {
       const label = part.trim()
       if (!label)
         continue
       const value = label.toLowerCase()
+      if (counted.has(value))
+        continue
+      counted.add(value)
       const seen = cuisines.get(value)
       cuisines.set(value, { value, label: seen?.label ?? label, count: (seen?.count ?? 0) + 1 })
     }

@@ -14,6 +14,8 @@
  * Pure, so the server view, the endpoint, the browser and the tests share it.
  */
 
+import { parseCoordinates } from '@stacksjs/commerce/geo'
+
 export const DISCOVERY_PAGE_SIZE = 60
 
 /** The widest map view the endpoint answers, in degrees, so a zoomed-out map does not read a continent. */
@@ -181,13 +183,15 @@ export function formatDiscoveryBounds(bounds: DiscoveryBounds): string {
  * pins nearest the centre instead of dropping all of them.
  */
 export function parseDiscoveryBounds(value: unknown): DiscoveryBounds | null {
-  const parts = String(value ?? '').split(',').map(part => Number(part))
-  if (parts.length !== 4 || parts.some(part => !Number.isFinite(part)))
+  const parts = String(value ?? '').split(',')
+  if (parts.length !== 4)
     return null
-
-  const [south, west, north, east] = parts as [number, number, number, number]
-  if (south < -90 || north > 90 || west < -180 || east > 180 || south > north || west > east)
+  const start = parseCoordinates(parts[0], parts[1])
+  const end = parseCoordinates(parts[2], parts[3])
+  if (!start || !end || start.latitude > end.latitude || start.longitude > end.longitude)
     return null
+  const { latitude: south, longitude: west } = start
+  const { latitude: north, longitude: east } = end
 
   const narrow = (low: number, high: number): [number, number] => {
     if (high - low <= MAX_BOUNDS_SPAN_DEGREES)

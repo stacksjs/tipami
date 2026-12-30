@@ -210,7 +210,7 @@ export async function postSurplusReserve(request: any) {
   const body = await readJsonBody(request)
   const res = await reserveSurplusBag(bagId, buyer, Number(body.quantity ?? 1), body.attemptKey)
   if (!res.ok)
-    return response.json({ message: res.reason, code: res.code }, res.status)
+    return response.json({ message: res.reason, code: res.code, quantityRemaining: res.quantityRemaining }, res.status)
   const { replayed, ...data } = res
   return Response.json({ data }, { status: replayed ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } })
 }

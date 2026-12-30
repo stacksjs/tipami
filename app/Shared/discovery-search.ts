@@ -1,11 +1,14 @@
-const synonyms: Record<string, string[]> = {
-  coffee: ['coffee', 'kaffee', 'cafe', 'espresso'],
-  kaffee: ['kaffee', 'coffee', 'cafe', 'espresso'],
-  bakery: ['bakery', 'backerei', 'baeckerei', 'brot', 'pastry'],
-  backerei: ['backerei', 'baeckerei', 'bakery', 'brot'],
-  baeckerei: ['baeckerei', 'backerei', 'bakery', 'brot'],
-  doner: ['doner', 'doener', 'kebab', 'kebap'],
-  kebab: ['kebab', 'kebap', 'doner', 'doener'],
+import type { BusinessResult } from '../Actions/Business/search'
+
+const synonymGroups = [
+  ['coffee', 'kaffee', 'cafe', 'espresso'],
+  ['bakery', 'backerei', 'baeckerei', 'brot', 'pastry'],
+  ['doner', 'doener', 'kebab', 'kebap'],
+]
+const synonyms = new Map(synonymGroups.flatMap(group => group.map(term => [term, group] as const)))
+
+export function searchVariants(word: string): string[] {
+  return synonyms.get(word) ?? [word]
 }
 
 export function foldSearchText(value: string): string {
@@ -17,10 +20,7 @@ export function discoverySearchWords(value: string): string[] {
 }
 
 export function matchesDiscoveryWords(words: string[], foldedText: string): boolean {
-  return words.every((word) => {
-    const variants = Object.hasOwn(synonyms, word) ? synonyms[word] : undefined
-    return variants ? variants.some(term => foldedText.includes(term)) : foldedText.includes(word)
-  })
+  return words.every(word => searchVariants(word).some(term => foldedText.includes(term)))
 }
 
 /**
@@ -29,5 +29,25 @@ export function matchesDiscoveryWords(words: string[], foldedText: string): bool
  * The endpoint filters on it and the card badge shows it, from this one rule.
  */
 export function matchesTaste(terms: readonly string[], foldedText: string): boolean {
-  return terms.some(term => foldedText.includes(foldSearchText(String(term).replace(/_/g, ' '))))
+  const normalize = (value: string) => foldSearchText(value).replace(/[-_\s]+/g, ' ').trim()
+  const text = normalize(foldedText)
+  return terms.some((term) => {
+    const key = normalize(String(term))
+    return key.length > 0 && text.includes(key)
+  })
+}
+
+/** Web and native cards present the same quoted range, including for pickup without coordinates. */
+export function discoveryEta(business: BusinessResult): { from: number, to: number } | null {
+  if (!business?.isPartner || business.ordersPaused || business.estimateMode === 'dinein')
+    return null
+  const pickup = business.estimateMode === 'pickup'
+  if (pickup ? !business.offersPickup : !business.offersDelivery || business.distanceMeters == null)
+    return null
+  const { estimatedEtaMinutes: from, estimatedEtaUpperMinutes: to } = business
+  return Number.isFinite(from) && Number.isFinite(to) ? { from, to } : null
+}
+
+export function laterDishes(business: BusinessResult): string {
+  return (business.matchingDishes ?? []).filter(dish => dish.availableAtMenuTime === false).map(dish => dish.name).join(', ')
 }

@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database'
+import { directoryCityRows } from '../../Queries/Business/locations'
 import { storefrontOrigin } from '../Request/context'
 import { distanceInMeters } from './geo'
 import { geocodeReverse, geocodeSearch } from './geocoder'
@@ -63,24 +63,7 @@ async function directoryCitySummaries(): Promise<Array<{
     return DIRECTORY_CITY_CACHE.items
 
   try {
-    const rows = await db.unsafe(`
-      SELECT
-        b.city AS city,
-        COUNT(*) AS total,
-        AVG(b.latitude) AS avg_lat,
-        AVG(b.longitude) AS avg_lng,
-        COALESCE(m.currency, 'usd') AS currency,
-        COALESCE(m.country_code, CASE WHEN LOWER(COALESCE(m.currency, 'usd')) = 'eur' THEN 'DE' ELSE 'US' END) AS country_code,
-        COALESCE(m.slug, '') AS market_slug
-      FROM businesses b
-      LEFT JOIN markets m ON m.id = b.market_id
-      WHERE b.deleted_at IS NULL
-        AND b.city IS NOT NULL
-        AND TRIM(b.city) != ''
-      GROUP BY b.city, m.country_code, m.currency, m.slug
-      ORDER BY total DESC
-      LIMIT 120
-    `).execute() as unknown as Array<Record<string, unknown>>
+    const rows = await directoryCityRows()
 
     const parsed = rows
       .map(r => ({

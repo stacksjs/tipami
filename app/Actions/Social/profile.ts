@@ -1,10 +1,19 @@
-import { db } from '@stacksjs/database/runtime'
+import { db, sql } from '@stacksjs/database/runtime'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { schema } from '@stacksjs/validation'
+import {
+  profileCounts,
+  profileCuisines,
+  profileLists,
+  profilePeople,
+  profilePhotos,
+  profileRatings,
+  reserveHandle,
+  savedPlaceRows,
+} from '../../Queries/Social/profile'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
 import { visualFor } from '../Business/identity'
 import { t } from '../Locale/translate'
-import { rows } from './rows'
 
 /**
  * A person's public profile.
@@ -172,11 +181,11 @@ export async function ensureProfile(userId: number): Promise<ProfileRow | null> 
   if (!userId)
     return null
 
-  const [existing] = await rows('SELECT * FROM profiles WHERE user_id = ? LIMIT 1', [userId])
+  const existing = await db.selectFrom('profiles').selectAll().where('user_id', '=', userId).executeTakeFirst()
   if (existing)
     return toProfile(existing)
 
-  const [user] = await rows('SELECT id, name, uuid FROM users WHERE id = ? LIMIT 1', [userId])
+  const user = await db.selectFrom('users').select(['id', 'name', 'uuid']).where('id', '=', userId).executeTakeFirst()
   if (!user)
     return null
 
@@ -185,8 +194,8 @@ export async function ensureProfile(userId: number): Promise<ProfileRow | null> 
 
   // Six characters of the uuid, then more of it on the rare collision.
   for (const length of [6, 10, 16]) {
-    await db.unsafe('INSERT OR IGNORE INTO profiles (user_id, handle) VALUES (?, ?)', [userId, `${base}-${salt.slice(0, length)}`]).execute()
-    const [made] = await rows('SELECT * FROM profiles WHERE user_id = ? LIMIT 1', [userId])
+    await reserveHandle(userId, `${base}-${salt.slice(0, length)}`)
+    const made = await db.selectFrom('profiles').selectAll().where('user_id', '=', userId).executeTakeFirst()
     if (made)
       return toProfile(made)
   }
@@ -205,7 +214,7 @@ export async function publicHandles(userIds: number[]): Promise<Map<number, stri
   if (wanted.length === 0)
     return handles
 
-  const existing = await rows(`SELECT user_id, handle, is_public FROM profiles WHERE user_id IN (${wanted.map(() => '?').join(',')})`, wanted)
+  const existing = await db.selectFrom('profiles').select(['user_id', 'handle', 'is_public']).where('user_id', 'in', wanted).execute()
   const found = new Set<number>()
   for (const row of existing) {
     found.add(Number(row.user_id))
@@ -259,23 +268,18 @@ export async function updateProfile(
     ...(input.allergenExclusions !== undefined && { allergen_exclusions: JSON.stringify(parseTagList(input.allergenExclusions, ALLOWED_ALLERGENS)) }),
     ...(input.favoriteCuisines !== undefined && { favorite_cuisines: JSON.stringify(parseTagList(input.favoriteCuisines, ALLOWED_FAVORITE_CUISINES)) }),
   }
-  const assignments = [...Object.keys(changes).map(column => `${column} = ?`), 'updated_at = CURRENT_TIMESTAMP']
-  const [saved] = await rows(
-    `UPDATE profiles SET ${assignments.join(', ')} WHERE user_id = ? RETURNING *`,
-    [...Object.values(changes), userId],
-  )
+  const saved = await db.updateTable('profiles')
+    .set({ ...changes, updated_at: sql`CURRENT_TIMESTAMP` })
+    .where('user_id', '=', userId)
+    .returningAll().executeTakeFirst()
   return saved ? { ok: true, profile: toProfile(saved) } : { ok: false, reason: t('common.sign_in_first') }
 }
 
 /** The account behind a handle, whatever its visibility. For the follow routes, which check that themselves. */
 export async function profileByHandle(handle: string): Promise<ProfileRow | null> {
-  const [row] = await rows('SELECT * FROM profiles WHERE handle = ? LIMIT 1', [String(handle ?? '').toLowerCase()])
+  const row = await db.selectFrom('profiles').selectAll()
+    .where('handle', '=', String(handle ?? '').toLowerCase()).executeTakeFirst()
   return row ? toProfile(row) : null
-}
-
-async function count(sql: string, params: unknown[]): Promise<number> {
-  const [row] = await rows(sql, params)
-  return Number(row?.n ?? 0)
 }
 
 /**
@@ -293,45 +297,18 @@ export async function publicProfile(handle: string, viewerUserId: number | null)
   if (!profile.isPublic && !isMe)
     return null
 
-  const [user] = await rows('SELECT name, created_at FROM users WHERE id = ? LIMIT 1', [profile.userId])
+  const user = await db.selectFrom('users').select(['name', 'created_at']).where('id', '=', profile.userId).executeTakeFirst()
   if (!user)
     return null
 
   const name = String(user.name ?? '')
-  const published = `
-    FROM business_reviews br
-    JOIN customers c ON c.id = br.customer_id
-    JOIN businesses b ON b.id = br.business_id
-    WHERE c.user_id = ? AND br.is_published = 1 AND br.deleted_at IS NULL AND b.deleted_at IS NULL`
-
-  const [ratingRows, photos, followers, following, listRows, followingThem, checkinCount, cuisineRows] = await Promise.all([
-    rows(`SELECT br.rating AS rating, COUNT(*) AS n ${published} GROUP BY br.rating`, [profile.userId]),
-    count(`SELECT COUNT(*) AS n FROM review_photos rp WHERE rp.business_review_id IN (SELECT br.id ${published})`, [profile.userId]),
-    count('SELECT COUNT(*) AS n FROM taster_follows WHERE followed_user_id = ?', [profile.userId]),
-    count('SELECT COUNT(*) AS n FROM taster_follows WHERE follower_user_id = ?', [profile.userId]),
-    rows(`
-      SELECT
-        cl.slug, cl.title, cl.city,
-        (SELECT COUNT(*) FROM curated_list_items cli WHERE cli.curated_list_id = cl.id) AS item_count,
-        (SELECT b2.slug FROM curated_list_items cli2 JOIN businesses b2 ON b2.id = cli2.business_id WHERE cli2.curated_list_id = cl.id AND b2.deleted_at IS NULL ORDER BY cli2.position ASC, cli2.id ASC LIMIT 1) AS first_slug,
-        (SELECT b2.name FROM curated_list_items cli2 JOIN businesses b2 ON b2.id = cli2.business_id WHERE cli2.curated_list_id = cl.id AND b2.deleted_at IS NULL ORDER BY cli2.position ASC, cli2.id ASC LIMIT 1) AS first_name,
-        (SELECT b2.cuisine FROM curated_list_items cli2 JOIN businesses b2 ON b2.id = cli2.business_id WHERE cli2.curated_list_id = cl.id AND b2.deleted_at IS NULL ORDER BY cli2.position ASC, cli2.id ASC LIMIT 1) AS first_cuisine
-      FROM curated_lists cl
-      WHERE cl.user_id = ? AND cl.is_public = 1
-      ORDER BY cl.id DESC
-      LIMIT 12`, [profile.userId]),
-    viewerUserId && !isMe
-      ? count('SELECT COUNT(*) AS n FROM taster_follows WHERE follower_user_id = ? AND followed_user_id = ?', [viewerUserId, profile.userId])
-      : Promise.resolve(0),
-    count('SELECT COUNT(*) AS n FROM place_checkins WHERE user_id = ?', [profile.userId]),
-    rows(`
-      SELECT b.cuisine AS cuisine, COUNT(*) AS n
-      ${published}
-      AND b.cuisine IS NOT NULL AND TRIM(b.cuisine) != ''
-      GROUP BY b.cuisine
-      ORDER BY n DESC
-      LIMIT 8`, [profile.userId]),
+  const [ratingRows, counts, listRows, cuisineRows] = await Promise.all([
+    profileRatings(profile.userId),
+    profileCounts(profile.userId, isMe ? null : viewerUserId),
+    profileLists(profile.userId),
+    profileCuisines(profile.userId),
   ])
+  const { photos, followers, following, followingThem, checkinCount } = counts
 
   const cuisineCounts = new Map<string, number>()
   for (const row of cuisineRows) {
@@ -358,25 +335,9 @@ export async function publicProfile(handle: string, viewerUserId: number | null)
   const saved = profile.showsSaved ? await savedPlaces(profile.userId) : []
 
   const [photoRows, followingRows, followerRows] = await Promise.all([
-    rows(`
-      SELECT rp.url, rp.alt, b.slug, b.name AS business_name
-      FROM review_photos rp
-      JOIN business_reviews br ON br.id = rp.business_review_id
-      JOIN customers c ON c.id = br.customer_id
-      JOIN businesses b ON b.id = br.business_id
-      WHERE c.user_id = ? AND br.is_published = 1 AND br.deleted_at IS NULL AND b.deleted_at IS NULL
-      ORDER BY br.created_at DESC, rp.position ASC
-      LIMIT 9`, [profile.userId]),
-    rows(`
-      SELECT u.id, u.name FROM taster_follows f
-      JOIN users u ON u.id = f.followed_user_id
-      LEFT JOIN profiles p ON p.user_id = u.id
-      WHERE f.follower_user_id = ? AND (p.id IS NULL OR p.is_public = 1) ORDER BY f.id DESC LIMIT 8`, [profile.userId]),
-    rows(`
-      SELECT u.id, u.name FROM taster_follows f
-      JOIN users u ON u.id = f.follower_user_id
-      LEFT JOIN profiles p ON p.user_id = u.id
-      WHERE f.followed_user_id = ? AND (p.id IS NULL OR p.is_public = 1) ORDER BY f.id DESC LIMIT 8`, [profile.userId]),
+    profilePhotos(profile.userId),
+    profilePeople(profile.userId, 'following'),
+    profilePeople(profile.userId, 'followers'),
   ])
   const peopleHandles = await publicHandles([...followingRows, ...followerRows].map(row => Number(row.id)))
   const people = (list: Array<Record<string, unknown>>): ProfilePerson[] => list
@@ -429,15 +390,7 @@ export async function publicProfile(handle: string, viewerUserId: number | null)
 }
 
 async function savedPlaces(userId: number): Promise<ProfilePlace[]> {
-  const saved = await rows(`
-    SELECT b.slug, b.name, b.city, b.cuisine, b.type, b.rating_average, b.rating_count
-    FROM favorites f
-    JOIN customers c ON c.id = f.customer_id
-    JOIN businesses b ON b.id = f.business_id
-    WHERE c.user_id = ? AND b.deleted_at IS NULL
-    GROUP BY b.id
-    ORDER BY MAX(f.id) DESC
-    LIMIT 12`, [userId])
+  const saved = await savedPlaceRows(userId)
 
   return saved.map((row) => {
     const visual = visualFor({ name: row.name, slug: row.slug, type: row.type, cuisine: row.cuisine })

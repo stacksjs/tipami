@@ -1,16 +1,18 @@
+import type { Sql } from '@stacksjs/database/runtime'
+import { candidateBatch, matchingLists, matchingTasters, searchCandidates } from '../../Queries/Social/typeahead'
+import { discoverySearchWords, foldSearchText, matchesDiscoveryWords, searchVariants } from '../../Shared/discovery-search'
+import { menuAvailabilityForBusinesses } from '../Order/menu-availability'
 import { visualFor } from '../Business/identity'
 import { personMark } from './profile'
-import { rows } from './rows'
 
 /**
  * Fast unified typeahead for the header search bar (`/` or `Cmd+K`).
- * Returns matching places, dishes, public curated lists, and local tasters in
- * one lightweight query.
+ * Place and dish suggestions share the directory's accent and word matching.
  */
 
 export interface TypeaheadResult {
   places: Array<{ slug: string, name: string, cuisine: string, city: string, ratingAverage: number, icon: string }>
-  dishes: Array<{ name: string, businessSlug: string, businessName: string, priceCents: number }>
+  dishes: Array<{ name: string, businessSlug: string, businessName: string, priceCents: number, currency: string, availableAtMenuTime: boolean }>
   lists: Array<{ slug: string, title: string, city: string, itemCount: number }>
   tasters: Array<{ handle: string, name: string, city: string, initials: string, hue: number }>
 }
@@ -20,7 +22,8 @@ export async function globalTypeahead(
   options: { market?: string, limit?: number } = {},
 ): Promise<TypeaheadResult> {
   const q = String(rawQuery ?? '').trim()
-  if (q.length < 2)
+  const words = discoverySearchWords(q)
+  if (q.length < 2 || !words.length)
     return { places: [], dishes: [], lists: [], tasters: [] }
 
   const escaped = q.replace(/[\\%_]/g, '\\$&')
@@ -28,49 +31,35 @@ export async function globalTypeahead(
   const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 5), 1), 10)
   const market = options.market?.trim() || ''
 
+  // SQLite folds ASCII only. Narrow on the first word, retaining every
+  // non-ASCII candidate, then match all words before limiting suggestions.
+  const variants = searchVariants(words[0]!)
+  const { places, dishes } = searchCandidates(market, variants)
+
+  async function firstMatches(query: Sql) {
+    const result = []
+    const batchSize = 256
+    for (let offset = 0; ; offset += batchSize) {
+      const batch = await candidateBatch(query, batchSize, offset)
+      for (const row of batch) {
+        if (matchesDiscoveryWords(words, foldSearchText(String(row.search_text))))
+          result.push(row)
+        if (result.length === limit)
+          return result
+      }
+      if (batch.length < batchSize)
+        return result
+    }
+  }
+
   const [placeRows, dishRows, listRows, tasterRows] = await Promise.all([
-    rows(`
-      SELECT b.slug, b.name, b.type, b.cuisine, b.city, b.rating_average
-      FROM businesses b
-      ${market ? 'JOIN markets m ON m.id = b.market_id' : ''}
-      WHERE b.deleted_at IS NULL
-        ${market ? 'AND m.slug = ?' : ''}
-        AND (b.name LIKE ? ESCAPE '\\' OR b.cuisine LIKE ? ESCAPE '\\' OR b.city LIKE ? ESCAPE '\\')
-      ORDER BY b.is_partner DESC, b.rating_count DESC, b.name ASC
-      LIMIT ?
-    `, market ? [market, like, like, like, limit] : [like, like, like, limit]),
-    rows(`
-      SELECT p.name, p.price AS price_cents, b.slug AS business_slug, b.name AS business_name
-      FROM products p
-      JOIN businesses b ON b.id = p.business_id
-      ${market ? 'JOIN markets m ON m.id = b.market_id' : ''}
-      WHERE b.deleted_at IS NULL
-        AND b.is_partner = 1
-        AND COALESCE(p.is_available, 1) = 1
-        ${market ? 'AND m.slug = ?' : ''}
-        AND (p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')
-      ORDER BY p.name ASC
-      LIMIT ?
-    `, market ? [market, like, like, limit] : [like, like, limit]),
-    rows(`
-      SELECT cl.slug, cl.title, cl.city,
-        (SELECT COUNT(*) FROM curated_list_items cli WHERE cli.curated_list_id = cl.id) AS item_count
-      FROM curated_lists cl
-      WHERE cl.is_public = 1
-        AND (cl.title LIKE ? ESCAPE '\\' OR cl.description LIKE ? ESCAPE '\\' OR cl.city LIKE ? ESCAPE '\\')
-      ORDER BY item_count DESC, cl.id DESC
-      LIMIT ?
-    `, [like, like, like, Math.min(limit, 4)]),
-    rows(`
-      SELECT p.handle, p.city, u.name
-      FROM profiles p
-      JOIN users u ON u.id = p.user_id
-      WHERE p.is_public = 1
-        AND (u.name LIKE ? ESCAPE '\\' OR p.city LIKE ? ESCAPE '\\' OR p.bio LIKE ? ESCAPE '\\')
-      ORDER BY p.id ASC
-      LIMIT ?
-    `, [like, like, like, Math.min(limit, 4)]),
+    firstMatches(places),
+    firstMatches(dishes),
+    matchingLists(like, Math.min(limit, 4)),
+    matchingTasters(like, Math.min(limit, 4)),
   ])
+
+  const availability = await menuAvailabilityForBusinesses([...new Set(dishRows.map(row => Number(row.business_id)))], new Date())
 
   return {
     places: placeRows.map((row) => {
@@ -89,6 +78,8 @@ export async function globalTypeahead(
       businessSlug: String(row.business_slug),
       businessName: String(row.business_name),
       priceCents: Number(row.price_cents ?? 0),
+      currency: String(row.currency || 'usd'),
+      availableAtMenuTime: availability.get(Number(row.business_id))?.available(Number(row.id), Number(row.category_id)) ?? true,
     })),
     lists: listRows.map(row => ({
       slug: String(row.slug),

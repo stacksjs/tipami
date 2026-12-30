@@ -1,10 +1,22 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, sql, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import {
+  activeBagForReservation,
+  businessReservationRows,
+  buyerReservations,
+  pickupReservations,
+  previousReservation,
+  publicBags,
+  recordCollection,
+  reservableBags,
+  reservedHolds,
+  surplusBusiness,
+} from '../../Queries/Business/surplus'
 import { evaluateConfigurableSurplusBag, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { normalizePlacementKey } from '../Order/placement-attempt'
 import { visualFor } from './identity'
 import { t } from '../Locale/translate'
 import { ownPhotoPath } from '../Media/own-photo'
-import { holdWindowPassed, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
+import { holdWindowPassed, isPublicSurplusBag, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -96,40 +108,19 @@ function toReservationView(row: Record<string, unknown>): SurplusReservationView
   }
 }
 
-const reservationSelect = `
-  SELECT sr.id, sr.uuid, sr.surplus_bag_id, sr.customer_id, sr.quantity, sr.total_cents, sr.pickup_code, sr.status, sr.redeemed_at,
-    sb.title, sb.quantity_remaining, b.slug AS business_slug, b.name AS business_name, details.collected_at, details.pickup_date,
-    COALESCE(details.pickup_start, sb.pickup_start) AS pickup_start,
-    COALESCE(details.pickup_end, sb.pickup_end) AS pickup_end,
-    COALESCE(details.currency, m.currency, 'usd') AS currency
-  FROM surplus_reservations sr
-  JOIN surplus_bags sb ON sb.id = sr.surplus_bag_id
-  JOIN businesses b ON b.id = sb.business_id
-  LEFT JOIN markets m ON m.id = b.market_id
-  LEFT JOIN surplus_reservation_details details ON details.reservation_id = sr.id
-`
-
-async function queryReservations(whereClause: string, params: unknown[]): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(`${reservationSelect} ${whereClause}`, params).execute() as unknown as Array<Record<string, unknown>>
-}
-
 export async function surplusReservationsForBuyer(visitorToken: unknown, userId: number | null): Promise<SurplusReservationView[]> {
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
   if (!customerIds.length)
     return []
 
-  const placeholders = customerIds.map(() => '?').join(', ')
-  const rows = await queryReservations(
-    `WHERE sr.customer_id IN (${placeholders}) AND sr.status IN ('reserved', 'collected', 'picked_up') ORDER BY sr.id DESC`,
-    customerIds,
-  )
+  const rows = await buyerReservations(customerIds)
   return rows.map(toReservationView)
 }
 
 export type SurplusPickup = Pick<SurplusReservationView,
   'id' | 'title' | 'quantity' | 'totalCents' | 'currency' | 'pickupStart' | 'pickupEnd' | 'pickupDate' | 'collectedAt'>
 
-type PickupFailure = { ok: false, status: 404 | 409 | 422, code: 'pickup_not_found' | 'pickup_code_conflict' | 'invalid_pickup_code' }
+type PickupFailure = { ok: false, status: 404 | 409 | 422, code: 'pickup_expired' | 'pickup_not_found' | 'pickup_code_conflict' | 'invalid_pickup_code' }
 type PickupResult = { ok: true, pickup: SurplusPickup } | PickupFailure
 type FoundPickup = { ok: true, reservation: SurplusReservationView } | PickupFailure
 type RecordedPickup = { ok: true, reservation: SurplusReservationView, replayed: boolean } | PickupFailure
@@ -144,19 +135,17 @@ async function findSurplusPickup(businessSlug: string, input: unknown, reservati
   if (!/^RES-[A-F0-9]{6}$/.test(code))
     return { ok: false, status: 422, code: 'invalid_pickup_code' }
 
-  const rows = await queryReservations(
-    `WHERE b.slug = ? AND b.deleted_at IS NULL AND sr.pickup_code = ?
-       AND sr.status IN ('reserved', 'collected', 'picked_up')
-       AND (? IS NULL OR sr.id = ?)
-     LIMIT 2`,
-    [businessSlug, code, reservationId ?? null, reservationId ?? null],
-  )
+  const rows = await pickupReservations(businessSlug, code, reservationId)
   if (!rows.length)
     return { ok: false, status: 404, code: 'pickup_not_found' }
   if (rows.length > 1)
     return { ok: false, status: 409, code: 'pickup_code_conflict' }
 
-  return { ok: true, reservation: toReservationView(rows[0]!) }
+  const row = rows[0]!
+  const reservation = toReservationView(row)
+  if (reservation.status === 'reserved' && !reservation.collectedAt && holdWindowPassed(row, new Date()))
+    return { ok: false, status: 409, code: 'pickup_expired' }
+  return { ok: true, reservation }
 }
 
 export async function verifySurplusPickup(businessSlug: string, pickupCode: unknown): Promise<PickupResult> {
@@ -176,19 +165,17 @@ async function recordSurplusPickup(
       return result
 
     const { reservation } = result
-    if (reservation.collectedAt)
+    if (reservation.collectedAt || reservation.status !== 'reserved')
       return { ok: true, replayed: true, reservation }
 
     const collectedAt = new Date().toISOString()
-    await db.unsafe(`
-      INSERT INTO surplus_reservation_details
-        (reservation_id, currency, pickup_start, pickup_end, pickup_date, collected_at, collected_by_user_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (reservation_id) DO UPDATE SET
-        collected_at = excluded.collected_at,
-        collected_by_user_id = excluded.collected_by_user_id
-    `, [reservation.id, reservation.currency, reservation.pickupStart, reservation.pickupEnd, reservation.pickupDate, collectedAt, staffId]).execute()
-    await db.unsafe("UPDATE surplus_reservations SET status = 'picked_up', redeemed_at = ? WHERE id = ?", [collectedAt, reservation.id]).execute()
+    const changed = await db.updateTable('surplus_reservations')
+      .set({ status: 'picked_up', redeemed_at: collectedAt })
+      .where('id', '=', reservation.id).where('status', '=', 'reserved')
+      .returning('id').executeTakeFirst()
+    if (!changed)
+      return { ok: false as const, status: 409 as const, code: 'pickup_expired' as const }
+    await recordCollection(reservation, collectedAt, staffId)
     return { ok: true, replayed: false, reservation: { ...reservation, status: 'picked_up', collectedAt, redeemedAt: collectedAt } }
   }, sqliteWriteOptions())
 }
@@ -260,29 +247,12 @@ function toBagView(row: Record<string, unknown>): SurplusBagView {
   }
 }
 
-const publicSurplusFrom = `
-  FROM surplus_bags sb
-  JOIN businesses b ON b.id = sb.business_id
-  LEFT JOIN markets m ON m.id = b.market_id
-`
-const publicSurplusWhere = `sb.is_active = 1 AND b.deleted_at IS NULL AND b.is_partner = 1 AND COALESCE(m.orders_paused, 0) = 0`
-
-function isPublicSurplusBag(row: Record<string, unknown>, now: Date, autoExpirePastWindow: boolean): boolean {
-  return parseBusinessFeatures(row.features_json).rescueBagsEnabled && surplusScheduleFor(row, now, autoExpirePastWindow).availableForPickup
-}
-
 /** One business ID per reservable bag in this directory batch. */
 export async function availableSurplusBusinessIds(businessIds: number[], now: Date, autoExpirePastWindow: boolean): Promise<number[]> {
   if (businessIds.length === 0)
     return []
 
-  const placeholders = businessIds.map(() => '?').join(',')
-  const rows = await db.unsafe(`
-    SELECT sb.business_id, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days, sb.published_on,
-      sb.created_at, sb.updated_at, b.features_json, m.timezone
-    ${publicSurplusFrom}
-    WHERE ${publicSurplusWhere} AND sb.quantity_remaining > 0 AND sb.business_id IN (${placeholders})
-  `, businessIds).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await reservableBags(businessIds)
   return rows.filter(row => isPublicSurplusBag(row, now, autoExpirePastWindow)).map(row => Number(row.business_id))
 }
 
@@ -297,33 +267,10 @@ export async function activeSurplusBags(options: {
     return []
 
   const limit = Math.max(1, Math.min(48, Math.trunc(options.limit ?? 12)))
-  const params: unknown[] = []
-  const where: string[] = [publicSurplusWhere]
-
-  if (!options.includeSoldOut)
-    where.push('sb.quantity_remaining > 0')
-
-  if (options.businessSlug) {
-    where.push('b.slug = ?')
-    params.push(options.businessSlug)
-  }
-
-  if (options.market) {
-    where.push('m.slug = ?')
-    params.push(options.market)
-  }
-
   const bags: SurplusBagView[] = []
   const pageSize = 48
   for (let offset = 0; bags.length < limit; offset += pageSize) {
-    const rows = await db.unsafe(`
-      SELECT sb.*, b.slug AS business_slug, b.name AS business_name, b.city, b.cuisine,
-        b.type AS business_type, b.features_json, m.timezone, COALESCE(m.currency, 'usd') AS currency
-      ${publicSurplusFrom}
-      WHERE ${where.join(' AND ')}
-      ORDER BY sb.quantity_remaining DESC, sb.id DESC
-      LIMIT ? OFFSET ?
-    `, [...params, pageSize, offset]).execute() as unknown as Array<Record<string, unknown>>
+    const rows = await publicBags(options, pageSize, offset)
 
     for (const row of rows) {
       if (!isPublicSurplusBag(row, now, config.surplus.autoExpirePastWindow))
@@ -361,29 +308,18 @@ export async function createSurplusBag(
   if (title.length < 3)
     return { ok: false, status: 422, reason: t('refusals.bag_title_short') }
 
-  const startMinute = parsePickupMinutes(pickupStart)
-  const endMinute = parsePickupMinutes(pickupEnd)
-  if (startMinute === null || endMinute === null || startMinute >= endMinute)
-    return { ok: false, status: 422, reason: t('refusals.bag_window') }
-
   const validated = evaluateConfigurableSurplusBag({
     originalPriceCents: Number(input.originalPriceCents ?? 0),
     rescuePriceCents: Number(input.rescuePriceCents ?? 0),
     quantityTotal: Number(input.quantityTotal ?? 3),
+    pickupStart,
+    pickupEnd,
   }, config)
 
   if (!validated.ok)
     return { ok: false, status: 422, reason: validated.reason }
 
-  const biz = await db.unsafe(`
-    SELECT b.id, b.slug, b.name, b.city, b.cuisine, b.type, b.features_json, m.timezone, COALESCE(m.currency, 'usd') AS currency
-    FROM businesses b
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE b.slug = ? AND b.deleted_at IS NULL
-    LIMIT 1
-  `, [businessSlug]).execute() as unknown as Array<Record<string, unknown>>
-
-  const business = biz[0]
+  const [business] = await surplusBusiness(businessSlug)
   if (!business)
     return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
@@ -399,61 +335,47 @@ export async function createSurplusBag(
   const active = !isRecurring || (runsToday && beforeClose)
   const uuid = crypto.randomUUID()
   const timestamp = now.toISOString()
-  await db.unsafe(`
-    INSERT INTO surplus_bags
-      (uuid, business_id, title, description, original_price_cents, rescue_price_cents, quantity_total, quantity_remaining, pickup_start, pickup_end, dietary_tags, is_active, is_recurring, recurring_days, photo_url, published_on, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [
+  const inserted = await db.insertInto('surplus_bags').values({
     uuid,
-    Number(business.id),
+    business_id: Number(business.id),
     title,
     description,
-    validated.originalPriceCents,
-    validated.rescuePriceCents,
-    validated.quantityTotal,
-    active ? validated.quantityTotal : 0,
-    pickupStart,
-    pickupEnd,
-    JSON.stringify(dietaryTags),
-    active ? 1 : 0,
-    isRecurring ? 1 : 0,
-    JSON.stringify(recurringDays),
-    photoUrl,
-    active ? date : null,
-    timestamp,
-    timestamp,
-  ]).execute()
-
-  const inserted = await db.unsafe(`
-    SELECT
-      sb.*,
-      b.slug AS business_slug,
-      b.name AS business_name,
-      b.city,
-      b.cuisine,
-      b.type AS business_type,
-      COALESCE(m.currency, 'usd') AS currency
-    FROM surplus_bags sb
-    JOIN businesses b ON b.id = sb.business_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    WHERE sb.uuid = ?
-    LIMIT 1
-  `, [uuid]).execute() as unknown as Array<Record<string, unknown>>
-
-  const bag = toBagView(inserted[0]!)
+    original_price_cents: validated.originalPriceCents,
+    rescue_price_cents: validated.rescuePriceCents,
+    quantity_total: validated.quantityTotal,
+    quantity_remaining: active ? validated.quantityTotal : 0,
+    pickup_start: pickupStart,
+    pickup_end: pickupEnd,
+    dietary_tags: JSON.stringify(dietaryTags),
+    is_active: active ? 1 : 0,
+    is_recurring: isRecurring ? 1 : 0,
+    recurring_days: JSON.stringify(recurringDays),
+    photo_url: photoUrl,
+    published_on: active ? date : null,
+    created_at: timestamp,
+    updated_at: timestamp,
+  }).returningAll().executeTakeFirstOrThrow()
+  const bag = toBagView({
+    ...inserted,
+    business_slug: business.slug,
+    business_name: business.name,
+    business_type: business.type,
+    city: business.city,
+    cuisine: business.cuisine,
+    currency: business.currency,
+  })
   return { ok: true, bag }
 }
 
 async function nextSurplusPickupCode(businessId: number): Promise<string> {
   while (true) {
     const code = `RES-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
-    const [existing] = await db.unsafe(`
-      SELECT 1
-      FROM surplus_reservations sr
-      JOIN surplus_bags sb ON sb.id = sr.surplus_bag_id
-      WHERE sb.business_id = ? AND sr.pickup_code = ?
-      LIMIT 1
-    `, [businessId, code]).execute() as unknown as Array<Record<string, unknown>>
+    const existing = await db.selectFrom('surplus_reservations')
+      .innerJoin('surplus_bags', 'surplus_bags.id', '=', 'surplus_reservations.surplus_bag_id')
+      .select('surplus_reservations.id')
+      .where('surplus_bags.business_id', '=', businessId)
+      .where('surplus_reservations.pickup_code', '=', code)
+      .executeTakeFirst()
     if (!existing)
       return code
   }
@@ -465,7 +387,7 @@ export async function reserveSurplusBag(
   quantityInput = 1,
   idempotencyKey?: unknown,
   now = new Date(),
-): Promise<{ ok: true, replayed: boolean, reservation: SurplusReservationView, quantityRemaining: number } | { ok: false, status: 403 | 404 | 409 | 422, reason: string, code?: 'too_many_holds' }> {
+): Promise<{ ok: true, replayed: boolean, reservation: SurplusReservationView, quantityRemaining: number } | { ok: false, status: 403 | 404 | 409 | 422, reason: string, code?: 'too_many_holds' | 'sold_out' | 'low_stock', quantityRemaining?: number }> {
   const config = await getMarketplaceConfig()
   if (!Number.isSafeInteger(bagId) || bagId < 1)
     return { ok: false, status: 422, reason: t('refusals.bag_invalid') }
@@ -482,8 +404,7 @@ export async function reserveSurplusBag(
 
   return await db.transaction(async () => {
     if (attemptKey) {
-      const prevRows = await queryReservations('WHERE sr.uuid = ? LIMIT 1', [attemptKey])
-      const previous = prevRows[0]
+      const [previous] = await previousReservation(attemptKey)
       if (previous) {
         const buyerCustomerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
         if (!buyerCustomerIds.includes(Number(previous.customer_id))
@@ -511,24 +432,7 @@ export async function reserveSurplusBag(
     if (heldNow >= maxHolds)
       return { ok: false as const, status: 409 as const, reason: t('tipami_features.rescue_too_many_holds', { count: heldNow }), code: 'too_many_holds' as const }
 
-    const rows = await db.unsafe(`
-      SELECT
-        sb.*,
-        b.slug AS business_slug,
-        b.name AS business_name,
-        b.is_partner,
-        b.features_json,
-        m.timezone,
-        COALESCE(m.orders_paused, 0) AS orders_paused,
-        COALESCE(m.currency, 'usd') AS currency
-      FROM surplus_bags sb
-      JOIN businesses b ON b.id = sb.business_id
-      LEFT JOIN markets m ON m.id = b.market_id
-      WHERE sb.id = ? AND sb.is_active = 1 AND b.deleted_at IS NULL
-      LIMIT 1
-    `, [bagId]).execute() as unknown as Array<Record<string, unknown>>
-
-    const bag = rows[0]
+    const [bag] = await activeBagForReservation(bagId)
     if (!bag)
       return { ok: false as const, status: 404 as const, reason: t('refusals.bag_not_found') }
     if (Number(bag.is_partner ?? 0) !== 1)
@@ -543,34 +447,48 @@ export async function reserveSurplusBag(
       return { ok: false as const, status: 409 as const, reason: t('refusals.bag_not_today') }
 
     const remaining = Number(bag.quantity_remaining ?? 0)
-    if (remaining < quantity)
-      return { ok: false as const, status: 409 as const, reason: remaining === 0 ? 'This rescue bag is sold out for today.' : `Only ${remaining} left.` }
+    if (remaining < quantity) {
+      return {
+        ok: false as const,
+        status: 409 as const,
+        code: remaining <= 0 ? 'sold_out' as const : 'low_stock' as const,
+        quantityRemaining: Math.max(0, remaining),
+        reason: remaining <= 0
+          ? t('purchase_history.sold_out')
+          : remaining === 1 ? t('purchase_history.last_bag') : t('purchase_history.low_stock', { count: remaining }),
+      }
+    }
 
     const nextRemaining = remaining - quantity
-    await db.unsafe(
-      'UPDATE surplus_bags SET quantity_remaining = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-      [nextRemaining, bagId],
-    ).execute()
+    await db.updateTable('surplus_bags')
+      .set({ quantity_remaining: nextRemaining, updated_at: sql`CURRENT_TIMESTAMP` })
+      .where('id', '=', bagId).execute()
 
     const uuid = attemptKey ?? crypto.randomUUID()
     const pickupCode = await nextSurplusPickupCode(Number(bag.business_id))
     const totalCents = Number(bag.rescue_price_cents) * quantity
 
-    const [inserted] = await db.unsafe(`
-      INSERT INTO surplus_reservations
-        (uuid, surplus_bag_id, customer_id, quantity, total_cents, pickup_code, status)
-      VALUES (?, ?, ?, ?, ?, ?, 'reserved')
-      RETURNING id, uuid, surplus_bag_id, quantity, total_cents, pickup_code, status
-    `, [uuid, bagId, customerId, quantity, totalCents, pickupCode]).execute() as unknown as Array<Record<string, unknown>>
+    const inserted = await db.insertInto('surplus_reservations').values({
+      uuid,
+      surplus_bag_id: bagId,
+      customer_id: customerId,
+      quantity,
+      total_cents: totalCents,
+      pickup_code: pickupCode,
+      status: 'reserved',
+    }).returning(['id', 'uuid', 'surplus_bag_id', 'quantity', 'total_cents', 'pickup_code', 'status']).executeTakeFirst()
 
     if (!inserted)
       throw new Error('Rescue bag reservation could not be saved.')
 
     const reservation = toReservationView({ ...bag, ...inserted, pickup_date: pickup.date })
-    await db.unsafe(`
-      INSERT INTO surplus_reservation_details (reservation_id, currency, pickup_start, pickup_end, pickup_date)
-      VALUES (?, ?, ?, ?, ?)
-    `, [reservation.id, reservation.currency, reservation.pickupStart, reservation.pickupEnd, reservation.pickupDate]).execute()
+    await db.insertInto('surplus_reservation_details').values({
+      reservation_id: reservation.id,
+      currency: reservation.currency,
+      pickup_start: reservation.pickupStart,
+      pickup_end: reservation.pickupEnd,
+      pickup_date: reservation.pickupDate,
+    }).execute()
 
     return {
       ok: true as const,
@@ -585,23 +503,12 @@ export async function reserveSurplusBag(
 async function liveHolds(customerIds: number[], now: Date): Promise<number[]> {
   if (customerIds.length === 0)
     return []
-  const rows = await db.unsafe(`
-    SELECT sr.id, sr.created_at, details.pickup_date, COALESCE(details.pickup_end, sb.pickup_end) AS pickup_end, m.timezone
-    FROM surplus_reservations sr
-    JOIN surplus_bags sb ON sb.id = sr.surplus_bag_id
-    JOIN businesses b ON b.id = sb.business_id
-    LEFT JOIN markets m ON m.id = b.market_id
-    LEFT JOIN surplus_reservation_details details ON details.reservation_id = sr.id
-    WHERE sr.customer_id IN (${customerIds.map(() => '?').join(', ')}) AND sr.status = 'reserved'
-  `, customerIds).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await reservedHolds(customerIds)
   return rows.filter(row => !holdWindowPassed(row, now)).map(row => Number(row.id))
 }
 
 export async function businessSurplusReservations(businessSlug: string, limit = 30): Promise<SurplusReservationView[]> {
-  const rows = await queryReservations(
-    'WHERE b.slug = ? AND b.deleted_at IS NULL ORDER BY sr.id DESC LIMIT ?',
-    [businessSlug, Math.max(1, Math.min(100, limit))],
-  )
+  const rows = await businessReservationRows(businessSlug, Math.max(1, Math.min(100, limit)))
   return rows.map(toReservationView)
 }
 
@@ -616,9 +523,10 @@ export async function redeemSurplusReservation(
   const result = await recordSurplusPickup(businessSlug, pickupCode, staffId)
   if (!result.ok) {
     const messages = {
-      invalid_pickup_code: 'Enter or scan a valid pickup code.',
-      pickup_not_found: 'Pickup code not found for this kitchen.',
-      pickup_code_conflict: 'This code matches more than one reservation.',
+      invalid_pickup_code: t('tipami_features.rescue_invalid_code'),
+      pickup_not_found: t('tipami_features.rescue_pickup_not_found'),
+      pickup_code_conflict: t('tipami_features.rescue_code_conflict'),
+      pickup_expired: t('purchase_history.pickup_expired'),
     }
     return { ok: false, status: result.status, reason: messages[result.code] }
   }

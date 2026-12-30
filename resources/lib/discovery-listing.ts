@@ -1,8 +1,7 @@
 import type { BusinessResult } from '../../app/Actions/Business/search'
 import { formatDistance } from '../../app/Actions/Business/geo'
 import { waitLabel } from '../../app/Actions/Business/hours'
-import { deliveryFee } from '../../app/Actions/Order/pricing'
-import { foldSearchText } from '../../app/Shared/discovery-search'
+import { discoveryEta, foldSearchText, laterDishes } from '../../app/Shared/discovery-search'
 import { formatMoney } from '../../app/Shared/money'
 
 /** The market's currency: its ISO code for amounts, its symbol for the price-tier marks. */
@@ -30,20 +29,6 @@ function openingHours(business: BusinessResult, translate: Translate): string {
   return translate('place.open_now', 'Open now')
 }
 
-function deliveryEstimate(business: BusinessResult): string {
-  if (!business.isPartner || business.ordersPaused || !business.offersDelivery || business.distanceMeters === null)
-    return ''
-
-  const prep = Number(business.prepTimeMinutes)
-  if (!Number.isFinite(prep) || prep <= 0)
-    return ''
-
-  const ride = Math.round((Math.max(0, business.distanceMeters) / 22_000) * 60)
-  const low = Math.max(10, Math.round((prep + ride) / 5) * 5)
-
-  return `${low}-${low + 15} min`
-}
-
 /** A price tier in the market's marks: `$$` where the symbol is one character, `CHF ··` where it is not. A missing tier is the middle one. */
 export function priceMark(priceTier: unknown, symbol: string): string {
   const tier = Math.max(1, Math.min(4, Number(priceTier) || 2))
@@ -52,8 +37,9 @@ export function priceMark(priceTier: unknown, symbol: string): string {
 }
 
 export function discoveryListing(business: BusinessResult, money: ListingCurrency, locale: string, translate: Translate) {
-  const eta = deliveryEstimate(business)
-  const feeCents = eta ? deliveryFee(business.distanceMeters ?? 0) : null
+  const range = discoveryEta(business)
+  const eta = range ? `${range.from}-${range.to} min` : ''
+  const feeCents = eta && business.estimateMode === 'delivery' ? business.deliveryFeeCents : null
   const tier = Math.max(1, Math.min(4, Number(business.priceTier) || 2))
   const priceLabel = priceMark(tier, money.symbol)
   const dishNames = (business.matchingDishes ?? []).map(d => d.name).join(' ')
@@ -84,9 +70,11 @@ export function discoveryListing(business: BusinessResult, money: ListingCurrenc
     offersPickup: business.offersPickup,
     offersDineIn: business.offersDineIn,
     eta,
-    deliveryFeeCents: feeCents ?? 0,
+    estimateMode: business.estimateMode,
+    laterDishes: laterDishes(business),
+    deliveryFeeCents: feeCents,
     hasDeliveryFee: feeCents !== null,
-    deliveryFee: feeCents !== null ? formatMoney(feeCents, money.code, locale) : '',
+    deliveryFee: feeCents !== null ? formatMoney(feeCents, business.currency || money.code, locale) : '',
     haystack: foldSearchText(`${business.name} ${business.cuisine} ${business.city} ${business.description} ${(business.dietaryTags ?? []).join(' ')} ${dishNames}`),
     lat: business.latitude,
     lng: business.longitude,

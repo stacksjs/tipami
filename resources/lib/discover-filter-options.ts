@@ -1,3 +1,4 @@
+import { DEFAULT_DELIVERY_FEE_SCHEDULE } from '@stacksjs/commerce/marketplace-pricing'
 import { say } from '../functions/i18n'
 import { formatMoney } from '../../app/Shared/money'
 
@@ -20,14 +21,14 @@ export interface FeeFormat {
   locale: string
 }
 
-/** A fee ceiling as a person reads it here: "Under €2" on a German page is "Unter 2 €". */
+/** A fee ceiling as a person reads it here: "Up to €4" on a German page is "Bis 4 €". */
 export function feeCap(cents: number, format: FeeFormat): string {
   return formatMoney(cents, format.currencyCode, format.locale, { trimZeroCents: true })
 }
 
 /** The label on a delivery fee ceiling. */
 export function underFee(cents: number, format: FeeFormat): string {
-  return say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(cents, format))
+  return say('discovery_status.up_to', 'Up to {fee}').replace('{fee}', feeCap(cents, format))
 }
 
 export function quickRatingOptions(): FilterOption<number>[] {
@@ -40,11 +41,12 @@ export function quickRatingOptions(): FilterOption<number>[] {
 }
 
 export function deliveryFeeOptions(format: FeeFormat): FilterOption<number>[] {
+  const { baseCents, maxCents } = DEFAULT_DELIVERY_FEE_SCHEDULE
+  const firstCap = Math.ceil((baseCents + 100) / 100) * 100
+  const caps = [firstCap, firstCap + 200, firstCap + 400].filter(value => value <= maxCents)
   return [
     { value: 0, label: say('filters_ux.any_fee', 'Any fee') },
-    { value: 200, label: underFee(200, format) },
-    { value: 400, label: underFee(400, format) },
-    { value: 600, label: underFee(600, format) },
+    ...caps.map(value => ({ value, label: underFee(value, format) })),
   ]
 }
 

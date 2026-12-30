@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { voteOnReview } from '../../app/Actions/Review/write'
+import { reviewsFor, voteOnReview } from '../../app/Actions/Review/write'
+import { customerForBuyer } from '../../app/Actions/Visitor/identity'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 const database = refreshDatabase()
@@ -18,6 +19,20 @@ function seedReview() {
   }])
   return { businessId, reviewId }
 }
+
+test('review search treats wildcard characters literally and keeps held reviews private', async () => {
+  const { businessId } = seedReview()
+  const visitor = 'heldreviewauthorfixture01'
+  const customerId = await customerForBuyer(visitor)
+  const [held] = database.seed('business_reviews', [{
+    uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, rating: 5, title: "Chef's 100%_special",
+    body: 'A changing menu.', is_published: 0, held_at: '2026-12-01 12:00:00',
+  }])
+  const search = { query: '%_s', sort: 'highest', perPage: 1 }
+  expect((await reviewsFor(businessId, visitor, null, search)).data).toMatchObject([{ id: held, mine: true, held: true }])
+  expect((await reviewsFor(businessId, undefined, null, search)).data).toEqual([])
+  expect((await reviewsFor(businessId, visitor, null, { query: "Chef's" })).data).toHaveLength(1)
+})
 
 describe('helpful votes', () => {
   test('one person counts once, however fast they press', async () => {

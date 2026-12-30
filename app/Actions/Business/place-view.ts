@@ -134,6 +134,7 @@ export interface PlaceViewModel {
   isPartner: boolean
   isClaimed: boolean
   ordersPaused: boolean
+  pauseMessage: string
   acceptsWaitlist: boolean
   effectivePrepMinutes: number
   loyaltyLabel: string
@@ -264,6 +265,9 @@ function baseViewModel(found: any, locale: string): Omit<PlaceViewModel, 'popula
       : null,
     isPartner: Number(business.is_partner) === 1,
     isClaimed: Number(business.is_claimed ?? 0) === 1,
+    pauseMessage: found?.marketPaused === false
+      ? say('checkout.kitchen_paused', locale, { business: String(business.name) })
+      : say('checkout.market_orders_paused', locale),
     ordersPaused: Number(business.is_partner) === 1 && found?.ordersPaused === true,
     acceptsWaitlist: found?.acceptsWaitlist === true || Number(business.accepts_waitlist ?? 0) === 1,
     effectivePrepMinutes: Number(found?.effectivePrepMinutes ?? business.prep_time_minutes ?? 20),
@@ -293,7 +297,7 @@ function baseViewModel(found: any, locale: string): Omit<PlaceViewModel, 'popula
         }))
       : [],
     statusLabel: statusLabel(status, locale),
-    prepTimeMinutes: Number(business.prep_time_minutes ?? 0),
+    prepTimeMinutes: Number(found?.effectivePrepMinutes ?? business.prep_time_minutes ?? 0),
     fulfilment: fulfilment(business, locale),
     week: weekTable(hours, locale),
     menu: (found?.menu ?? []).map((section: any) => ({
