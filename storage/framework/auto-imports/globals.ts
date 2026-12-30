@@ -125,9 +125,7 @@ declare global {
   const nativeCurrencySymbol: typeof autoImports.nativeCurrencySymbol
   const nativePriceTier: typeof autoImports.nativePriceTier
   const nativeRating: typeof autoImports.nativeRating
-  const nativeEta: typeof autoImports.nativeEta
   const nativeDistance: typeof autoImports.nativeDistance
-  const nativeDeliveryFee: typeof autoImports.nativeDeliveryFee
   const nativeOpenLabel: typeof autoImports.nativeOpenLabel
   const regionBySlug: typeof autoImports.regionBySlug
   const createNativeApi: typeof autoImports.createNativeApi

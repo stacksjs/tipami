@@ -56,22 +56,22 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `ACCOUNT_CHANGED`, `AI_PROMPT_PRESETS`, `AUTH_DEFAULT_MESSAGES`, `BACKGROUND_UPLOAD_INTERVAL_MS`, `BUILDER_BLOCK_CATALOG` |
 | `auto-imports/functions.ts` | `BUILDER_HISTORY_LIMIT`, `BUILDER_PALETTE_PRESETS`, `CART_CHANGED`, `CLOCK_TOLERANCE_MS`, `DARK`, `DASHBOARD_LOADER_DELAY` |
 | `auto-imports/functions.ts` | `DASHBOARD_ONBOARDING_SHORTCUTS`, `DASHBOARD_SHORTCUT_GROUPS`, `DESKTOP_ROUTES`, `DESKTOP_SETTINGS_WINDOW`, `DIETARY_SLOW_MS` |
-| `auto-imports/functions.ts` | `DIETARY_TIMEOUT_MS`, `DashboardApiEnvironmentError`, `DashboardApiError`, `GROUP_POLL_MS`, `HEARTBEAT_MS`, `LARGEST_PAGE` |
-| `auto-imports/functions.ts` | `LIGHT`, `MAC_PERMISSIONS`, `MAC_PRIVACY_SETTINGS_URL`, `MAP_STYLESHEET_HREF`, `MARKDOWN_MARKS`, `MARKDOWN_PREVIEW_POLICY` |
-| `auto-imports/functions.ts` | `MAX_CLOCK_AHEAD_MS`, `MAX_DISH_PHOTOS`, `MAX_DOOR_PHOTOS`, `MAX_ZOOM`, `MFA_ENROLLMENT_PAGE`, `MIN_DISTANCE_M` |
-| `auto-imports/functions.ts` | `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NATIVE_ACTIVE_ORDER_STATES`, `NATIVE_CATEGORIES`, `NATIVE_LANGUAGE_PREFERENCE` |
-| `auto-imports/functions.ts` | `NATIVE_REGIONS`, `NATIVE_SOCIAL_RETURN`, `NO_WRITES`, `PASSWORD_CHANGE_PAGE`, `PASS_OFFER`, `QUEUE_LIMIT`, `REGIONS_SNAPSHOT` |
-| `auto-imports/functions.ts` | `RETRY_MAX_MS`, `RETRY_MIN_MS`, `REVIEW_FLAG_REASONS`, `REVIEW_SORTS`, `SECURE_LIFETIMES`, `SESSION_SNAPSHOT` |
-| `auto-imports/functions.ts` | `SPLASH_INTRO_TIMING`, `STORE_TIP_CENTS`, `TABLE_SEAT_PRESETS`, `TABLE_ZONE_SUGGESTIONS`, `TILES`, `TIPAMI_MARK_PATH` |
-| `auto-imports/functions.ts` | `TIP_PERCENTS`, `TOAST_EVENT`, `WALLET_CHANGED`, `accountUnavailable`, `addProject`, `afterSignIn`, `agoLabel` |
-| `auto-imports/functions.ts` | `allergenLabelKey`, `announceNativeCopy`, `apiGet`, `applicationSearchPages`, `applyA11yPreferences`, `applyMarkdown` |
-| `auto-imports/functions.ts` | `applyMigrationOperations`, `applyThemePreference`, `askBuddy`, `assignLocation`, `authGuard`, `authMessage`, `authToken` |
-| `auto-imports/functions.ts` | `badgeClassToggles`, `badgeClasses`, `badgeDotClassToggles`, `badgeDotClasses`, `badgeShowsDot`, `balancesByCurrency` |
-| `auto-imports/functions.ts` | `basemap`, `basemapStyle`, `basketLine`, `basketLineCents`, `bindEscapeOrOutsideClose`, `bindLightboxKeyboard` |
-| `auto-imports/functions.ts` | `bindMacosDesktopRouter`, `bindSearchShortcut`, `blockIconFor`, `blockLabelFor`, `buildStarterTemplate` |
-| `auto-imports/functions.ts` | `buttonIconOnlySizeClasses`, `buttonSizeClasses`, `buttonStateToggles`, `buttonVariantClasses`, `buttonVariantToggles` |
-| `auto-imports/functions.ts` | `cachedNativeRegions`, `cartHandlers`, `centsFrom`, `checkAllMacPermissions`, `checkMacPermission`, `checkedGuardReport` |
-| `auto-imports/functions.ts` | `chooseKitchenSound`, `clearAllToasts`, `clearAuthToken`, `clearBuddyChat`, `clearDashboardClientCaches` |
+| `auto-imports/functions.ts` | `DIETARY_TIMEOUT_MS`, `DashboardApiEnvironmentError`, `DashboardApiError`, `DashboardConnectionError`, `GROUP_POLL_MS` |
+| `auto-imports/functions.ts` | `HEARTBEAT_MS`, `LARGEST_PAGE`, `LIGHT`, `MAC_PERMISSIONS`, `MAC_PRIVACY_SETTINGS_URL`, `MAP_STYLESHEET_HREF` |
+| `auto-imports/functions.ts` | `MARKDOWN_MARKS`, `MARKDOWN_PREVIEW_POLICY`, `MAX_CLOCK_AHEAD_MS`, `MAX_DISH_PHOTOS`, `MAX_DOOR_PHOTOS`, `MAX_ZOOM` |
+| `auto-imports/functions.ts` | `MFA_ENROLLMENT_PAGE`, `MIN_DISTANCE_M`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NATIVE_ACTIVE_ORDER_STATES` |
+| `auto-imports/functions.ts` | `NATIVE_CATEGORIES`, `NATIVE_LANGUAGE_PREFERENCE`, `NATIVE_REGIONS`, `NATIVE_SOCIAL_RETURN`, `NO_WRITES` |
+| `auto-imports/functions.ts` | `PASSWORD_CHANGE_PAGE`, `PASS_OFFER`, `QUEUE_LIMIT`, `REGIONS_SNAPSHOT`, `RETRY_MAX_MS`, `RETRY_MIN_MS`, `REVIEW_FLAG_REASONS` |
+| `auto-imports/functions.ts` | `REVIEW_SORTS`, `SECURE_LIFETIMES`, `SESSION_SNAPSHOT`, `SPLASH_INTRO_TIMING`, `STORE_TIP_CENTS`, `TABLE_SEAT_PRESETS` |
+| `auto-imports/functions.ts` | `TABLE_ZONE_SUGGESTIONS`, `TILES`, `TIPAMI_MARK_PATH`, `TIP_PERCENTS`, `TOAST_EVENT`, `WALLET_CHANGED`, `accountUnavailable` |
+| `auto-imports/functions.ts` | `addProject`, `afterSignIn`, `agoLabel`, `allergenLabelKey`, `announceNativeCopy`, `apiGet`, `applicationSearchPages` |
+| `auto-imports/functions.ts` | `applyA11yPreferences`, `applyMarkdown`, `applyMigrationOperations`, `applyThemePreference`, `askBuddy`, `assignLocation` |
+| `auto-imports/functions.ts` | `authGuard`, `authMessage`, `authToken`, `badgeClassToggles`, `badgeClasses`, `badgeDotClassToggles`, `badgeDotClasses` |
+| `auto-imports/functions.ts` | `badgeShowsDot`, `balancesByCurrency`, `basemap`, `basemapStyle`, `basketLine`, `basketLineCents`, `bindEscapeOrOutsideClose` |
+| `auto-imports/functions.ts` | `bindLightboxKeyboard`, `bindMacosDesktopRouter`, `bindSearchShortcut`, `blockIconFor`, `blockLabelFor` |
+| `auto-imports/functions.ts` | `buildStarterTemplate`, `buttonIconOnlySizeClasses`, `buttonSizeClasses`, `buttonStateToggles`, `buttonVariantClasses` |
+| `auto-imports/functions.ts` | `buttonVariantToggles`, `cachedNativeRegions`, `cartHandlers`, `centsFrom`, `checkAllMacPermissions`, `checkMacPermission` |
+| `auto-imports/functions.ts` | `checkedGuardReport`, `chooseKitchenSound`, `clearAllToasts`, `clearAuthToken`, `clearBuddyChat`, `clearDashboardClientCaches` |
 | `auto-imports/functions.ts` | `clearNativeCartAccessory`, `clearRecentSearches`, `cloneBuilderDocument`, `closeTerminalSession`, `coalesceFixes` |
 | `auto-imports/functions.ts` | `codeSheet`, `communityPath`, `compareTableValues`, `compileClientStxPreview`, `configuredCents`, `confirmShareAddress` |
 | `auto-imports/functions.ts` | `consumeFreshSplashIntro`, `coopPassReturnPath`, `copyBrowserLink`, `copyToClipboard`, `courierInvitationChallenge` |
@@ -118,17 +118,17 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `modelRecordSections`, `modelRecordTitle`, `modelRelatedAddsHere`, `modelRelatedCreateHref`, `modelRelatedListHref` |
 | `auto-imports/functions.ts` | `modelRelatedRowActions`, `modelRelatedSaveChanges`, `modelRelationCell`, `modelWriteFailure`, `money`, `monthLabel` |
 | `auto-imports/functions.ts` | `nativeActivityItems`, `nativeActivityLine`, `nativeActivityWhen`, `nativeApiOrigin`, `nativeBusinessType` |
-| `auto-imports/functions.ts` | `nativeCourierLocation`, `nativeCourierOffers`, `nativeCurrencySymbol`, `nativeDeliveryFee`, `nativeDistance`, `nativeEta` |
-| `auto-imports/functions.ts` | `nativeHandoffCode`, `nativeImageUrl`, `nativeLanguage`, `nativeLanguageOptions`, `nativeListPath`, `nativeLocalizedPath` |
-| `auto-imports/functions.ts` | `nativeMessages`, `nativeMoney`, `nativeOpenLabel`, `nativeOrderAlerts`, `nativeOrderStatus`, `nativePersonPath` |
-| `auto-imports/functions.ts` | `nativePriceTier`, `nativeRating`, `nativeSocialSignIn`, `nativeText`, `nativeUi`, `navigateClient`, `newChangeSheet` |
-| `auto-imports/functions.ts` | `newFlow`, `newGroupFlow`, `newRatingForm`, `normalizeDeployment`, `normalizeDeploymentDetail`, `normalizeDeploymentList` |
-| `auto-imports/functions.ts` | `normalizeInboxPreview`, `normalizePermissionStatus`, `normalizeTipamiPath`, `noteSecureKey`, `observeMenuSections` |
-| `auto-imports/functions.ts` | `offerAlertPlatform`, `onNativeLanguageChange`, `onNativeReopen`, `onNativeSessionChange`, `openCoopPassCheckout` |
-| `auto-imports/functions.ts` | `openDesktopRoute`, `openDesktopSettingsWindow`, `openGlobalSearch`, `openMacPermissionSettings`, `openProject` |
-| `auto-imports/functions.ts` | `openReorderBasket`, `openTerminalSession`, `optionPriceLabel`, `orderChangeHandlers`, `othersInGroup`, `pageControls` |
-| `auto-imports/functions.ts` | `pageLocale`, `palettePresetFor`, `parseDashboardDate`, `parseInboxSender`, `parseStored`, `patch`, `pauseToast`, `payoutFor` |
-| `auto-imports/functions.ts` | `personPath`, `placeFacts`, `placeHandlers`, `placePath`, `planRecoveryRestore`, `pollDelay`, `popularDishIds`, `post` |
+| `auto-imports/functions.ts` | `nativeCourierLocation`, `nativeCourierOffers`, `nativeCurrencySymbol`, `nativeDistance`, `nativeHandoffCode` |
+| `auto-imports/functions.ts` | `nativeImageUrl`, `nativeLanguage`, `nativeLanguageOptions`, `nativeListPath`, `nativeLocalizedPath`, `nativeMessages` |
+| `auto-imports/functions.ts` | `nativeMoney`, `nativeOpenLabel`, `nativeOrderAlerts`, `nativeOrderStatus`, `nativePersonPath`, `nativePriceTier` |
+| `auto-imports/functions.ts` | `nativeRating`, `nativeSocialSignIn`, `nativeText`, `nativeUi`, `navigateClient`, `newChangeSheet`, `newFlow`, `newGroupFlow` |
+| `auto-imports/functions.ts` | `newRatingForm`, `normalizeDeployment`, `normalizeDeploymentDetail`, `normalizeDeploymentList`, `normalizeInboxPreview` |
+| `auto-imports/functions.ts` | `normalizePermissionStatus`, `normalizeTipamiPath`, `noteSecureKey`, `observeMenuSections`, `offerAlertPlatform` |
+| `auto-imports/functions.ts` | `onNativeLanguageChange`, `onNativeReopen`, `onNativeSessionChange`, `openCoopPassCheckout`, `openDesktopRoute` |
+| `auto-imports/functions.ts` | `openDesktopSettingsWindow`, `openGlobalSearch`, `openMacPermissionSettings`, `openProject`, `openReorderBasket` |
+| `auto-imports/functions.ts` | `openTerminalSession`, `optionPriceLabel`, `orderChangeHandlers`, `othersInGroup`, `pageControls`, `pageLocale` |
+| `auto-imports/functions.ts` | `palettePresetFor`, `parseDashboardDate`, `parseInboxSender`, `parseStored`, `patch`, `pauseToast`, `payoutFor`, `personPath` |
+| `auto-imports/functions.ts` | `placeFacts`, `placeHandlers`, `placePath`, `planRecoveryRestore`, `pollDelay`, `popularDishIds`, `post` |
 | `auto-imports/functions.ts` | `prefersReducedSplashMotion`, `previewDeploymentRollback`, `printCurrentPage`, `projectLocation`, `protectRecoveryPoint` |
 | `auto-imports/functions.ts` | `publicApplicationUrl`, `pushBuilderHistory`, `pushToast`, `put`, `qrDataUri`, `rateHandlers`, `ratingBars` |
 | `auto-imports/functions.ts` | `readActiveCartBadge`, `readAllActiveCarts`, `readEveryPage`, `readNativeCartCount`, `readNativeRegions` |
