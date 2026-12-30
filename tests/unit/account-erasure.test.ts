@@ -6,7 +6,8 @@ import { loadGdprModels, resolveGdprPlan } from '@stacksjs/orm'
 import { route } from '@stacksjs/router'
 import { Storage } from '@stacksjs/storage'
 import { endPaidPlans } from '../../app/Actions/Account/close-account'
-import { HOLDS_NOTHING_PERSONAL, PERSONAL_TABLES } from '../../app/Actions/Account/personal-tables'
+import { HOLDS_NOTHING_PERSONAL } from '../../app/Actions/Account/personal-tables'
+import { personalTables } from '../../app/Queries/Account/personal-tables'
 import { loadApiRoutes } from '../support/api-routes'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 import { seedCustomer, seedMarketAndBusiness } from '../support/fixtures'
@@ -245,6 +246,7 @@ test('every table that can name a person says what erasure does to it', async ()
     WHERE m.type = 'table' AND (c.name IN ('user_id', 'customer_id', 'courier_id') OR c.name LIKE '%email%' OR c.name LIKE '%phone%' OR c.name LIKE '%address%' OR c.name LIKE '%guest%')
     ORDER BY m.name
   `).all() as Array<{ name: string }>
-  const undecided = tables.map(row => row.name).filter(name => !declared.has(name) && !framework.test(name) && !(name in PERSONAL_TABLES) && !HOLDS_NOTHING_PERSONAL.has(name))
+  const personal = personalTables(1)
+  const undecided = tables.map(row => row.name).filter(name => !declared.has(name) && !framework.test(name) && !(name in personal) && !HOLDS_NOTHING_PERSONAL.has(name))
   expect(undecided).toEqual([])
 })

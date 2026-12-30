@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runGuards } from '../../app/Actions/Admin/guards'
+import { activeSurplusBags } from '../../app/Actions/Business/surplus'
 import { surplusDropsFor } from '../../app/Actions/Business/surplus-schedule'
 import { pruneOldRecords } from '../../app/Actions/Maintenance/prune-records'
 import { trendingDishes } from '../../app/Actions/Social/discovery'
@@ -49,6 +50,21 @@ describe('rescue bag notifications', () => {
     expect(await surplusDropsFor(userId, 10, noon)).toEqual([
       { bagId: id, title: 'Bread bag', at: new Date('2026-12-04T09:00:00Z'), placeSlug: 'bakery', placeName: 'Corner Bakery' },
     ])
+  })
+
+  test('saved place alerts follow market pauses and partner eligibility in the public listing', async () => {
+    save()
+    bag(today)
+    const check = async (count: number) => {
+      expect(await activeSurplusBags({ market: marketSlug }, noon)).toHaveLength(count)
+      expect(await surplusDropsFor(userId, 10, noon)).toHaveLength(count)
+    }
+    await check(1)
+    database.connection().query('UPDATE markets SET orders_paused = 1 WHERE slug = ?').run(marketSlug)
+    await check(0)
+    database.connection().query('UPDATE markets SET orders_paused = 0 WHERE slug = ?').run(marketSlug)
+    database.connection().query('UPDATE businesses SET is_partner = 0 WHERE id = ?').run(businessId)
+    await check(0)
   })
 
   test('sold out, closed and switched off bags are not announced', async () => {

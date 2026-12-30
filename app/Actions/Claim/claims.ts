@@ -3,6 +3,7 @@ import { db, parseSqlDateTime, sqlDateTime, sqliteWriteOptions } from '@stacksjs
 import { mail } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
+import { claimQueue, closeUnconfirmed, grantOperatorRole, recentClaimEmails, recountMembers, searchListings, verifiedClaimant } from '../../Queries/Claim/claims'
 import { BUSINESS_TYPES } from '../../Validators/BusinessType'
 import type { Viewer } from '../Account/access'
 import { mayActOn, mayApproveClaim } from '../Account/demo-scope'
@@ -156,11 +157,7 @@ async function mailedEnough(email: string): Promise<boolean> {
   if (!isDeliverableEmail(email))
     return false
   const domain = inboxOf(email).split('@')[1] ?? ''
-  const recent = await db.unsafe(
-    `SELECT claimant_email FROM claims
-     WHERE julianday(verification_sent_at) > julianday(?) AND LOWER(claimant_email) LIKE ? ESCAPE '\\'`,
-    [new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), `%@${domain.replace(/[\\%_]/g, ch => `\\${ch}`)}`],
-  ).execute() as unknown as Array<{ claimant_email: string }>
+  const recent = await recentClaimEmails(domain, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
   return recent.filter(row => inboxOf(String(row.claimant_email)) === inboxOf(email)).length >= CLAIM_MAILS_PER_DAY
 }
 
@@ -170,13 +167,8 @@ async function mailedEnough(email: string): Promise<boolean> {
  * mails, and those no mail could reach, are left for a person to decide.
  */
 export async function expireUnconfirmedClaims(now = new Date()): Promise<number> {
-  const closed = await db.unsafe(
-    `UPDATE claims SET status = 'rejected', decided_at = ?, verification_token_hash = NULL
-     WHERE status = 'pending' AND COALESCE(email_verified_at, '') = '' AND verification_token_hash IS NOT NULL
-       AND julianday(verification_sent_at) < julianday(?)
-     RETURNING id`,
-    [sqlDateTime(now), new Date(now.getTime() - UNCONFIRMED_CLAIM_DAYS * 24 * 60 * 60 * 1000).toISOString()],
-  ).execute() as unknown as Array<{ id: number }>
+  const cutoff = new Date(now.getTime() - UNCONFIRMED_CLAIM_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const closed = await closeUnconfirmed(sqlDateTime(now), cutoff)
   return closed.length
 }
 
@@ -546,42 +538,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10, op
     return []
 
   const safeLimit = Math.max(1, Math.min(25, Math.round(limit)))
-  const escaped = q.replace(/[\\%_]/g, ch => `\\${ch}`)
-  const pattern = `%${escaped}%`
-  const prefixPattern = `${escaped}%`
-  const rows = await db.unsafe(`
-    SELECT
-      b.id,
-      b.slug,
-      b.name,
-      b.type,
-      COALESCE(b.cuisine, '') AS cuisine,
-      COALESCE(b.address, '') AS address,
-      COALESCE(b.city, '') AS city,
-      COALESCE(b.website, '') AS website,
-      b.is_partner,
-      COALESCE(b.is_claimed, 0) AS is_claimed,
-      EXISTS(
-        SELECT 1 FROM claims c
-        WHERE c.business_id = b.id AND c.status = 'pending' AND COALESCE(c.email_verified_at, '') != ''
-      ) AS has_pending_claim
-    FROM businesses b
-    LEFT JOIN listing_merges lm ON lm.source_business_id = b.id
-    WHERE b.deleted_at IS NULL
-      AND (? = 1 OR b.is_partner = 0)
-      AND lm.id IS NULL
-      AND (
-        LOWER(b.name) LIKE ? ESCAPE '\\'
-        OR LOWER(b.city) LIKE ? ESCAPE '\\'
-        OR (b.type != 'home_kitchen' AND LOWER(COALESCE(b.address, '')) LIKE ? ESCAPE '\\')
-        OR LOWER(COALESCE(b.cuisine, '')) LIKE ? ESCAPE '\\'
-      )
-    ORDER BY
-      CASE WHEN LOWER(b.name) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END,
-      b.is_claimed ASC,
-      b.name ASC
-    LIMIT ?
-  `, [options.includePartners ? 1 : 0, pattern, pattern, pattern, pattern, prefixPattern, safeLimit]).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await searchListings(q, Boolean(options.includePartners), safeLimit)
 
   return rows.map(row => ({
     slug: String(row.slug ?? ''),
@@ -823,31 +780,7 @@ export interface ClaimRow {
 }
 
 export async function claims(status?: ClaimStatus): Promise<ClaimRow[]> {
-  const params: unknown[] = []
-  const whereClause = status ? 'WHERE c.status = ?' : ''
-  if (status)
-    params.push(status)
-
-  const rows = await db.unsafe(`
-    SELECT
-      c.id,
-      c.status,
-      c.business_id,
-      c.claimant_name,
-      c.claimant_email,
-      c.message,
-      c.created_at,
-      c.decided_at,
-      c.email_verified_at,
-      c.proposed_listing,
-      COALESCE(b.slug, '') AS business_slug,
-      COALESCE(b.name, '') AS business_name,
-      COALESCE(b.city, '') AS business_city
-    FROM claims c
-    LEFT JOIN businesses b ON b.id = c.business_id
-    ${whereClause}
-    ORDER BY c.id DESC
-  `, params).execute() as unknown as Array<Record<string, unknown>>
+  const rows = await claimQueue(status)
 
   return rows.map((row) => {
     const decoded = decodeClaimMessage(String(row.message ?? ''))
@@ -997,13 +930,7 @@ export async function decideClaim(claimId: number, decision: 'approved' | 'rejec
 
     // Link the claimant's account only when that account has proven the address itself.
     const claimantEmail = String(claim.claimant_email ?? '').trim().toLowerCase()
-    const userRows = claimantEmail
-      ? await db.unsafe(
-        'SELECT id FROM users WHERE LOWER(email) = ? AND email_verified_at IS NOT NULL AND email_verified_at != \'\' LIMIT 1',
-        [claimantEmail],
-      ).execute() as unknown as Array<{ id: number }>
-      : []
-    const user = userRows[0]
+    const user = claimantEmail ? await verifiedClaimant(claimantEmail) : undefined
 
     if (user && business) {
       if (!teamId) {
@@ -1037,30 +964,14 @@ export async function decideClaim(claimId: number, decision: 'approved' | 'rejec
             role: 'owner',
             status: 'active',
           } as never).executeTakeFirst()
-          await db.unsafe(
-            'UPDATE teams SET member_count = (SELECT COUNT(*) FROM team_members WHERE team_id = ? AND status = \'active\') WHERE id = ?',
-            [teamId, teamId],
-          ).execute()
+          await recountMembers(teamId)
         }
       }
 
       // Grant merchant (or farmer for farm listings) RBAC role so `/manage` and `/kitchen` authorize.
       const targetRole = String(business.type ?? '') === 'farm' ? 'farmer' : 'merchant'
       try {
-        await db.unsafe(
-          'INSERT OR IGNORE INTO roles (name, guard_name, description) VALUES (?, \'web\', ?)',
-          [targetRole, `${targetRole} operator role`],
-        ).execute()
-        const roleRow = await db.selectFrom('roles')
-          .where('name', '=', targetRole)
-          .select(['id'])
-          .executeTakeFirst() as { id: number } | undefined
-        if (roleRow) {
-          await db.unsafe(
-            'INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)',
-            [Number(user.id), Number(roleRow.id)],
-          ).execute()
-        }
+        await grantOperatorRole(Number(user.id), targetRole)
       }
       catch {
         // Lightweight test schemas without RBAC tables still complete team ownership cleanly.

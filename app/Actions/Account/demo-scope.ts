@@ -1,5 +1,7 @@
+import type { IdKind } from '../../Queries/Account/demo-scope'
 import { db } from '@stacksjs/database'
 import { ALL_BUSINESSES } from '../../../database/data/businesses'
+import { BATCH, businessSlugs, claimEmails, courierEmails, owningBusinesses } from '../../Queries/Account/demo-scope'
 import { stripeMode } from '../Payment/stripe-mode'
 import type { Viewer } from './access'
 
@@ -83,48 +85,12 @@ export type DemoRef =
   | { route: number }
   | { listing: string }
 
-type IdKind = 'claim' | 'business' | 'courier' | 'order' | 'stop' | 'cancellation' | 'issue' | 'group' | 'review' | 'flag' | 'dineRefund' | 'reversal' | 'route'
-
-/** For each kind owned by a business: `id` and the `business` it reaches. */
-const BUSINESS_OF: Record<Exclude<IdKind, 'claim' | 'courier'>, string> = {
-  business: 'SELECT id, id AS business FROM businesses WHERE id IN',
-  order: 'SELECT id, business_id AS business FROM orders WHERE id IN',
-  stop: 'SELECT stop.id, orders.business_id AS business FROM delivery_stops AS stop LEFT JOIN orders ON orders.id = stop.order_id WHERE stop.id IN',
-  cancellation: 'SELECT cancellation.id, orders.business_id AS business FROM delivery_cancellations AS cancellation LEFT JOIN orders ON orders.id = cancellation.order_id WHERE cancellation.id IN',
-  issue: 'SELECT issue.id, orders.business_id AS business FROM order_issues AS issue LEFT JOIN orders ON orders.id = issue.order_id WHERE issue.id IN',
-  group: 'SELECT id, business_id AS business FROM group_orders WHERE id IN',
-  review: 'SELECT id, business_id AS business FROM business_reviews WHERE id IN',
-  flag: 'SELECT flag.id, review.business_id AS business FROM review_flags AS flag LEFT JOIN business_reviews AS review ON review.id = flag.business_review_id WHERE flag.id IN',
-  dineRefund: `SELECT refund.id, tabs.business_id AS business FROM dine_share_refunds AS refund
-    LEFT JOIN dine_tab_shares AS share ON share.id = refund.dine_tab_share_id
-    LEFT JOIN tabs ON tabs.id = share.tab_id WHERE refund.id IN`,
-  reversal: `SELECT reversal.id, COALESCE(orders.business_id, tabs.business_id) AS business FROM payment_reversals AS reversal
-    LEFT JOIN orders ON orders.id = reversal.order_id
-    LEFT JOIN dine_tab_shares AS share ON share.id = reversal.dine_tab_share_id
-    LEFT JOIN tabs ON tabs.id = share.tab_id WHERE reversal.id IN`,
-  // A route is the demo's only if every order on it is; one with no stops is nobody's.
-  route: `SELECT route.id, orders.business_id AS business FROM delivery_routes AS route
-    LEFT JOIN delivery_stops AS stop ON stop.delivery_route_id = route.id
-    LEFT JOIN orders ON orders.id = stop.order_id WHERE route.id IN`,
-}
-
 /** A courier is a person: theirs is a seeded account when its address is one the seed hands out. */
 const SEEDED_ACCOUNT = /@tipami\.test$/i
 
-const BATCH = 500
-
-async function rowsFor<T>(sql: string, ids: number[]): Promise<T[]> {
-  const rows: T[] = []
-  for (let index = 0; index < ids.length; index += BATCH) {
-    const batch = ids.slice(index, index + BATCH)
-    rows.push(...await db.unsafe(`${sql} (${batch.map(() => '?').join(', ')})`, batch).execute() as T[])
-  }
-  return rows
-}
-
 /** Which of these business ids are ones the seed invented. */
 async function demoBusinesses(ids: number[]): Promise<Set<number>> {
-  const rows = await rowsFor<{ id: number, slug: string }>('SELECT id, slug FROM businesses WHERE id IN', ids)
+  const rows = await businessSlugs(ids)
   return new Set(rows.filter(row => isDemoBusinessSlug(row.slug)).map(row => Number(row.id)))
 }
 
@@ -136,23 +102,20 @@ async function verdicts(kind: IdKind, ids: number[]): Promise<Map<number, boolea
     return verdict
 
   if (kind === 'courier') {
-    const rows = await rowsFor<{ id: number, email: string | null }>(
-      'SELECT couriers.id, users.email FROM couriers LEFT JOIN users ON users.id = couriers.user_id WHERE couriers.id IN',
-      unique,
-    )
+    const rows = await courierEmails(unique)
     for (const row of rows)
       verdict.set(Number(row.id), typeof row.email === 'string' && SEEDED_ACCOUNT.test(row.email.trim()))
     return verdict
   }
 
   if (kind === 'claim') {
-    const rows = await rowsFor<{ id: number, claimant_email: string }>('SELECT id, claimant_email FROM claims WHERE id IN', unique)
+    const rows = await claimEmails(unique)
     for (const row of rows)
       verdict.set(Number(row.id), isReservedAddress(row.claimant_email))
     return verdict
   }
 
-  const rows = await rowsFor<{ id: number, business: number | null }>(BUSINESS_OF[kind], unique)
+  const rows = await owningBusinesses(kind, unique)
   const demo = await demoBusinesses([...new Set(rows.map(row => Number(row.business)).filter(id => id > 0))])
   for (const row of rows) {
     const id = Number(row.id)
@@ -293,8 +256,9 @@ export async function demoCourierIds(viewer: Viewer | null): Promise<Set<number>
   if (!confinedToDemo(viewer))
     return null
   // LIKE is case-insensitive for ASCII, as SEEDED_ACCOUNT is.
-  const rows = await db.unsafe(
-    "SELECT couriers.id FROM couriers JOIN users ON users.id = couriers.user_id WHERE users.email LIKE '%@tipami.test'",
-  ).execute() as Array<{ id: number }>
+  const rows = await db.selectFrom('couriers')
+    .innerJoin('users', 'users.id', '=', 'couriers.user_id')
+    .where('users.email', 'like', '%@tipami.test')
+    .select(['couriers.id']).execute()
   return new Set(rows.map(row => Number(row.id)))
 }

@@ -1,6 +1,9 @@
-import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sql } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
+import type { SurplusBagDraft } from '@stacksjs/commerce/surplus'
+import { evaluateSurplusBag } from '@stacksjs/commerce/surplus'
 import { evaluatePunchCard as coreEvaluatePunchCard } from '@stacksjs/commerce/loyalty'
+import { marketplaceSettingsKey, saveMarketplaceSettings } from '../../Queries/Config/marketplace'
 import type { MarketplaceConfig, MarketplaceFeatureKey } from '../../../config/marketplace'
 import { t } from '../Locale/translate'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
@@ -68,11 +71,9 @@ function deepMergeConfig(base: MarketplaceConfig, patch: Partial<MarketplaceConf
 }
 
 async function readSavedConfig(): Promise<Partial<MarketplaceConfig>> {
-  const rows = await db.unsafe(
-    'SELECT value_json FROM marketplace_settings WHERE key = ? LIMIT 1',
-    ['marketplace_config'],
-  ).execute() as unknown as Array<{ value_json?: string }>
-  const raw = rows[0]?.value_json
+  const row = await db.selectFrom('marketplace_settings').select('value_json')
+    .where('key', '=', marketplaceSettingsKey).executeTakeFirst()
+  const raw = row?.value_json
   return raw ? JSON.parse(raw) as Partial<MarketplaceConfig> : {}
 }
 
@@ -209,11 +210,7 @@ export async function saveMarketplaceConfigOverride(
     autonomousDelivery: merged.autonomousDelivery,
   })
 
-  await db.unsafe(`
-    INSERT INTO marketplace_settings (key, value_json, updated_at)
-    VALUES (?, ?, CURRENT_TIMESTAMP)
-    ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = CURRENT_TIMESTAMP
-  `, ['marketplace_config', serialized]).execute()
+  await saveMarketplaceSettings(serialized)
 
   invalidateMarketplaceConfigCache()
   return merged
@@ -248,27 +245,35 @@ export async function saveBusinessFeatureSettings(
   businessSlug: string,
   input: Partial<BusinessFeatureSettings>,
 ): Promise<{ ok: true, features: BusinessFeatureSettings } | { ok: false, status: 404, reason: string }> {
-  const rows = await db.unsafe(
-    'SELECT id, features_json FROM businesses WHERE slug = ? AND deleted_at IS NULL LIMIT 1',
-    [businessSlug],
-  ).execute() as unknown as Array<{ id: number, features_json?: string }>
-  const biz = rows[0]
+  const biz = await db.selectFrom('businesses').select(['id', 'features_json', 'accepts_waitlist'])
+    .where('slug', '=', businessSlug).where('deleted_at', 'is', null).executeTakeFirst()
   if (!biz)
     return { ok: false, status: 404, reason: 'Business not found.' }
 
   const existing = parseBusinessFeatures(biz.features_json)
+  // Other editors own unrelated fields in this document, including item offers.
+  let preserved: Record<string, unknown> = {}
+  if (biz.features_json?.trim().startsWith('{')) {
+    try {
+      preserved = JSON.parse(biz.features_json)
+    }
+    catch {}
+  }
   const next: BusinessFeatureSettings = {
     loyaltyEnabled: input.loyaltyEnabled === undefined ? existing.loyaltyEnabled : Boolean(input.loyaltyEnabled),
     rescueBagsEnabled: input.rescueBagsEnabled === undefined ? existing.rescueBagsEnabled : Boolean(input.rescueBagsEnabled),
     storyEnabled: input.storyEnabled === undefined ? existing.storyEnabled : Boolean(input.storyEnabled),
     groupOrderingEnabled: input.groupOrderingEnabled === undefined ? existing.groupOrderingEnabled : Boolean(input.groupOrderingEnabled),
-    waitlistEnabled: input.waitlistEnabled === undefined ? existing.waitlistEnabled : Boolean(input.waitlistEnabled),
+    waitlistEnabled: input.waitlistEnabled === undefined ? Number(biz.accepts_waitlist) === 1 : Boolean(input.waitlistEnabled),
   }
 
-  await db.unsafe(
-    'UPDATE businesses SET features_json = ?, accepts_waitlist = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [JSON.stringify(next), next.waitlistEnabled ? 1 : 0, Number(biz.id)],
-  ).execute()
+  await db.updateTable('businesses')
+    .set({
+      features_json: JSON.stringify({ ...preserved, ...next }),
+      accepts_waitlist: next.waitlistEnabled ? 1 : 0,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where('id', '=', Number(biz.id)).execute()
 
   return { ok: true, features: next }
 }
@@ -335,27 +340,20 @@ export function evaluateConfigurablePunchCard(
 }
 
 export function evaluateConfigurableSurplusBag(
-  draft: { originalPriceCents: number, rescuePriceCents: number, quantityTotal: number },
+  draft: SurplusBagDraft,
   config: MarketplaceConfig = marketplaceConfigDefaults,
 ): { ok: true, savingsPercent: number, originalPriceCents: number, rescuePriceCents: number, quantityTotal: number } | { ok: false, reason: string } {
-  const minOrig = config.surplus.minOriginalPriceCents
-  const minRescue = config.surplus.minRescuePriceCents
-  const minDiscount = config.surplus.minDiscountPercent
-
-  const original = Math.round(Number(draft.originalPriceCents) || 0)
-  const rescue = Math.round(Number(draft.rescuePriceCents) || 0)
-  const qty = Math.max(1, Math.min(100, Math.round(Number(draft.quantityTotal) || 1)))
-
-  if (original < minOrig)
-    return { ok: false, reason: t('refusals.bag_original', { amount: (minOrig / 100).toFixed(2) }) }
-  if (rescue < minRescue || rescue >= original)
-    return { ok: false, reason: t('refusals.bag_price', { amount: (minRescue / 100).toFixed(2) }) }
-
-  const savingsPercent = Math.max(1, Math.min(95, Math.round(((original - rescue) / original) * 100)))
-  if (savingsPercent < minDiscount)
-    return { ok: false, reason: t('refusals.bag_discount', { percent: minDiscount }) }
-
-  return { ok: true, savingsPercent, originalPriceCents: original, rescuePriceCents: rescue, quantityTotal: qty }
+  const result = evaluateSurplusBag(draft, config.surplus)
+  if (result.ok)
+    return result
+  const messages = {
+    quantity: () => t('purchase_history.bag_quantity'),
+    pickup: () => t('refusals.bag_window'),
+    original: () => t('refusals.bag_original', { amount: (config.surplus.minOriginalPriceCents / 100).toFixed(2) }),
+    price: () => t('refusals.bag_price', { amount: (config.surplus.minRescuePriceCents / 100).toFixed(2) }),
+    discount: () => t('refusals.bag_discount', { percent: config.surplus.minDiscountPercent }),
+  }
+  return { ok: false, reason: messages[result.code]() }
 }
 
 export function evaluateConfigurableLocalsSeal(

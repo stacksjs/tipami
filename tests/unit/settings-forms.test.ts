@@ -79,18 +79,17 @@ describe('marketplace settings', () => {
 
   test('a save that cannot read the saved settings changes nothing', async () => {
     await saveMarketplaceConfigOverride({ loyalty: { defaultTargetStamps: 9 } } as never)
-    const unsafe = db.unsafe.bind(db)
-    const read = spyOn(db, 'unsafe').mockImplementation(((sql: string, values?: unknown[]) => {
-      if (sql.includes('SELECT value_json'))
-        throw new Error('database is locked')
-      return unsafe(sql, values as never)
-    }) as never)
+    const read = spyOn(db, 'selectFrom').mockImplementationOnce(() => {
+      throw new Error('database is locked')
+    })
     try {
       await expect(saveMarketplaceConfigOverride({ features: { readAloud: false } } as never)).rejects.toThrow('locked')
+      expect(read).toHaveBeenCalledWith('marketplace_settings')
     }
     finally {
       read.mockRestore()
     }
+    invalidateMarketplaceConfigCache()
     expect((await getMarketplaceConfig()).loyalty.defaultTargetStamps).toBe(9)
   })
 })

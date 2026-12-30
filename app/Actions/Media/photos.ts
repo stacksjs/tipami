@@ -1,4 +1,4 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, sql, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { Storage } from '@stacksjs/storage'
 import { PhotoRefused, preparePhoto } from '../Order/photos'
 import { t } from '../Locale/translate'
@@ -38,11 +38,8 @@ const tooManyReviewPhotos = `You can attach up to ${REVIEW_PHOTO_LIMIT} photos p
 
 /** Uploads only: pictures that came with the listing are not the kitchen's to count. */
 async function uploadedPhotoCount(businessId: number): Promise<number> {
-  const [row] = await db.unsafe(
-    `SELECT COUNT(*) AS n FROM business_photos WHERE business_id = ? AND COALESCE(storage_path, '') != ''`,
-    [businessId],
-  ).execute() as unknown as Array<{ n: number }>
-  return Number(row?.n ?? 0)
+  return db.selectFrom('business_photos').where('business_id', '=', businessId)
+    .whereNotNull('storage_path').where('storage_path', '!=', '').count()
 }
 
 /**
@@ -53,18 +50,17 @@ export async function removeBusinessPhoto(businessSlug: string, uuid: string): P
   if (!UUID_RE.test(uuid))
     return { ok: false, status: 404 }
   const removed = await db.transaction(async () => {
-    const [photo] = await db.unsafe(`
-      SELECT bp.id, bp.url, bp.storage_path, bp.business_id
-      FROM business_photos bp INNER JOIN businesses b ON b.id = bp.business_id
-      WHERE bp.uuid = ? AND b.slug = ? AND b.deleted_at IS NULL AND COALESCE(bp.storage_path, '') != ''
-      LIMIT 1
-    `, [uuid, businessSlug]).execute() as unknown as Array<{ id: number, url: string, storage_path: string, business_id: number }>
+    const photo = await businessUploads(businessSlug).where('business_photos.uuid', '=', uuid)
+      .select(['business_photos.id', 'business_photos.url', 'business_photos.storage_path', 'business_photos.business_id'])
+      .executeTakeFirst() as { id: number, url: string, storage_path: string, business_id: number } | undefined
     if (!photo)
       return null
-    const shownIn = [photo.business_id, photo.url]
-    await db.unsafe('UPDATE products SET image_url = NULL WHERE business_id = ? AND image_url = ?', shownIn).execute()
-    await db.unsafe('UPDATE businesses SET team_photo_url = \'\' WHERE id = ? AND team_photo_url = ?', shownIn).execute()
-    await db.unsafe('UPDATE surplus_bags SET photo_url = \'\' WHERE business_id = ? AND photo_url = ?', shownIn).execute()
+    await db.updateTable('products').set({ image_url: null })
+      .where('business_id', '=', photo.business_id).where('image_url', '=', photo.url).execute()
+    await db.updateTable('businesses').set({ team_photo_url: '' })
+      .where('id', '=', photo.business_id).where('team_photo_url', '=', photo.url).execute()
+    await db.updateTable('surplus_bags').set({ photo_url: '' })
+      .where('business_id', '=', photo.business_id).where('photo_url', '=', photo.url).execute()
     await db.deleteFrom('business_photos').where('id', '=', Number(photo.id)).execute()
     return photo
   }, sqliteWriteOptions())
@@ -131,10 +127,8 @@ export async function uploadBusinessPhoto(
       : existing.reduce((max, row) => Math.max(max, Number(row.position ?? 0)), 0) + 1
 
     if (meta.isHero && existing.length > 0) {
-      await db.unsafe(
-        'UPDATE business_photos SET position = position + 1 WHERE business_id = ?',
-        [Number(biz.id)],
-      ).execute()
+      await db.updateTable('business_photos').set({ position: sql`position + 1` })
+        .where('business_id', '=', Number(biz.id)).execute()
     }
 
     const inserted = await db.insertInto('business_photos').values({
@@ -275,14 +269,19 @@ export async function uploadReviewPhoto(
   return { ok: true, photo: record }
 }
 
+function businessUploads(slug: string) {
+  return db.selectFrom('business_photos')
+    .innerJoin('businesses', 'businesses.id', '=', 'business_photos.business_id')
+    .where('businesses.slug', '=', slug).whereNull('businesses.deleted_at')
+    .whereNotNull('business_photos.storage_path').where('business_photos.storage_path', '!=', '')
+}
+
 /** What a kitchen can take down itself: its own uploads, newest first. */
 export async function uploadedBusinessPhotos(businessSlug: string): Promise<Array<{ uuid: string, url: string, caption: string }>> {
-  return await db.unsafe(`
-    SELECT bp.uuid, bp.url, COALESCE(bp.caption, '') AS caption
-    FROM business_photos bp INNER JOIN businesses b ON b.id = bp.business_id
-    WHERE b.slug = ? AND b.deleted_at IS NULL AND COALESCE(bp.storage_path, '') != ''
-    ORDER BY bp.id DESC
-  `, [businessSlug]).execute() as unknown as Array<{ uuid: string, url: string, caption: string }>
+  const rows = await businessUploads(businessSlug)
+    .select(['business_photos.uuid', 'business_photos.url', 'business_photos.caption'])
+    .orderBy('business_photos.id', 'desc').execute() as Array<{ uuid: string, url: string, caption: string | null }>
+  return rows.map(row => ({ ...row, caption: row.caption ?? '' }))
 }
 
 export async function listBusinessPhotos(businessId: number): Promise<MediaPhotoRecord[]> {
@@ -313,33 +312,20 @@ export async function readMediaPhoto(
   if (!UUID_RE.test(uuid))
     return { ok: false, status: 404 }
 
-  let storagePath: string | null | undefined
-  if (kind === 'reviews') {
-    const [row] = await db.unsafe(`
-      SELECT rp.storage_path
-      FROM review_photos rp
-      INNER JOIN business_reviews br ON br.id = rp.business_review_id
-      INNER JOIN businesses b ON b.id = br.business_id
-      WHERE rp.uuid = ? AND br.is_published = 1 AND br.deleted_at IS NULL AND b.deleted_at IS NULL
-      LIMIT 1
-    `, [uuid]).execute() as unknown as Array<{ storage_path?: string | null }>
-    if (!row)
-      return { ok: false, status: 404 }
-    storagePath = row.storage_path
-  }
-  else {
-    const [row] = await db.unsafe(`
-      SELECT bp.storage_path
-      FROM business_photos bp
-      INNER JOIN businesses b ON b.id = bp.business_id
-      WHERE bp.uuid = ? AND b.deleted_at IS NULL
-      LIMIT 1
-    `, [uuid]).execute() as unknown as Array<{ storage_path?: string | null }>
-    if (!row)
-      return { ok: false, status: 404 }
-    storagePath = row.storage_path
-  }
-
+  const photo = kind === 'reviews'
+    ? await db.selectFrom('review_photos')
+        .innerJoin('business_reviews', 'business_reviews.id', '=', 'review_photos.business_review_id')
+        .innerJoin('businesses', 'businesses.id', '=', 'business_reviews.business_id')
+        .where('review_photos.uuid', '=', uuid).where('business_reviews.is_published', '=', 1)
+        .whereNull('business_reviews.deleted_at').whereNull('businesses.deleted_at')
+        .select(['review_photos.storage_path']).executeTakeFirst()
+    : await db.selectFrom('business_photos')
+        .innerJoin('businesses', 'businesses.id', '=', 'business_photos.business_id')
+        .where('business_photos.uuid', '=', uuid).whereNull('businesses.deleted_at')
+        .select(['business_photos.storage_path']).executeTakeFirst()
+  if (!photo)
+    return { ok: false, status: 404 }
+  const storagePath = photo.storage_path
   const key = storagePath ? String(storagePath) : mediaKey(kind, uuid)
   try {
     const content = await Storage.disk().readToUint8Array(key)

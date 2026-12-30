@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { db } from '@stacksjs/database'
+import { customerContactCounts, rowsWithoutPartner } from '../../Queries/Admin/guards'
 import { blocksDemoCrawlers, hasDemoRobotsMeta } from '../../Shared/demo-crawling'
 import { sandboxKeys } from '../Payment/sandbox'
 import { stripeMode } from '../Payment/stripe-mode'
@@ -100,11 +100,7 @@ async function orderGuard(): Promise<GuardResult> {
  * to a real person even by accident.
  */
 async function contactGuard(): Promise<GuardResult> {
-  const [found] = await db.unsafe(`
-    SELECT COUNT(*) AS total,
-      COALESCE(SUM(email != '' AND email NOT LIKE '%@demo.tipami.invalid' AND email NOT LIKE '%.test'), 0) AS reachable
-    FROM customers
-  `).execute() as unknown as Array<{ total: number, reachable: number }>
+  const found = await customerContactCounts()
   const reachable = Number(found?.reachable ?? 0)
 
   return {
@@ -139,18 +135,4 @@ function robotsGuard(): GuardResult {
     ok: disallows,
     detailKey: disallows ? 'disallows' : 'missing',
   }
-}
-
-/**
- * Which businesses are the invented partners.
- *
- * Read as a set and compared in code rather than joined. The rest of this
- * codebase reads that way, and a guard is the last place to introduce a query
- * shape nobody else here uses.
- */
-async function rowsWithoutPartner(table: 'business_reviews' | 'orders'): Promise<number> {
-  const [found] = await db.unsafe(
-    `SELECT COUNT(*) AS count FROM ${table} WHERE NOT EXISTS (SELECT 1 FROM businesses b WHERE b.id = ${table}.business_id AND b.is_partner = 1)`,
-  ).execute() as unknown as Array<{ count: number }>
-  return Number(found?.count ?? 0)
 }

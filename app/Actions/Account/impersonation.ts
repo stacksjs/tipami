@@ -12,6 +12,8 @@ import { assignRole, hasFreshRole } from '@stacksjs/auth/rbac'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
+import { requestPathname } from '@stacksjs/router'
+import { ensureSupportRole } from '../../Queries/Account/session'
 import { businessesFor, courierFor, isAdmin, viewerFor } from './access'
 import type { Viewer } from './access'
 
@@ -135,11 +137,7 @@ export async function canImpersonateUsers(userId: unknown): Promise<boolean> {
 
 /** Grants the Stacks native `super-admin` (`platform`) role to an admin account. */
 export async function grantSupportViewRole(userId: number, now = new Date()): Promise<void> {
-  const stamp = now.toISOString()
-  await db.unsafe(
-    'INSERT OR IGNORE INTO roles(name, guard_name, created_at, updated_at) VALUES (?, ?, ?, ?)',
-    [SUPPORT_VIEW_ROLE, PLATFORM_GUARD, stamp, stamp],
-  )
+  await ensureSupportRole(SUPPORT_VIEW_ROLE, PLATFORM_GUARD, now.toISOString())
   await assignRole({ id: userId }, SUPPORT_VIEW_ROLE, PLATFORM_GUARD)
 }
 
@@ -283,13 +281,7 @@ export function resolveSupportView(request: Pick<Request, 'headers'> & { method?
     if (!parent)
       return null
 
-    let pathname = '/'
-    try {
-      pathname = request.url ? new URL(request.url, 'http://localhost').pathname : '/'
-    }
-    catch {
-      pathname = '/'
-    }
+    const pathname = requestPathname(request) ?? '/'
 
     try {
       const service = createImpersonationService(createDatabaseImpersonationStore(), {

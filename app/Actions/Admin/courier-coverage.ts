@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { courierRoster, marketsWithWaitingOrders } from '../../Queries/Admin/courier-coverage'
 import { offerReadyDeliveries, withdrawCourierOffer } from '../Delivery/dispatch'
-import { dispatchableOrders } from '../Delivery/issues'
 import { unstartedAssignments } from '../Delivery/release'
 
 /**
@@ -11,32 +11,9 @@ import { unstartedAssignments } from '../Delivery/release'
  * counts are taken, so the counts describe the couriers shown.
  */
 export async function courierCoverage(onlyCouriers: ReadonlySet<number> | null = null) {
-  const markets = await db.unsafe(`
-    WITH dispatchable AS (${dispatchableOrders})
-    SELECT markets.id, markets.slug, markets.name, markets.is_active AS active,
-      (SELECT COUNT(*) FROM dispatchable WHERE dispatchable.market_id = markets.id
-        AND NOT EXISTS (SELECT 1 FROM delivery_offers WHERE order_id = dispatchable.order_id AND status = 'pending')) AS waiting
-    FROM markets ORDER BY markets.is_active DESC, markets.name
-  `).execute() as Array<{ id: number, slug: string, name: string, active: number, waiting: number }>
+  const markets = await marketsWithWaitingOrders()
 
-  const roster = await db.unsafe(`
-    SELECT couriers.id, couriers.name,
-      CASE WHEN couriers.status = 'active' AND EXISTS (
-          SELECT 1 FROM delivery_offers
-          WHERE delivery_offers.courier_id = couriers.id AND delivery_offers.status = 'pending'
-        ) THEN 'offered'
-        WHEN couriers.status = 'active' THEN 'available'
-        ELSE couriers.status END AS capacity,
-      (SELECT MIN(strftime('%Y-%m-%dT%H:%M:%fZ', delivery_routes.created_at)) FROM delivery_routes
-        WHERE delivery_routes.courier_id = couriers.id AND delivery_routes.status = 'planned'
-          AND delivery_routes.started_at IS NULL) AS assignedAt
-    FROM couriers WHERE couriers.user_id IS NOT NULL ORDER BY couriers.name
-  `).execute() as Array<{
-    id: number
-    name: string
-    capacity: 'available' | 'offered' | 'on_delivery' | 'on_break' | 'offline'
-    assignedAt: string | null
-  }>
+  const roster = await courierRoster()
   const memberships = await db.selectFrom('courier_markets')
     .select(['courier_id', 'market_id'])
     .execute() as Array<{ courier_id: number, market_id: number }>
