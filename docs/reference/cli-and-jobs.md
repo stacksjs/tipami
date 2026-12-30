@@ -1,6 +1,6 @@
 # CLI Commands and Background Jobs
 
-Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/Commands/`), background jobs (`app/Jobs/`), and eight scheduled tasks (`app/Scheduler.ts`).
+Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/Commands/`), background jobs (`app/Jobs/`), and ten scheduled tasks (`app/Scheduler.ts`).
 
 ## Custom Buddy Commands
 
@@ -13,6 +13,7 @@ Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/C
 | `./buddy build:splathash` | - | Bundle `ts-images/splathash` into `public/js/splathash.js` for browser-side placeholder decoding |
 | `./buddy build:tiles` | `--refresh` | Fetch OpenFreeMap PMTiles vector tiles (zoom 0 to 13) for every region and listing into `public/tiles/` |
 | `./buddy lang:check` | `--strict` | Verify every key in `locales/en.yml` exists in `locales/de.yml` and `locales/nl.yml` (and reject extra keys with `--strict`) |
+| `./buddy search:sync` | - | Index live businesses and active partner dishes into SearchHQ (`tipami_places` and `tipami_dishes`) |
 | `./buddy simulate:delivery` | `--order <id>`, `--steps <count>`, `--interval <ms>` | Dispatch a delivery order and stream simulated GPS pings along the pickup and dropoff legs through the real tracking pipeline |
 
 ## Useful Package Scripts
@@ -52,6 +53,7 @@ Tipami runs six dedicated database-backed queues in production (`config/cloud.ts
 | `EscalateUnacknowledgedOrders` | Default (scheduled) | Runs every 2 minutes in UTC; alerts kitchens when a ready-now paid order waits more than 4 minutes unacknowledged (skips future scheduled and unpaid orders) |
 | `ReconcileCourierTransfers` | Default (scheduled) | Runs every minute in UTC; reconciles pending courier Stripe transfers |
 | `PublishRecurringSurplusBags` | Default (scheduled) | Runs every 30 minutes in UTC; republishes recurring Rescue Bags, notifies savers, and expires past-window bags |
+| `SyncSearchHqIndex` | Default (scheduled) | Runs every 30 minutes in UTC; syncs live businesses and active partner dishes into SearchHQ when connected |
 | `RunMarketplaceHousekeeping` | Default (scheduled) | Runs every 5 minutes in UTC; marks stale waitlist notifications as `no_show`, cancels abandoned 24h+ group orders, expires uncollected surplus holds, and lapses expired passes |
 | `MaintainSqliteDatabase` | Default (scheduled) | Runs at 03:30 UTC; backs up the database, then optimizes it and checkpoints the write-ahead log |
 | `PruneOldRecords` | Default (scheduled) | Runs at 04:15 UTC; removes error records, order idempotency keys and settled checkout attempts older than 90 days |
