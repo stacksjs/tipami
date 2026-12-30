@@ -1,8 +1,9 @@
 <script server>
 /**
  * The screens an account runs (a kitchen, a farm, a courier console), one
- * link each. Client prop `surfaces`: { href, label, where, icon } per link,
- * already worded by the page. The page shows this only when there is one.
+ * link each. Client prop `surfaces`: { href, label, where, description, icon }
+ * per link, already worded by the page. Shown right at the top of the account
+ * page so restaurant owners and staff reach their workspace in one tap.
  */
 import { t } from '../../app/Actions/Locale/translate'
 </script>
@@ -14,28 +15,42 @@ interface SurfaceLink {
   href: string
   label: string
   where: string
+  description?: string
   icon: string
 }
 
 const surfaces = useReactiveProp<SurfaceLink[]>('surfaces', [])
 </script>
 
-<section class="mt-12">
-  <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('account.operator_head') }}</h2>
-  <p class="mt-2 text-[14px] web-text-ink-soft">{{ t('account.operator_body') }}</p>
+<section class="mt-8 p-5 sm:p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="account-workspace-hub">
+  <div class="flex flex-wrap gap-2 items-baseline justify-between">
+    <h2 class="font-semibold text-[18px] tracking-[-0.02em]">{{ t('account.operator_head') }}</h2>
+  </div>
+  <p class="mt-1 text-[14px] web-text-ink-soft">{{ t('account.operator_body') }}</p>
 
-  <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 mt-5">
+  <div class="grid gap-3 grid-cols-1 sm:grid-cols-2 mt-4">
     <a
-      :for="surface in surfaces()" :key="surface.href" x-cloak
+      :for="(surface, index) in surfaces()" :key="surface.href" x-cloak
       :href="localPath(surface.href)"
-      class="flex gap-3 items-center p-4 rounded-[1.25rem] duration-500 transition-transform web-bg-paper-raised web-bordered-panel web-shadow-rest hover:-translate-y-0.5"
+      class="flex gap-3.5 items-start p-4 min-h-[4.5rem] rounded-[1.25rem] duration-300 transition-transform hover:-translate-y-0.5"
+      :class="index === 0 ? 'web-bg-paper web-bordered-selected web-shadow-rest sm:col-span-2' : 'web-bg-paper web-bordered-panel'"
     >
-      <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-[0.7rem] web-bg-accent-soft web-icon-accent">
-        <i class="h-4 w-4" :class="surface.icon" aria-hidden="true"></i>
+      <span
+        class="flex items-center justify-center shrink-0 h-11 w-11 rounded-[0.85rem]"
+        :class="index === 0 ? 'web-bg-action web-text-action-ink' : 'web-bg-accent-soft web-icon-accent'"
+      >
+        <i class="h-5 w-5" :class="surface.icon" aria-hidden="true"></i>
       </span>
-      <span class="min-w-0">
-        <span class="block font-medium text-[14px] truncate">{{ surface.label }}</span>
-        <span :if="surface.where" class="block text-[12px] truncate web-text-ink-soft">{{ surface.where }}</span>
+      <span class="flex-1 min-w-0">
+        <span class="flex gap-2 items-center justify-between">
+          <span class="font-semibold text-[16px] truncate">{{ surface.label }}</span>
+          <span :if="index === 0" class="inline-flex gap-1 items-center shrink-0 px-2.5 py-1 font-semibold text-[12px] rounded-full web-bg-accent-soft web-text-accent">
+            {{ t('simple_ops.workspace_open') }}
+            <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+          </span>
+        </span>
+        <span :if="surface.where" class="block mt-0.5 font-medium text-[13px] truncate web-text-ink-soft">{{ surface.where }}</span>
+        <span :if="surface.description" class="block mt-1 leading-snug text-[13px] web-text-ink-soft">{{ surface.description }}</span>
       </span>
     </a>
   </div>

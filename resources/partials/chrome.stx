@@ -46,6 +46,10 @@ const chromeStrings = JSON.stringify({
   'impersonation.exit_button': t('impersonation.exit_button'),
   'impersonation.exiting': t('impersonation.exiting'),
   'impersonation.stop_failed': t('impersonation.stop_failed'),
+  'simple_ops.header_workspace_kitchen': t('simple_ops.header_workspace_kitchen'),
+  'simple_ops.header_workspace_manage': t('simple_ops.header_workspace_manage'),
+  'simple_ops.header_workspace_courier': t('simple_ops.header_workspace_courier'),
+  'simple_ops.header_workspace_admin': t('simple_ops.header_workspace_admin'),
 })
 </script>
 
@@ -303,6 +307,17 @@ const chromeStrings = JSON.stringify({
         </div>
       </div>
 
+      <a
+        :if="workspaceLink()"
+        x-cloak
+        :href="workspaceLink()?.href"
+        data-testid="header-workspace-link"
+        class="hidden sm:inline-flex gap-1.5 items-center px-3 py-1.5 min-h-10 font-semibold text-[13px] rounded-full hover:opacity-90 transition-opacity web-bg-accent-soft web-text-accent"
+      >
+        <i class="h-4 w-4" :class="workspaceLink()?.icon" aria-hidden="true"></i>
+        <span :text="workspaceLink()?.label"></span>
+      </a>
+
       <a href="{{ navPrefix }}/account" id="account-link" class="storefront-account storefront-secondary" aria-current="{{ canonicalPath === '/account' ? 'page' : 'false' }}" :aria-current="currentPage('/account')">
         <i class="h-5 w-5 i-hugeicons-user-circle" aria-hidden="true"></i>
         <span :text="accountName() || say('nav.sign_in', 'Sign in')">{{ t('nav.sign_in') }}</span>
@@ -460,6 +475,7 @@ import { stripLocalePrefix } from '../../app/Shared/locale-path'
 
 const demoDismissed = useSessionStorage('tipami:demo-dismissed', false)
 const accountName = state('')
+const workspaceLink = state<{ href: string, label: string, icon: string } | null>(null)
 const impersonation = state<MeImpersonation | null>(null)
 const exitingSupportView = state(false)
 
@@ -791,7 +807,9 @@ const chromeDockLeading = derived(() => {
   const region = activeRegionSlug()
   const regionSuffix = region ? `?region=${encodeURIComponent(region)}` : ''
   const normalized = stripLocalePrefix(pathname()).replace(/\/$/, '') || '/'
+  const workspace = workspaceLink()
   const items = [
+    ...(workspace ? [{ path: workspace.href, title: workspace.label, symbol: 'storefront', icon: workspace.icon }] : []),
     ...(normalized !== '/' ? [{ path: `${prefix}/`, title: say('nav.home', 'Home'), symbol: 'house', icon: 'i-hugeicons-home-01' }] : []),
     { path: `${prefix}/discover${regionSuffix}`, title: say('nav.discover', 'Discover'), symbol: 'magnifyingglass', icon: 'i-hugeicons-compass-01' },
     { path: `${prefix}/discover${region ? `?region=${encodeURIComponent(region)}&rescue=1` : '?rescue=1'}`, title: say('tipami_features.rescue_tab', 'Rescue bags'), symbol: 'bag.badge.plus', icon: 'i-hugeicons-shopping-bag-02' },
@@ -860,12 +878,31 @@ onDestroy(() => {
   typeaheadController = null
 })
 
+function resolveWorkspaceLink(surfaces: Array<{ key: string, href: string }> | undefined) {
+  if (!Array.isArray(surfaces) || !surfaces.length)
+    return null
+  const priority: Array<{ key: string, labelKey: string, fallback: string, icon: string }> = [
+    { key: 'kitchen', labelKey: 'simple_ops.header_workspace_kitchen', fallback: 'Kitchen', icon: 'i-hugeicons-restaurant-01' },
+    { key: 'manage', labelKey: 'simple_ops.header_workspace_manage', fallback: 'My restaurant', icon: 'i-hugeicons-store-01' },
+    { key: 'courier', labelKey: 'simple_ops.header_workspace_courier', fallback: 'Courier', icon: 'i-hugeicons-delivery-truck-01' },
+    { key: 'admin', labelKey: 'simple_ops.header_workspace_admin', fallback: 'Admin', icon: 'i-hugeicons-settings-02' },
+    { key: 'dashboard', labelKey: 'simple_ops.header_workspace_admin', fallback: 'Admin', icon: 'i-hugeicons-dashboard-square-01' },
+  ]
+  for (const option of priority) {
+    const match = surfaces.find(surface => surface.key === option.key && typeof surface.href === 'string' && surface.href.startsWith('/'))
+    if (match)
+      return { href: localPath(match.href), label: say(option.labelKey, option.fallback), icon: option.icon }
+  }
+  return null
+}
+
 async function loadAccountName() {
   const account = await me()
   const name = account?.user?.name || account?.user?.email
 
   // Set either way: an answer of nobody is how signing out reaches the header.
   accountName.set(name ? name.trim().split(/\s+/)[0] : '')
+  workspaceLink.set(account?.user ? resolveWorkspaceLink(account.surfaces) : null)
   impersonation.set(account?.impersonation?.active ? account.impersonation : null)
   if (account?.user)
     await loadNotifications()
