@@ -290,6 +290,12 @@ export default defineScreenshotConfig({
         description: 'Sign-in screen for guests and role-scoped account hub for signed-in buyers.',
         profiles: ['guest', 'customer'],
       },
+      '/password/change': {
+        title: 'Change password',
+        description: 'Mandatory password update screen with live strength checks for signed-in accounts.',
+        waitFor: 'main form',
+        profiles: ['customer'],
+      },
       '/saved': {
         title: 'Saved places',
         description: 'Saved favorite kitchens and social dining collections synced to the buyer account.',

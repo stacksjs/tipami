@@ -1,6 +1,7 @@
 import type { BrowserStoryContext } from '@stacksjs/docs/story-drivers'
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { runInNewContext } from 'node:vm'
+import screenshotConfig from '../../config/screenshots'
 import storyConfig from '../../config/stories'
 import { localPath } from '../../resources/functions/local-path'
 import { installTemplateDom } from '../support/template-dom'
@@ -247,5 +248,15 @@ describe('docs browser stories keep German operator and courier navigation under
       `main a[href^="/manage?business=${slug}"]`,
       `main a[href="/menu-options?business=${slug}&item=7"]`,
     ])
+  })
+})
+
+describe('docs screenshot config routes', () => {
+  test('password-change uses an authenticated customer profile instead of redirecting as guest', async () => {
+    const pages = await Promise.resolve(typeof screenshotConfig.pages === 'function' ? screenshotConfig.pages() : screenshotConfig.pages)
+    const entry = pages.find(page => page.id === 'password-change')
+    expect(entry).toBeDefined()
+    expect(entry?.profiles).toEqual(['customer'])
+    expect(entry?.waitFor).toBe('main form')
   })
 })
