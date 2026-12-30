@@ -34,15 +34,8 @@ import { join, relative, resolve } from 'node:path'
 import process from 'node:process'
 
 /** Where a payment, a refund, a bill, a payout or store credit is worked out. */
-export const RATCHETED = [
-  'app/Actions/Payment',
-  'app/Actions/Order',
-  'app/Actions/Money',
-  'app/Actions/Csa',
-  'app/Actions/Dine',
-  'app/Actions/Loyalty',
-  'app/Actions/Courier',
-] as const
+const moneyDomains = ['Payment', 'Order', 'Money', 'Csa', 'Dine', 'Loyalty', 'Courier'] as const
+export const RATCHETED = moneyDomains.flatMap(domain => [`app/Actions/${domain}`, `app/Queries/${domain}`])
 
 const root = resolve(import.meta.dir, '..')
 export const BASELINE_PATH = join(root, 'tests/coverage-baseline.json')
