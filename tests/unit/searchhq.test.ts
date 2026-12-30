@@ -9,6 +9,10 @@ import {
   searchTypeaheadViaSearchHq,
   syncSearchHqDish,
 } from '../../app/Actions/Search/searchhq'
+import { factory, refreshDatabase } from '../support/database'
+import { seedMarketAndBusiness } from '../support/fixtures'
+
+const database = refreshDatabase()
 
 describe('SearchHQ pool integration', () => {
   let fetchSpy: ReturnType<typeof spyOn> | undefined
@@ -119,24 +123,36 @@ describe('SearchHQ pool integration', () => {
     expect(await syncSearchHqDish(999999)).toBe('skipped')
   })
 
-  test('incremental dish sync deletes a hidden or archived dish from SearchHQ', async () => {
+  test('incremental dish sync upserts active partner dishes and deletes unavailable/archived dishes', async () => {
     configureSearchHqRuntime({
       poolUrl: 'https://pool.searchhq.test',
       ingestKey: 'shq_ingest_test',
       readKey: 'shq_read_test',
     })
 
-    const requests: Array<{ method: string, url: string }> = []
+    const { businessId } = seedMarketAndBusiness(database, 'nonna-pia')
+    const [activeDishId] = database.seed('products', [factory.product({ business_id: businessId, name: 'Truffle Pasta', is_available: 1 })])
+    const [hiddenDishId] = database.seed('products', [factory.product({ business_id: businessId, name: 'Sold Out Soup', is_available: 0 })])
+
+    const requests: Array<{ method: string, url: string, body: string }> = []
     fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request, init?: RequestInit) => {
-      requests.push({ method: init?.method ?? 'GET', url: String(input) })
-      return Response.json({ deleted: true }, { status: 200 })
+      requests.push({
+        method: init?.method ?? 'GET',
+        url: String(input),
+        body: typeof init?.body === 'string' ? init.body : '',
+      })
+      return Response.json({ put: 1, deleted: true }, { status: 200 })
     }) as unknown as typeof fetch)
 
-    // Non-existent product ID simulates an archived/unavailable dish.
-    const outcome = await syncSearchHqDish(999999999)
-    expect(outcome).toBe('deleted')
-    expect(requests).toHaveLength(1)
-    expect(requests[0]?.method).toBe('DELETE')
-    expect(requests[0]?.url).toContain(`/v1/collections/${DISHES_COLLECTION}/documents/999999999`)
+    const upsertOutcome = await syncSearchHqDish(Number(activeDishId))
+    expect(upsertOutcome).toBe('upserted')
+    expect(requests[0]?.method).toBe('POST')
+    expect(requests[0]?.url).toContain(`/v1/collections/${DISHES_COLLECTION}/documents`)
+    expect(requests[0]?.body).toContain('Truffle Pasta')
+
+    const deleteOutcome = await syncSearchHqDish(Number(hiddenDishId))
+    expect(deleteOutcome).toBe('deleted')
+    expect(requests[1]?.method).toBe('DELETE')
+    expect(requests[1]?.url).toContain(`/v1/collections/${DISHES_COLLECTION}/documents/${hiddenDishId}`)
   })
 })
