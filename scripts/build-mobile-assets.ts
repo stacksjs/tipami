@@ -8,9 +8,12 @@ export const mobileFallbackPage = new URL('../public/offline/index.html', import
 export const mobileAppIcon = new URL('../public/images/logos/tipami-app.png', import.meta.url)
 /** The icon a phone's home screen shows for the website, when somebody adds it there. */
 export const touchIcon = new URL('../public/apple-touch-icon.png', import.meta.url)
+/** The browser tab ICO fallback, built from the same Tipami tile artwork. */
+export const faviconIco = new URL('../public/favicon.ico', import.meta.url)
 // Full bleed, unlike the rounded tile the website wears: a store, a launcher
 // and a home screen each cut the corners their own way.
 const appArtwork = new URL('../public/images/logos/tipami-app.svg', import.meta.url)
+const tileArtwork = new URL('../public/images/logos/tipami.svg', import.meta.url)
 /** The tangerine the artwork ends on, behind any pixel the renderer leaves open. */
 const TANGERINE = '#f4511e'
 // The pin alone, which the offline page draws into itself.
@@ -63,17 +66,38 @@ export async function renderMobileAppIcon(size = 1024) {
   return svgToPng(svg, { width: size, height: size, tolerance: 0.004, background: TANGERINE })
 }
 
+export async function renderFaviconIco(size = 32) {
+  const svg = await Bun.file(tileArtwork).text()
+  const png = await svgToPng(svg, { width: size, height: size, tolerance: 0.004 })
+  const header = new Uint8Array(22)
+  const view = new DataView(header.buffer)
+  view.setUint16(0, 0, true)
+  view.setUint16(2, 1, true)
+  view.setUint16(4, 1, true)
+  header[6] = size >= 256 ? 0 : size
+  header[7] = size >= 256 ? 0 : size
+  header[8] = 0
+  header[9] = 0
+  view.setUint16(10, 1, true)
+  view.setUint16(12, 32, true)
+  view.setUint32(14, png.byteLength, true)
+  view.setUint32(18, header.byteLength, true)
+  return Buffer.concat([header, png])
+}
+
 if (import.meta.main) {
-  const [native, browser, icon, touch] = await Promise.all([
+  const [native, browser, icon, touch, ico] = await Promise.all([
     renderMobileFallback(),
     renderMobileFallback('browser'),
     renderMobileAppIcon(),
     renderMobileAppIcon(180),
+    renderFaviconIco(),
   ])
   await Promise.all([
     Bun.write(mobileFallbackPage, native),
     Bun.write(browserFallbackPage, browser),
     Bun.write(mobileAppIcon, icon),
     Bun.write(touchIcon, touch),
+    Bun.write(faviconIco, ico),
   ])
 }

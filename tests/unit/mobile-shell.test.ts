@@ -12,7 +12,7 @@ import { SESSION_SNAPSHOT } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { rememberNativePaymentReturn, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
 import launchTipami from '../../resources/mobile-app'
-import { browserFallbackPage, mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
+import { browserFallbackPage, faviconIco, mobileAppIcon, mobileFallbackPage, renderFaviconIco, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
 import { createScreenLoader, mountNativeScreen } from '../support/native-screen'
 
 const loadScreen = createScreenLoader()
@@ -827,12 +827,21 @@ test('the platform icon uses the shared Tipami artwork', async () => {
   expect(icon.equals(await Bun.file(mobileAppIcon).bytes())).toBe(true)
   // The website's home screen icon is the same artwork, at the size iOS asks for.
   expect((await renderMobileAppIcon(180)).equals(await Bun.file(touchIcon).bytes())).toBe(true)
+  // The root favicon.ico is generated from the same Tipami tile artwork.
+  expect((await renderFaviconIco()).equals(await Bun.file(faviconIco).bytes())).toBe(true)
 })
 
 test('the mark is one shape in every file that carries it', async () => {
-  const files = ['tipami.svg', 'tipami-mark.svg', 'tipami-app.svg']
+  const files = [
+    '../../public/images/logos/tipami.svg',
+    '../../public/images/logos/tipami-mark.svg',
+    '../../public/images/logos/tipami-app.svg',
+    '../../public/images/logos/favicon.svg',
+    '../../public/images/logos/favicon-dark.svg',
+    '../../docs/public/images/tipami.svg',
+  ]
   const shapes = await Promise.all(files.map(async (file) => {
-    const svg = await Bun.file(new URL(`../../public/images/logos/${file}`, import.meta.url)).text()
+    const svg = await Bun.file(new URL(file, import.meta.url)).text()
     return /fill-rule="evenodd" d="([^"]+)"/.exec(svg)?.[1]
   }))
 

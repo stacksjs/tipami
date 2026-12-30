@@ -99,6 +99,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   <link rel="alternate" hreflang="x-default" href="{{ headHrefDefault }}">
 @endif
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/images/logos/tipami.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
