@@ -12,6 +12,9 @@
  * `eta` (minutes, 0 for any), `reset` and `close`.
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const activeCountTemplate = t('user_stories.discover_active_count', { count: '{count}' })
+defineClientPayload({ activeCountTemplate })
 </script>
 
 <script client>
@@ -35,11 +38,22 @@ const currency = useReactiveProp('currency', '$')
 
 const ratingFilters = RATING_FILTERS
 const dietaryChoices = dietaryOptions()
+const activeFilterCount = derived(() =>
+  cuisines().length
+  + selectedDietary().length
+  + (maxPrice() < 4 ? 1 : 0)
+  + (minRating() > 0 ? 1 : 0)
+  + (maxEta() > 0 ? 1 : 0),
+)
+const activeFilterLabel = derived(() => activeCountTemplate.replace('{count}', String(activeFilterCount())))
 </script>
 
 <div class="filter-panel">
   <div class="flex gap-2 items-center justify-between">
-    <h2 class="font-semibold text-[17px] tracking-[-0.02em]">{{ t('discover.filters') }}</h2>
+    <div class="flex flex-wrap gap-2 items-center">
+      <h2 class="font-semibold text-[17px] tracking-[-0.02em]">{{ t('discover.filters') }}</h2>
+      <span :if="activeFilterCount() > 0" class="px-2.5 py-0.5 font-semibold tabular-nums text-[12px] rounded-full web-bg-accent-soft web-text-action" data-testid="discover-active-filters">{{ activeFilterLabel() }}</span>
+    </div>
     <button type="button" class="storefront-link" @click="emit('reset')">{{ t('discover.reset') }}</button>
   </div>
 

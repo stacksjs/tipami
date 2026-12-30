@@ -66,6 +66,12 @@ const clientStrings = JSON.stringify({
   'checkout.group_up_to': t('checkout.group_up_to', { max: '{max}' }),
   'checkout.address_lookup_unavailable': t('checkout.address_lookup_unavailable'),
 })
+const quickDishNotes = [
+  t('user_stories.order_change_note_no_onions'),
+  t('user_stories.order_change_note_sauce_side'),
+  t('user_stories.order_change_note_spicy'),
+]
+defineClientPayload({ quickDishNotes })
 </script>
 
 <div class="order-changes" data-order-changes>
@@ -137,7 +143,18 @@ const clientStrings = JSON.stringify({
             <p :if="!menu() && !sheet().error" role="status" class="mt-4 text-[14px] web-text-ink-soft">{{ t('order_changes.loading') }}</p>
 
             <div :if="!sheet().payingId" class="order-change-menu">
-              <section :for="section in sections()" :key="section.name" x-cloak>
+              <div :if="sections().length > 0" class="mb-3">
+                <input
+                  type="search"
+                  :value="menuFilter()"
+                  @input="menuFilter.set($event.target.value)"
+                  placeholder="{{ t('user_stories.order_change_search_placeholder') }}"
+                  aria-label="{{ t('user_stories.order_change_search_placeholder') }}"
+                  data-testid="order-change-menu-search"
+                  class="px-3.5 py-2 min-h-10 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
+                >
+              </div>
+              <section :for="section in filteredSections()" :key="section.name" x-cloak>
                 <h3 class="checkout-heading">{{ section.name }}</h3>
                 <ul class="checkout-lines">
                   <li :for="item in section.items" :key="item.id" x-cloak class="order-change-item">
@@ -192,6 +209,12 @@ const clientStrings = JSON.stringify({
             <label class="block mt-4 text-[13px]" for="order-change-note">{{ t('cart.note_label') }}
               <textarea id="order-change-note" rows="2" maxlength="300" placeholder="{{ t('cart.note_placeholder') }}" :value="config().note" @input="setConfig('note', $event.target.value)" class="mt-1 resize-none checkout-input"></textarea>
             </label>
+            <div class="mt-2" data-testid="order-change-quick-notes">
+              <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.order_change_note_quick') }}</p>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                <button :for="phrase in quickDishNotes" :key="phrase" type="button" class="!px-3 !min-h-9 text-[12px] pill" @click="appendDishNote(phrase)">{{ phrase }}</button>
+              </div>
+            </div>
             <p :if="config().error" role="alert" class="mt-4 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ config().error }}</p>
 
             <div class="flex gap-3 items-center checkout-foot">
@@ -300,6 +323,7 @@ const menu = state(null)
 const cart = state([])
 const config = state<DishConfig | null>(null)
 const addresses = state([])
+const menuFilter = state('')
 
 // Handed to the drawer as a signal of its own. A prop tracks a signal it is
 // given directly, and an expression is read once.
@@ -324,6 +348,26 @@ const {
   setConfigQuantity, configPrice, addConfigured, linePrice, groupRule, optionPrice,
   chooseAddress, setAddressField, addressComplete, checkAddress,
 } = orderChangeHandlers({ code, order, sheet, account, quote, menu, cart, config, addresses }, () => emit('changed'))
+
+const filteredSections = derived(() => {
+  const needle = menuFilter().trim().toLowerCase()
+  const list = sections()
+  if (!needle)
+    return list
+  return list
+    .map(section => ({
+      ...section,
+      items: section.items.filter((item: { name?: string }) => `${item.name ?? ''} ${section.name}`.toLowerCase().includes(needle)),
+    }))
+    .filter(section => section.items.length > 0)
+})
+
+function appendDishNote(phrase: string) {
+  const existing = (config()?.note || '').trim()
+  if (existing.toLowerCase().includes(phrase.toLowerCase()))
+    return
+  setConfig('note', (existing ? `${existing}, ${phrase}` : phrase).slice(0, 300))
+}
 
 // Open the requested change once the snapshot says what the buyer can edit.
 effect(() => {
