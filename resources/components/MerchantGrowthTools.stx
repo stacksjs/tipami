@@ -20,6 +20,7 @@ const growthStrings = JSON.stringify({
   'merchant_growth.waitlist_status_seated': t('merchant_growth.waitlist_status_seated'),
   'merchant_growth.waitlist_status_cancelled': t('merchant_growth.waitlist_status_cancelled'),
   'merchant_growth.waitlist_status_no_show': t('merchant_growth.waitlist_status_no_show'),
+  'user_stories.waitlist_host_count': t('user_stories.waitlist_host_count', { count: '{count}' }),
 })
 </script>
 
@@ -61,6 +62,18 @@ const waitlistNotice = state('')
 const waitlistBusy = state(false)
 const savingPrinter = state(false)
 const previewing = state(false)
+
+const waitingHostCount = derived(() => waitlistEntries().filter(entry => entry.status === 'waiting' || entry.status === 'notified').length)
+
+function waitingHostLabel(): string {
+  return say('user_stories.waitlist_host_count', '{count} waiting').replace('{count}', String(waitingHostCount()))
+}
+
+function loadSampleMenu() {
+  menuRaw.set('# Starters\nGarlic Bread - 6.50\nHouse Salad - 9.00\n\n# Mains\nMargherita Pizza - 14.50\nPenne Arrabbiata - 15.00')
+  importPreview.set(null)
+  importNotice.set('')
+}
 
 /** A waitlist status as words, never the stored enum. */
 function waitlistStatusLabel(status: string): string {
@@ -392,6 +405,7 @@ effect(() => {
 
       <div class="flex flex-wrap gap-2 items-center mt-3">
         <button type="button" :disabled="previewing()" @click="runImportPreview()" class="storefront-cta-small storefront-secondary">{{ t('merchant_growth.preview_dishes') }}</button>
+        <button type="button" :disabled="previewing()" @click="loadSampleMenu()" data-testid="import-sample-btn" class="!px-3.5 !min-h-10 text-[13px] pill">{{ t('user_stories.import_load_sample') }}</button>
         <button :if="importPreview()" type="button" :disabled="importing()" @click="confirmMenuImport()" class="storefront-cta storefront-cta-small">
           {{ t('merchant_growth.import_items', { count: '' }) }} {{ importPreview()?.totalItems ?? 0 }}
         </button>
@@ -479,7 +493,10 @@ effect(() => {
     <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div>
-          <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.waitlist_title') }}</h2>
+          <div class="flex flex-wrap gap-2 items-center">
+            <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.waitlist_title') }}</h2>
+            <span :if="waitlistLoaded() && waitlistEnabled()" class="px-2.5 py-0.5 font-semibold tabular-nums text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink" data-testid="waitlist-host-count">{{ waitingHostLabel() }}</span>
+          </div>
           <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('merchant_growth.waitlist_hint') }}</p>
         </div>
         <button :if="waitlistLoaded()" type="button" aria-label="{{ t('merchant_growth.waitlist_title') }}" :aria-pressed="waitlistEnabled() ? 'true' : 'false'" :disabled="waitlistBusy()" @click="toggleWaitlist()" :class="waitlistEnabled() ? 'storefront-cta storefront-cta-small' : 'storefront-secondary storefront-cta-small'">
@@ -491,6 +508,7 @@ effect(() => {
         <button type="button" class="storefront-cta-small storefront-secondary" @click="loadWaitlist()">{{ t('common.retry') }}</button>
       </p>
       <p :if="waitlistNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ waitlistNotice() }}</p>
+      <p :if="waitlistLoaded() && waitlistEnabled() && waitlistEntries().length === 0" class="mt-3 text-[13px] web-text-ink-soft" data-testid="waitlist-host-empty">{{ t('user_stories.waitlist_host_empty') }}</p>
 
       <div :if="waitlistEntries().length > 0" class="mt-4 space-y-2">
         <div :for="entry in waitlistEntries()" :key="entry.uuid" x-cloak class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">

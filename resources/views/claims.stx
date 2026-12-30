@@ -93,6 +93,23 @@ const canonicalPath = '/claims'
             <h2 class="font-semibold text-[12px] tracking-[0.16em] uppercase web-text-ink-soft">{{ t('claims.waiting') }}</h2>
           </div>
 
+          <div :if="!loading() && pending().length > 0" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-4" data-testid="claims-filter-bar">
+            <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ t('claims.waiting') }}">
+              <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="claimFilter() === 'all' ? 'true' : 'false'" @click="claimFilter.set('all')">{{ t('user_stories.claims_filter_all') }} ({{ pending().length }})</button>
+              <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="claimFilter() === 'verified' ? 'true' : 'false'" @click="claimFilter.set('verified')">{{ t('user_stories.claims_filter_verified') }} ({{ claimCounts().verified }})</button>
+              <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="claimFilter() === 'unverified' ? 'true' : 'false'" @click="claimFilter.set('unverified')">{{ t('user_stories.claims_filter_unverified') }} ({{ claimCounts().unverified }})</button>
+              <button type="button" class="!px-3.5 !min-h-9 text-[12.5px] pill" :aria-pressed="claimFilter() === 'removals' ? 'true' : 'false'" @click="claimFilter.set('removals')">{{ t('user_stories.claims_filter_removals') }} ({{ claimCounts().removals }})</button>
+            </div>
+            <input
+              type="search"
+              :value="claimQuery()"
+              @input="claimQuery.set($event.target.value)"
+              placeholder="{{ t('user_stories.claims_search_placeholder') }}"
+              aria-label="{{ t('user_stories.claims_search_placeholder') }}"
+              class="px-3.5 py-2 max-w-xs min-h-10 w-full text-[13.5px] rounded-xl web-bg-paper web-bordered-panel"
+            >
+          </div>
+
           <div :if="loading()" class="mt-4">
             <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
           </div>
@@ -106,8 +123,10 @@ const canonicalPath = '/claims'
             />
           </div>
 
+          <p :if="!loading() && pending().length > 0 && filteredPending().length === 0" x-cloak class="mt-4 text-[14px] web-text-ink-soft">{{ t('user_stories.claims_filter_empty') }}</p>
+
           <div class="mt-4 space-y-3">
-            <div :for="claim in pending()" :key="claim.id" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+            <div :for="claim in filteredPending()" :key="claim.id" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
               <div class="p-6 rounded-[calc(1.5rem-0.375rem)]">
                 <div class="flex flex-wrap gap-3 items-baseline justify-between">
                   <div class="flex flex-wrap gap-2 items-center">
@@ -143,9 +162,13 @@ const canonicalPath = '/claims'
 
                 <p class="mt-4 leading-relaxed text-[15px] web-text-ink-soft">{{ claim.message || say('claims.said_nothing', 'They said nothing else.') }}</p>
 
-                <div class="flex gap-2 mt-6">
+                <div class="flex flex-wrap gap-2 items-center mt-6">
                   <button type="button" :disabled="decidingId() === claim.id" @click="decide(claim.id, 'approved')" class="storefront-cta storefront-cta-small">{{ t('claims.approve') }}</button>
                   <button type="button" :disabled="decidingId() === claim.id" @click="decide(claim.id, 'rejected')" class="px-4 py-2 text-[14px] rounded-full duration-500 transition-all web-bordered-panel web-text-ink-soft">{{ t('claims.reject') }}</button>
+                  <a :if="claim.claimantEmail" :href="'mailto:' + encodeURIComponent(claim.claimantEmail)" data-testid="claim-email-link" class="inline-flex gap-1.5 items-center ml-auto px-3.5 py-2 text-[13px] rounded-full web-bordered-panel web-text-ink-soft">
+                    <i class="h-3.5 w-3.5 i-hugeicons-mail-01" aria-hidden="true"></i>
+                    <span>{{ t('user_stories.claims_email_claimant') }}</span>
+                  </a>
                 </div>
 
                 <p :if="error() && erroredOn() === claim.id" role="alert" class="mt-3 text-[13px] web-text-accent">{{ error() }}</p>
@@ -215,6 +238,31 @@ const canonicalPath = '/claims'
 
       const pending = derived(() => claims().filter(claim => claim.status === 'pending'))
       const decided = derived(() => claims().filter(claim => claim.status !== 'pending'))
+      const claimFilter = state<'all' | 'verified' | 'unverified' | 'removals'>('all')
+      const claimQuery = state('')
+      const claimCounts = derived(() => {
+        const list = pending()
+        return {
+          verified: list.filter(claim => claim.emailVerified || claim.domainVerified).length,
+          unverified: list.filter(claim => !claim.emailVerified && !claim.domainVerified).length,
+          removals: list.filter(claim => claim.intent === 'remove_listing').length,
+        }
+      })
+      const filteredPending = derived(() => {
+        const filter = claimFilter()
+        const needle = claimQuery().trim().toLowerCase()
+        return pending().filter((claim) => {
+          if (filter === 'verified' && !claim.emailVerified && !claim.domainVerified)
+            return false
+          if (filter === 'unverified' && (claim.emailVerified || claim.domainVerified))
+            return false
+          if (filter === 'removals' && claim.intent !== 'remove_listing')
+            return false
+          if (!needle)
+            return true
+          return `${claim.businessName} ${claim.businessCity} ${claim.claimantName} ${claim.claimantEmail} ${claim.referenceCode}`.toLowerCase().includes(needle)
+        })
+      })
 
       const loadFailed = state(false)
 

@@ -256,3 +256,180 @@ describe('dine-in table split, courier, home kitchen, farm, and sold-out helpers
     expect(button(/Save share box/)).toBeDefined()
   })
 })
+
+describe('round 4 user story upgrades', () => {
+  test('post-order rating offers 1-tap All delicious and explains missing restaurant stars', async () => {
+    answers((url) => {
+      if (url === '/api/orders/track/rate-1/rating') {
+        return Response.json({
+          data: {
+            id: 40,
+            orderType: 'PICKUP',
+            deliveredAt: '2026-06-10T18:00:00Z',
+            business: { slug: 'bella-roma', name: 'Bella Roma', hue: 20, hueEnd: 40, iconClass: 'i-hugeicons-restaurant-01' },
+            courier: null,
+            items: [
+              { id: 1, name: 'Margherita', iconClass: 'i-hugeicons-restaurant-01', photo: '', photoBlur: '' },
+              { id: 2, name: 'Tiramisu', iconClass: 'i-hugeicons-restaurant-01', photo: '', photoBlur: '' },
+            ],
+            rated: null,
+          },
+        })
+      }
+      return undefined
+    })
+
+    await page('rate.stx', '/rate?code=rate-1')
+    await until(() => Boolean(document.querySelector('[data-testid="rate-like-all"]')), 'like all button')
+    expect(document.querySelector('[data-testid="rate-stars-hint"]')?.textContent).toContain('star rating')
+
+    press(/All delicious/)
+    await settle()
+    const thumbsUp = all('button[aria-label^="Liked "]')
+    expect(thumbsUp.length).toBe(2)
+    expect(thumbsUp.every(btn => btn.getAttribute('aria-pressed') === 'true')).toBe(true)
+  })
+
+  test('table booking offers 1-tap special request chips and copy details after confirming', async () => {
+    answers((url, init) => {
+      if (url.startsWith('/api/businesses/bella-roma/reservations') && init?.method !== 'POST') {
+        return Response.json({
+          data: {
+            today: '2026-06-10',
+            date: '2026-06-10',
+            slots: [{ time: '19:00', label: '7:00 PM' }],
+          },
+        })
+      }
+      if (url === '/api/businesses/bella-roma/reservations' && init?.method === 'POST') {
+        return Response.json({
+          data: { id: 12, confirmationCode: 'TP-9988', reservedDate: '2026-06-10', timeSlot: '19:00', partySize: 2 },
+        })
+      }
+      return undefined
+    })
+
+    await render('<main><PlaceReservationCard slug="bella-roma" /></main>')
+    await until(() => Boolean(all('button').find(btn => /7:00 PM/.test(btn.textContent ?? ''))), 'slot button')
+    press(/7:00 PM/)
+    await until(() => Boolean(document.querySelector('[data-testid="reservation-note-chips"]')), 'note chips')
+
+    press(/^Birthday$/)
+    press(/^Patio \/ Outdoor$/)
+    await settle()
+    const notesInput = document.querySelector<HTMLInputElement>('[data-testid="reservation-form"] input[maxlength="200"]')!
+    expect(notesInput.value).toBe('Birthday, Patio / Outdoor')
+
+    const nameInput = document.querySelector<HTMLInputElement>('[data-testid="reservation-guest-name"]')!
+    nameInput.value = 'Chris'
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    document.querySelector<HTMLButtonElement>('[data-testid="reservation-submit-btn"]')!.click()
+    await until(() => Boolean(document.querySelector('[data-testid="reservation-copy-code"]')), 'copy details button')
+    expect(document.querySelector('[data-testid="reservation-confirmed"]')?.textContent).toContain('TP-9988')
+  })
+
+  test('walk-in waitlist prefills signed-in name and offers 1-tap party size pills', async () => {
+    const account = signedIn()
+    answers((url) => {
+      if (url === '/api/me')
+        return Response.json({ data: account })
+      if (url === '/api/businesses/bella-roma/waitlist')
+        return Response.json({ data: { acceptsWaitlist: true, partyCount: 2 } })
+      return undefined
+    })
+
+    await render('<main><PlaceWaitlistWidget slug="bella-roma" /></main>')
+    await until(() => words().includes('2 parties waiting'), 'waitlist loaded')
+    press(/Join waitlist/)
+    await until(() => Boolean(document.querySelector('[data-testid="waitlist-party-pills"]')), 'party pills')
+    await until(() => (document.querySelector<HTMLInputElement>('form input[type="text"]')?.value ?? '').length > 0, 'prefilled name')
+    expect(document.querySelector<HTMLInputElement>('form input[type="text"]')?.value).toBe(account.user.name)
+
+    press(/^4$/)
+    await settle()
+    expect(document.querySelector<HTMLInputElement>('form input[type="number"]')?.value).toBe('4')
+  })
+
+  test('saved addresses offers 1-tap Home/Work label chips and place review shows 20-char counter', async () => {
+    const account = signedIn()
+    answers((url) => {
+      if (url === '/api/addresses')
+        return Response.json({ data: [] })
+      return undefined
+    })
+    await render(`
+      <script client>
+        const acct = state({ id: 1 })
+        const comp = state({ posting: false, ratePath: '', rating: 5, authorName: 'Chris', title: '', body: 'Short note', dishes: '', error: '' })
+      </script>
+      <main>
+        <AccountAddresses :account="acct()" />
+        <PlaceReviews :isPartner="true" :reviews="[]" :loading="false" :canReview="true" :wroteOne="false" :composer="comp()" />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="address-label-presets"]')), 'address presets')
+    press(/^Work$/)
+    await settle()
+    const labelInput = document.querySelector<HTMLInputElement>('form input[maxlength="40"]')!
+    expect(labelInput.value).toBe('Work')
+
+    expect(document.querySelector('[data-testid="review-length-hint"]')?.textContent).toContain('10 / 20 characters minimum')
+    expect(account.user.name.length).toBeGreaterThan(0)
+  })
+
+  test('merchant growth tools loads sample menu and shows live waitlist host stand state', async () => {
+    answers((url) => {
+      if (url.includes('/analytics'))
+        return Response.json({ data: { orderCount: 5, grossRevenueCents: 10000, repeatBuyerRatePercent: 40, estimatedCommissionSavedCents: 2500, topDishes: [] } })
+      if (url.includes('/kitchen-status'))
+        return Response.json({ data: { printerHost: '', printerPort: 9100 } })
+      if (url.includes('/waitlist'))
+        return Response.json({ data: { acceptsWaitlist: true, entries: [] } })
+      if (url.includes('/photos'))
+        return Response.json({ data: [] })
+      return undefined
+    })
+
+    await render('<main><MerchantGrowthTools slug="bella-roma" currency="usd" /></main>')
+    await until(() => Boolean(document.querySelector('[data-testid="import-sample-btn"]')), 'sample menu button')
+    press(/Load example menu/)
+    await settle()
+    expect(document.querySelector<HTMLTextAreaElement>('textarea')?.value).toContain('# Starters')
+
+    await until(() => Boolean(document.querySelector('[data-testid="waitlist-host-count"]')), 'host waitlist count')
+    expect(document.querySelector('[data-testid="waitlist-host-count"]')?.textContent).toContain('0 waiting')
+    expect(document.querySelector('[data-testid="waitlist-host-empty"]')?.textContent).toContain('Live waitlist is on')
+  })
+
+  test('claims queue filters by verification status and removal intent with direct email link', async () => {
+    const account = signedIn()
+    answers((url) => {
+      if (url === '/api/me')
+        return Response.json({ data: account })
+      if (url === '/api/claims') {
+        return Response.json({
+          data: [
+            { id: 1, status: 'pending', businessName: 'Nonna Pia', businessCity: 'Austin', claimantName: 'Pia', claimantEmail: 'pia@nonna.test', role: 'owner', intent: 'claim_orders', emailVerified: true, domainVerified: false, referenceCode: 'CLM-1', message: 'Hi' },
+            { id: 2, status: 'pending', businessName: 'Old Cafe', businessCity: 'Austin', claimantName: 'Bob', claimantEmail: 'bob@old.test', role: 'owner', intent: 'remove_listing', emailVerified: false, domainVerified: false, referenceCode: 'CLM-2', message: 'Remove please' },
+          ],
+        })
+      }
+      return undefined
+    })
+
+    await page('claims.stx')
+    await until(() => Boolean(document.querySelector('[data-testid="claims-filter-bar"]')), 'claims filter bar')
+    expect(document.querySelector('[data-testid="claim-email-link"]')?.getAttribute('href')).toContain('mailto:')
+
+    press(/Removal requests \(1\)/)
+    await settle()
+    expect(words()).toContain('Old Cafe')
+    expect(words()).not.toContain('Nonna Pia')
+
+    press(/Email confirmed \(1\)/)
+    await settle()
+    expect(words()).toContain('Nonna Pia')
+    expect(words()).not.toContain('Old Cafe')
+  })
+})
