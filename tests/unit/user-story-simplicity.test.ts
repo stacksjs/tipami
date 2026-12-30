@@ -731,3 +731,96 @@ describe('round 7 user story upgrades', () => {
     expect(words()).toContain('spam')
   })
 })
+
+describe('round 8 user story upgrades', () => {
+  test('marketplace reversals sorts urgent disputes first, summarizes held funds, and adds copy reference', async () => {
+    const nowSec = Math.floor(Date.now() / 1000)
+    await render(`
+      <main>
+        <MarketplaceReversals
+          :reversals="[
+            { id: 10, kind: 'refund', status: 'succeeded', reason: 'requested_by_customer', amountCents: 1200, withdrawnCents: 1200, currency: 'usd', reference: 're_abc123', orderId: 101, tabId: null, businessName: 'Nonna Pia', evidenceDueAt: null },
+            { id: 20, kind: 'dispute', status: 'needs_response', reason: 'fraudulent', amountCents: 3500, withdrawnCents: 3500, currency: 'usd', reference: 'dp_urgent99', orderId: 202, tabId: null, businessName: 'Marisol Cocina', evidenceDueAt: ${nowSec + 6 * 3600} }
+          ]"
+          :disabled="false"
+          :labels="{ numberLocale: 'en', orderReference: 'Order #{id}' }"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="reversals-summary-bar"]')), 'reversals summary bar')
+    expect(document.querySelector('[data-testid="reversals-urgent-badge"]')?.textContent).toContain('1 due soon')
+    expect(document.querySelector('[data-testid="reversals-held-totals"]')?.textContent).toContain('$47.00')
+    const orderIds = Array.from(document.querySelectorAll('[data-reversal-id]')).map(el => el.getAttribute('data-reversal-id'))
+    expect(orderIds).toEqual(['20', '10'])
+    expect(document.querySelectorAll('[data-testid="reversal-copy-ref"]').length).toBe(2)
+  })
+
+  test('admin marketplace config shows formatted currency previews, active feature count, and unsaved badge', async () => {
+    answers((url) => {
+      if (url === '/api/config/marketplace') {
+        return Response.json({
+          data: {
+            features: { loyalty: true, rescueBags: true, localsSeal: true, merchantReferrals: true, groupOrdering: true, restaurantStory: true, tastePreferences: false },
+            loyalty: { defaultTargetStamps: 5, defaultRewardPercent: 50, maxDiscountCapCents: 5000, stampExpiryDays: 0 },
+            surplus: { minDiscountPercent: 30, maxQuantityPerReservation: 5 },
+            localsSeal: { minFiveStarReviews: 3, minRatingAverage: 4.6, minRatingCount: 5 },
+            referrals: { merchantBonusCents: { usd: 5000, eur: 4500 }, autoCreditLedger: true },
+          },
+        })
+      }
+      return undefined
+    })
+
+    await render(`<main><AdminMarketplaceConfig /></main>`)
+    await until(() => Boolean(document.querySelector('[data-testid="admin-features-active"]')), 'admin config loaded')
+    expect(document.querySelector('[data-testid="admin-features-active"]')?.textContent).toContain('6 of 7 features on')
+    expect(document.querySelector('[data-testid="admin-cap-preview"]')?.textContent).toContain('$50.00')
+    expect(document.querySelector('[data-testid="admin-bonus-usd-preview"]')?.textContent).toContain('$50.00')
+    expect(document.querySelector('[data-testid="admin-bonus-eur-preview"]')?.textContent).toContain('45')
+    expect(document.querySelector('[data-testid="admin-unsaved-badge"]')).toBeNull()
+
+    press(/Customer stamp cards/)
+    await until(() => Boolean(document.querySelector('[data-testid="admin-unsaved-badge"]')), 'unsaved changes badge')
+    expect(document.querySelector('[data-testid="admin-features-active"]')?.textContent).toContain('5 of 7 features on')
+  })
+
+  test('farm box holds displays total summary badge and filters by farm or market', async () => {
+    await render(`
+      <main>
+        <MarketplaceFarmHolds
+          :holds="[
+            { key: 'h1', farm: 'Sun Valley Farm', market: 'Los Angeles', reason: 'billing', packingDate: '2026-12-31', count: 8 },
+            { key: 'h2', farm: 'Hof Stever', market: 'NRW', reason: 'paused', packingDate: '2026-12-31', count: 6 }
+          ]"
+          :copy="{ billing: { title: 'Billing issue', nextStep: 'Retry payment' }, paused: { title: 'Paused', nextStep: 'Resume' } }"
+          locale="en"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="farm-holds-summary"]')), 'farm holds summary')
+    expect(document.querySelector('[data-testid="farm-holds-summary"]')?.textContent).toContain('14 boxes held across 2 farms')
+
+    const search = document.querySelector<HTMLInputElement>('[data-testid="farm-holds-search"]')!
+    search.value = 'Hof Stever'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    expect(words()).toContain('Hof Stever')
+    expect(words()).not.toContain('Sun Valley Farm')
+  })
+
+  test('farm share plans highlights selected plan and offers change plan button', async () => {
+    const plan = { id: 1, name: 'Weekly Veggie Box', description: 'Seasonal produce', priceCents: 3200, cadence: 'weekly', dayOfWeek: 6, feeds: '2-3', market: 'los-angeles', ordersPaused: false, offersPickup: true, offersDelivery: true, testCheckout: false }
+    await render(`
+      <main>
+        <PlaceSharePlans
+          :live-money="false"
+          :plans="[${JSON.stringify(plan).replace(/"/g, '\'')}]"
+          :share="{ plan: ${JSON.stringify(plan).replace(/"/g, '\'')}, name: '', fulfilment: 'pickup', address: '', error: '', joined: null }"
+        />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="share-plan-selected"]')), 'selected plan badge')
+    expect(document.querySelector('[data-testid="share-plan-selected"]')?.textContent).toContain('Selected')
+    expect(document.querySelector('[data-testid="share-plan-change"]')?.textContent).toContain('Change plan')
+  })
+})

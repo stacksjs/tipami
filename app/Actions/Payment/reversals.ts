@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { disputeHoldsFunds } from '@stacksjs/payments/reversals'
 import { cancelledOrderPayments, reversalLedgerTotal, stripePaymentOwner, withdrawnOrderReversal } from '../../Queries/Payment/reversals'
 import type { LedgerDescriptionKey } from '../Money/entry-description'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
@@ -23,11 +24,6 @@ const OWN_REFUND_KEYS = ['tipamiOrderIssue', 'tipamiCancellationId', 'smakeloCan
 
 const REFUND_EVENTS = new Set<string>(['refund.created', 'refund.updated', 'refund.failed', 'charge.refund.updated'])
 
-/** Stripe holds the money from the moment a dispute opens until it is won. An inquiry (`warning_*`) holds nothing. */
-function disputeHolds(status: string): boolean {
-  return status === 'needs_response' || status === 'under_review' || status === 'lost'
-}
-
 /**
  * Record a dispute, or a refund made in the Stripe dashboard. Other events do nothing.
  *
@@ -40,7 +36,7 @@ export async function recordReversalEvent(event: Pick<Stripe.Event, 'type'> & { 
   if (event.type.startsWith('charge.dispute.')) {
     const dispute = await (await loadReader()).dispute(id)
     await recordReversal({
-      ...dispute, kind: 'dispute', holds: disputeHolds(dispute.status), evidenceDueAt: dispute.evidence_details?.due_by || null,
+      ...dispute, kind: 'dispute', holds: disputeHoldsFunds(dispute.status), evidenceDueAt: dispute.evidence_details?.due_by || null,
     })
   }
   else if (REFUND_EVENTS.has(event.type) && !OWN_REFUND_KEYS.some(key => metadata?.[key])) {

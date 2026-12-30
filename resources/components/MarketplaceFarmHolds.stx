@@ -7,6 +7,9 @@
  * next step per hold reason), `locale`. Emits `refresh`.
  */
 import { t } from '../../app/Actions/Locale/translate'
+
+const farmHoldsSummaryTemplate = t('user_stories.ops_farm_holds_summary', { boxes: '{boxes}', farms: '{farms}' })
+defineClientPayload({ farmHoldsSummaryTemplate })
 </script>
 
 <script client>
@@ -20,7 +23,30 @@ const copy = useReactiveProp<HoldCopy>('copy', {} as HoldCopy)
 const locale = useReactiveProp('locale', 'en')
 const emit = defineEmits(['refresh'])
 
+const searchTerm = state('')
 const packingDate = derived(() => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeZone: 'UTC' }))
+
+const summaryLine = derived(() => {
+  const list = holds()
+  if (!list.length)
+    return ''
+  const totalBoxes = list.reduce((sum, hold) => sum + Number(hold.count ?? 0), 0)
+  const farms = new Set(list.map(hold => hold.farm)).size
+  return farmHoldsSummaryTemplate
+    .replace('{boxes}', String(totalBoxes))
+    .replace('{farms}', String(farms))
+})
+
+const visibleHolds = derived(() => {
+  const q = searchTerm().trim().toLowerCase()
+  if (!q)
+    return holds()
+  const labels = copy()
+  return holds().filter((hold) => {
+    const title = labels[hold.reason]?.title ?? hold.reason
+    return `${hold.farm} ${hold.market} ${title}`.toLowerCase().includes(q)
+  })
+})
 
 function packingDay(day: string) {
   return packingDate().format(new Date(day + 'T00:00:00Z'))
@@ -29,12 +55,27 @@ function packingDay(day: string) {
 
 <section class="mt-7" aria-labelledby="marketplace-farm-box-holds">
   <div class="flex flex-wrap gap-3 items-center justify-between">
-    <h2 id="marketplace-farm-box-holds" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('farm_holds.title') }}</h2>
+    <div class="flex flex-wrap gap-2 items-center">
+      <h2 id="marketplace-farm-box-holds" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('farm_holds.title') }}</h2>
+      <span :if="summaryLine()" class="px-2.5 py-0.5 font-semibold text-amber-900 text-xs dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 rounded-full" data-testid="farm-holds-summary">{{ summaryLine() }}</span>
+    </div>
     <Button variant="secondary" @click="emit('refresh')">{{ t('farm_holds.refresh') }}</Button>
   </div>
+  <div :if="holds().length > 0" class="mt-3">
+    <input
+      type="search"
+      :value="searchTerm()"
+      @input="searchTerm.set($event.target.value)"
+      placeholder="{{ t('user_stories.ops_farm_holds_search') }}"
+      aria-label="{{ t('user_stories.ops_farm_holds_search') }}"
+      class="px-3 py-1.5 min-h-9 w-full sm:w-80 text-gray-900 text-sm dark:text-white bg-white dark:bg-gray-900 border border-gray-300 rounded-lg dark:border-gray-700"
+      data-testid="farm-holds-search"
+    >
+  </div>
   <p :if="!holds().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('farm_holds.empty') }}</p>
-  <div :if="holds().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-    <article :for="hold in holds()" :key="hold.key" x-cloak class="flex flex-wrap gap-x-6 gap-y-3 items-start justify-between py-4">
+  <p :if="holds().length > 0 && !visibleHolds().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('user_stories.ops_farm_holds_empty_filter') }}</p>
+  <div :if="visibleHolds().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
+    <article :for="hold in visibleHolds()" :key="hold.key" x-cloak class="flex flex-wrap gap-x-6 gap-y-3 items-start justify-between py-4">
       <div class="max-w-xl min-w-0">
         <h3 class="font-medium text-gray-900 dark:text-white">{{ copy()[hold.reason].title }}</h3>
         <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ hold.farm }} · {{ hold.market }}</p>

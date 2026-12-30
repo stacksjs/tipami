@@ -33,10 +33,16 @@ const settingsStrings = JSON.stringify(Object.fromEntries([
   'tipami_features.admin_surplus_min',
   'merchant_growth.action_error',
 ].map(key => [key, t(key)])))
+
+const adminFeaturesActiveTemplate = t('user_stories.admin_features_active', { active: '{active}', total: '{total}' })
+const adminUnsavedText = t('user_stories.admin_unsaved_changes')
+const adminCentsEqualsTemplate = t('user_stories.admin_cents_equals', { amount: '{amount}' })
+defineClientPayload({ adminFeaturesActiveTemplate, adminUnsavedText, adminCentsEqualsTemplate })
 </script>
 
 <script client lang="ts">
-import { say } from '../functions/i18n'
+import { formatCentsHint } from '@stacksjs/commerce/money'
+import { pageLocale, say } from '../functions/i18n'
 import { apiGet, send } from '../functions/session'
 import { showToast } from '../functions/toast'
 
@@ -58,6 +64,8 @@ const loaded = state(false)
 const saving = state(false)
 const status = state('')
 const error = state('')
+const savedSnapshot = state('')
+const configLocale = pageLocale()
 
 const features = state<FeatureMap>({
   loyalty: true,
@@ -101,6 +109,38 @@ function toggleFeature(key: FeatureKey): void {
   features.set({ ...current, [key]: !current[key] })
 }
 
+const activeFeaturesLabel = derived(() => {
+  const active = featureItems.filter(item => isFeatureEnabled(item.key)).length
+  return adminFeaturesActiveTemplate
+    .replace('{active}', String(active))
+    .replace('{total}', String(featureItems.length))
+})
+
+function currentSnapshot(): string {
+  return JSON.stringify({
+    features: features(),
+    loyaltyTarget: loyaltyTarget(),
+    loyaltyPercent: loyaltyPercent(),
+    loyaltyCapCents: loyaltyCapCents(),
+    loyaltyExpiryDays: loyaltyExpiryDays(),
+    surplusMinDiscount: surplusMinDiscount(),
+    surplusMaxQty: surplusMaxQty(),
+    localsMinFiveStar: localsMinFiveStar(),
+    localsMinAvg: localsMinAvg(),
+    localsMinCount: localsMinCount(),
+    merchantBonusUsd: merchantBonusUsd(),
+    merchantBonusEur: merchantBonusEur(),
+    autoCreditLedger: autoCreditLedger(),
+  })
+}
+
+const hasUnsavedChanges = derived(() => loaded() && savedSnapshot() !== '' && currentSnapshot() !== savedSnapshot())
+
+function centsPreview(cents: number, currency: 'USD' | 'EUR'): string {
+  const formatted = formatCentsHint(cents, currency, configLocale)
+  return formatted ? adminCentsEqualsTemplate.replace('{amount}', formatted) : ''
+}
+
 async function loadConfig(): Promise<void> {
   loading.set(true)
   error.set('')
@@ -134,6 +174,7 @@ async function loadConfig(): Promise<void> {
       autoCreditLedger.set(Boolean(cfg.referrals.autoCreditLedger ?? true))
     }
     loaded.set(true)
+    savedSnapshot.set(currentSnapshot())
   }
   catch {
     error.set(say('tipami_features.admin_config_load_failed'))
@@ -182,6 +223,7 @@ async function saveConfig(): Promise<void> {
       return
     }
     const okMsg = say('tipami_features.admin_config_saved', 'Marketplace settings updated')
+    savedSnapshot.set(currentSnapshot())
     status.set(okMsg)
     showToast(okMsg, 'success')
   }
@@ -199,7 +241,11 @@ void loadConfig()
 <section data-i18n-strings="{{ settingsStrings }}" class="mt-14 pt-12 border-t web-border-line" aria-labelledby="admin-config-heading">
   <div class="flex flex-wrap gap-4 items-end justify-between">
     <div>
-      <h2 id="admin-config-heading" class="storefront-heading">{{ say('tipami_features.admin_config_title', 'Marketplace configuration') }}</h2>
+      <div class="flex flex-wrap gap-2 items-center">
+        <h2 id="admin-config-heading" class="storefront-heading">{{ say('tipami_features.admin_config_title', 'Marketplace configuration') }}</h2>
+        <span :if="loaded()" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-paper-raised web-bordered-panel web-text-ink-soft" data-testid="admin-features-active">{{ activeFeaturesLabel() }}</span>
+        <span :if="hasUnsavedChanges()" class="px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-accent-soft web-text-accent" data-testid="admin-unsaved-badge">{{ adminUnsavedText }}</span>
+      </div>
       <p class="mt-2 max-w-xl text-[14px] web-text-ink-soft">
         {{ say('tipami_features.admin_config_lede', 'Tune global feature flags, loyalty card defaults, Rescue Bag thresholds, trust seals, and B2B referral payouts without redeploying.') }}
       </p>
@@ -244,7 +290,10 @@ void loadConfig()
         <input type="number" min="0" max="100" :value="loyaltyPercent()" @input="loyaltyPercent.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span class="web-text-ink-soft">{{ say('tipami_features.admin_loyalty_cap', 'Max cap (cents)') }}</span>
+        <span class="flex gap-2 items-center justify-between web-text-ink-soft">
+          <span>{{ say('tipami_features.admin_loyalty_cap', 'Max cap (cents)') }}</span>
+          <strong :if="centsPreview(loyaltyCapCents(), 'USD')" class="tabular-nums text-[12px] web-text-ink" data-testid="admin-cap-preview">{{ centsPreview(loyaltyCapCents(), 'USD') }}</strong>
+        </span>
         <input type="number" min="0" step="100" :value="loyaltyCapCents()" @input="loyaltyCapCents.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
@@ -270,11 +319,17 @@ void loadConfig()
       </label>
 
       <label class="grid gap-1 text-[13px]">
-        <span class="web-text-ink-soft">{{ say('tipami_features.admin_ref_usd', 'B2B bonus USD (cents)') }}</span>
+        <span class="flex gap-2 items-center justify-between web-text-ink-soft">
+          <span>{{ say('tipami_features.admin_ref_usd', 'B2B bonus USD (cents)') }}</span>
+          <strong :if="centsPreview(merchantBonusUsd(), 'USD')" class="tabular-nums text-[12px] web-text-ink" data-testid="admin-bonus-usd-preview">{{ centsPreview(merchantBonusUsd(), 'USD') }}</strong>
+        </span>
         <input type="number" min="0" step="500" :value="merchantBonusUsd()" @input="merchantBonusUsd.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span class="web-text-ink-soft">{{ say('tipami_features.admin_ref_eur', 'B2B bonus EUR (cents)') }}</span>
+        <span class="flex gap-2 items-center justify-between web-text-ink-soft">
+          <span>{{ say('tipami_features.admin_ref_eur', 'B2B bonus EUR (cents)') }}</span>
+          <strong :if="centsPreview(merchantBonusEur(), 'EUR')" class="tabular-nums text-[12px] web-text-ink" data-testid="admin-bonus-eur-preview">{{ centsPreview(merchantBonusEur(), 'EUR') }}</strong>
+        </span>
         <input type="number" min="0" step="500" :value="merchantBonusEur()" @input="merchantBonusEur.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <div class="flex items-end sm:col-span-2">
