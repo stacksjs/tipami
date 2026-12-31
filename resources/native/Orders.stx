@@ -8,7 +8,7 @@ import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functio
 import { updateDesktopDockBadge } from '../functions/native-desktop'
 import { onNativeReopen } from '../functions/native-lifecycle'
 import { nativeUi as ui } from '../functions/native-ui'
-import { nativeCheckout, openNativePayment } from '../lib/native-checkout'
+import { nativeCheckout, payNativeOrder } from '../lib/native-checkout'
 import { orderHistorySchedule } from '../../app/Shared/order-progress'
 import { pickupDayLabel, placedOrderDate, reservationTimeLabel, scheduledTimeLabel } from '../../app/Shared/order-time'
 
@@ -209,11 +209,12 @@ async function pay(orderId: number) {
   paying.set(orderId)
   error.set('')
   try {
-    await openNativePayment({
+    const nativePayments = (craft as unknown as { payments?: { presentPaymentSheet?: (opts: Record<string, unknown>) => Promise<{ status?: string }> } }).payments
+    await payNativeOrder({
       origin: api.origin,
       send: buyer.send,
       current: async () => await buyer.current() && active && version === sessionVersion,
-    }, craft.browser, orderId, copy.locale)
+    }, { payments: nativePayments, cardScanner: craft.cardScanner, browser: craft.browser }, orderId, copy.locale)
     if (active && version === sessionVersion)
       await load()
   }

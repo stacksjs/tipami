@@ -14,6 +14,7 @@ import {
   scanCardIntoDraft,
   validateCardDraft,
 } from '../../resources/lib/native-card-scanner'
+import { payNativeOrder } from '../../resources/lib/native-checkout'
 
 // Stripe test card number (valid Luhn, never a real card).
 const TEST_CARD_PAN = '4242424242424242'
@@ -269,5 +270,88 @@ describe('native card scanner integration (#227)', () => {
     )
     expect(interrupted.status).toBe('interrupted')
     expect(interrupted.draft.cardholderName).toBe('Ada Lovelace')
+
+    // Verify payNativeOrder forwards probed craft.cardScanner support into the
+    // native PaymentSheet without leaking card data to Tipami's backend or URL.
+    const presentedSheets: Array<Record<string, unknown>> = []
+    const browserOpens: string[] = []
+    const sheetPayment = await payNativeOrder(
+      {
+        origin: 'https://tipami.org',
+        current: async () => true,
+        send: async (path, method) => {
+          if (path === '/api/orders/42/native-sheet' && method === 'POST') {
+            return {
+              ok: true,
+              status: 200,
+              body: { data: { orderId: 42, clientSecret: 'pi_test_secret_42', publishableKey: 'pk_test_42' } },
+            }
+          }
+          if (path === '/api/payment/42/native' && method === 'POST')
+            return { ok: true, status: 200, body: { data: { state: 'complete' } } }
+          return { ok: false, status: 404, body: {} }
+        },
+      },
+      {
+        payments: {
+          presentPaymentSheet: async (opts) => {
+            presentedSheets.push(opts)
+            return { status: 'completed' }
+          },
+        },
+        cardScanner: withCapability.context.craft.cardScanner,
+        browser: {
+          open: async (url) => {
+            browserOpens.push(url)
+            return { cancelled: false }
+          },
+        },
+      },
+      42,
+      'en',
+    )
+    expect(sheetPayment).toEqual({ state: 'complete' })
+    expect(browserOpens).toEqual([])
+    expect(presentedSheets).toHaveLength(1)
+    expect(presentedSheets[0]).toMatchObject({
+      orderId: 42,
+      clientSecret: 'pi_test_secret_42',
+      cardScanner: {
+        supported: true,
+        fields: ['number', 'expiry'],
+        supportsBackSideCvc: false,
+      },
+    })
+
+    // When PaymentSheet is unavailable, hosted checkout fallback never receives card data.
+    const fallbackPayment = await payNativeOrder(
+      {
+        origin: 'https://tipami.org',
+        current: async () => true,
+        send: async (path) => {
+          if (path === '/api/payment/43/native') {
+            return browserOpens.length === 0
+              ? { ok: true, status: 200, body: { data: { state: 'payment', path: `/payment/native#tok.${'a'.repeat(43)}` } } }
+              : { ok: true, status: 200, body: { data: { state: 'complete' } } }
+          }
+          return { ok: false, status: 404, body: {} }
+        },
+      },
+      {
+        cardScanner: withCapability.context.craft.cardScanner,
+        browser: {
+          open: async (url) => {
+            browserOpens.push(url)
+            return { cancelled: false }
+          },
+        },
+      },
+      43,
+      'en',
+    )
+    expect(fallbackPayment).toEqual({ state: 'complete' })
+    expect(browserOpens).toHaveLength(1)
+    expect(browserOpens[0]).not.toContain('cardScanner')
+    expect(browserOpens[0]).not.toContain('4242')
   }, 30_000)
 })

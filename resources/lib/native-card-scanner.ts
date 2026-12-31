@@ -1,40 +1,18 @@
-/**
- * Craft native card-scanner bridge contract (matches `craft.cardScanner` in
- * `@stacksjs/stx >= 0.2.1103` (`stacksjs/stx#2386`) and `craft-native >= 0.0.618`
- * (`craft-native/craft#662`)).
- */
-export type CraftCardScannerField = 'number' | 'expiry' | 'cvc'
+import type {
+  CraftCardScanner,
+  CraftCardScannerField,
+  CraftCardScannerSupport,
+  CraftCardScanOptions,
+  CraftCardScanResult,
+} from '@stacksjs/stx/native'
 
-export interface CraftCardScannerSupport {
-  supported: boolean
-  fields: CraftCardScannerField[]
-  supportsBackSideCvc: boolean
-  reason?: string
-}
-
-export interface CraftCardScanOptions {
-  captureCvc?: boolean
-  allowManualFallback?: boolean
-  title?: string
-  backSidePrompt?: string
-  signal?: AbortSignal
-}
-
-export interface CraftCardScanResult {
-  cancelled: boolean
-  number?: string
-  expiryMonth?: number
-  expiryYear?: number
-  cvc?: string
-  capturedFields: CraftCardScannerField[]
-  partial: boolean
-  manualFallback?: boolean
-}
-
-export interface CraftCardScanner {
-  isSupported: () => Promise<CraftCardScannerSupport>
-  scan: (options?: CraftCardScanOptions) => Promise<CraftCardScanResult>
-}
+export type {
+  CraftCardScanner,
+  CraftCardScannerField,
+  CraftCardScannerSupport,
+  CraftCardScanOptions,
+  CraftCardScanResult,
+} from '@stacksjs/stx/native'
 
 /**
  * PCI-safe native payment-card camera scanner adapter and review state helper

@@ -890,7 +890,7 @@ async function pay() {
           send: owner.send,
           current: async () => await owner.current() && isCurrent(owner),
           status: () => paymentNow(owner, order.orderId),
-        }, { payments: nativePayments, browser: craft.browser }, order.orderId, copy.locale, path => owner.paymentBrowserPath(path, order.orderId))
+        }, { payments: nativePayments, cardScanner: craft.cardScanner, browser: craft.browser }, order.orderId, copy.locale, path => owner.paymentBrowserPath(path, order.orderId))
       : await paymentNow(owner, order.orderId)
     if (isCurrent(owner)) {
       payment.set(status.state)

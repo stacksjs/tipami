@@ -4,6 +4,8 @@ import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/nati
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
 import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
 import { summarizeCartLines } from '../../app/Shared/commerce-extensions'
+import type { CraftCardScanner } from './native-card-scanner'
+import { probeNativeCardScanner } from './native-card-scanner'
 import { forgetNativeBrowserCheckout, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
 import { nativeBuyerKeys, readNativeCartIndex, writeNativeCartIndex } from './buyer-storage'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
@@ -222,6 +224,7 @@ export async function payNativeOrder(
   api: PaymentApi,
   host: {
     payments?: NativePaymentSheetBridge
+    cardScanner?: CraftCardScanner
     browser?: { open: (url: string, options: { mode: 'auth', callbackScheme: string }) => Promise<{ cancelled: boolean, error?: string }> }
   },
   orderId: number,
@@ -232,9 +235,22 @@ export async function payNativeOrder(
     const sheetRes = await api.send(`/api/orders/${orderId}/native-sheet`, 'POST').catch(() => null)
     const sheetData = sheetRes?.ok ? (sheetRes.body?.data as Record<string, unknown> | undefined) : undefined
     if (sheetData?.clientSecret) {
+      const scannerSupport = host.cardScanner
+        ? await probeNativeCardScanner({ cardScanner: host.cardScanner })
+        : null
       if (!await api.current())
         throw new Error('Your session changed. Open checkout again.')
-      const presented = await host.payments.presentPaymentSheet(sheetData).catch(() => null)
+      const sheetOptions: Record<string, unknown> = scannerSupport?.supported
+        ? {
+            ...sheetData,
+            cardScanner: {
+              supported: true,
+              fields: scannerSupport.fields,
+              supportsBackSideCvc: scannerSupport.supportsBackSideCvc,
+            },
+          }
+        : sheetData
+      const presented = await host.payments.presentPaymentSheet(sheetOptions).catch(() => null)
       if (!await api.current())
         throw new Error('Your session changed. Open checkout again.')
       if (presented?.status === 'completed' || presented?.status === 'cancelled')
