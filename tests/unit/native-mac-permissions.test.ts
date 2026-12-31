@@ -3,10 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  loadMacosDesktop,
   permissionUsageDescriptions,
   renderMacosEntitlements,
   renderMacosInfoPlist,
-  resolveMacosDesktop,
   validateMacosDesktop,
 } from '@stacksjs/desktop-build'
 import { compileScreenSource } from '@stacksjs/stx/native'
@@ -25,8 +25,9 @@ import {
 const ROOT = process.cwd()
 
 describe('Tipami macOS native permissions', () => {
-  test('desktop config emits Info.plist usage descriptions and hardened entitlements for Location and Camera', () => {
-    const resolved = resolveMacosDesktop(desktop.macos, desktop.macos.version)
+  test('desktop config emits Info.plist usage descriptions and hardened entitlements for Location and Camera', async () => {
+    const resolved = (await loadMacosDesktop(ROOT, desktop.macos.version))!
+    expect(resolved).toBeTruthy()
     expect(validateMacosDesktop(resolved)).toEqual([])
 
     const descriptions = permissionUsageDescriptions(resolved)
