@@ -48,4 +48,14 @@ describe('GitHub Actions workflows', () => {
     }
     expect(mismatches).toEqual([])
   })
+
+  test('publishes GitHub releases through the Pantry release action with checksums and changelog', () => {
+    const releaseWorkflow = readFileSync(join(workflows, 'release.yml'), 'utf8')
+    expect(releaseWorkflow).toContain("release: 'true'")
+    expect(releaseWorkflow).toContain('release-files: release/*')
+    expect(releaseWorkflow).toContain("release-checksums: 'true'")
+    expect(releaseWorkflow).toContain('release-changelog: auto')
+    expect(releaseWorkflow).toContain('release-attach-changelog: section')
+    expect(releaseWorkflow).toContain('release-token: ${{ secrets.GITHUB_TOKEN }}')
+  })
 })
