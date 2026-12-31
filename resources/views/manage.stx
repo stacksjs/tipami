@@ -117,6 +117,8 @@ const clientStrings = JSON.stringify({
   'simple_ops.hours_copied_weekdays': t('simple_ops.hours_copied_weekdays'),
   'simple_ops.hours_copied_all': t('simple_ops.hours_copied_all'),
   'simple_ops.hours_copy_failed': t('simple_ops.hours_copy_failed'),
+  'simple_ops.menu_search_placeholder': t('simple_ops.menu_search_placeholder'),
+  'user_stories.farm_search_placeholder': t('user_stories.farm_search_placeholder'),
 })
 
 const farmPanelLabels = {
@@ -189,6 +191,7 @@ defineClientPayload({ farmPanelLabels })
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
 const operatorNothing = t('operator.nothing_to_manage')
+const operatorHeading = t('manage.title')
 
 const pageTitle = t('meta.manage_title')
 const pageDescription = t('meta.manage_description')
@@ -372,6 +375,7 @@ const includeMerchantStyles = true
 
           <div :if="season()">
             <FarmSeasonPanel
+              hideSummary="true"
               :market="season()?.market || ''"
               :currency="view()?.business?.currency || 'usd'"
               locale="{{ manageLocale }}"
@@ -391,11 +395,17 @@ const includeMerchantStyles = true
 
           <section class="mt-8 console-section-card" aria-labelledby="manage-menu">
             <div class="flex flex-wrap gap-4 items-baseline justify-between">
-              <h2 id="manage-menu" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('business.menu') }}</h2>
+              <h2 id="manage-menu" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">
+                <span :if="view()?.business?.type !== 'farm'">{{ t('business.menu') }}</span>
+                <span :if="view()?.business?.type === 'farm'">{{ t('user_stories.farm_stand_items') }}</span>
+              </h2>
               <p :if="view().counts.unavailable > 0" class="text-[13px] web-text-accent">{{ offMenu(view().counts.unavailable) }}</p>
               <div class="flex flex-wrap gap-2">
                 <a :href="menuHoursPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_availability.title') }}</a>
-                <a :href="menuItemPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_item.add') }}</a>
+                <a :href="menuItemPath()" class="storefront-cta-small storefront-secondary">
+                  <span :if="view()?.business?.type !== 'farm'">{{ t('menu_item.add') }}</span>
+                  <span :if="view()?.business?.type === 'farm'">{{ t('user_stories.farm_add_item') }}</span>
+                </a>
               </div>
             </div>
 
@@ -408,13 +418,15 @@ const includeMerchantStyles = true
                   type="search"
                   :value="menuQuery()"
                   @input="menuQuery.set($event.target.value)"
-                  placeholder="{{ t('simple_ops.menu_search_placeholder') }}"
+                  :placeholder="view()?.business?.type === 'farm' ? say('user_stories.farm_search_placeholder', 'Find an item by name or section...') : say('simple_ops.menu_search_placeholder', 'Find a dish by name or section...')"
                   class="min-w-0 w-full text-[14px] bg-transparent outline-none"
                 >
               </label>
               <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ t('simple_ops.menu_search_label') }}">
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'all' ? 'true' : 'false'" @click="menuFilter.set('all')">
-                  {{ t('simple_ops.menu_filter_all') }} ({{ activeItems().length }})
+                  <span :if="view()?.business?.type !== 'farm'">{{ t('simple_ops.menu_filter_all') }}</span>
+                  <span :if="view()?.business?.type === 'farm'">{{ t('user_stories.farm_filter_all') }}</span>
+                  ({{ activeItems().length }})
                 </button>
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'available' ? 'true' : 'false'" @click="menuFilter.set('available')">
                   {{ t('simple_ops.menu_filter_available') }}

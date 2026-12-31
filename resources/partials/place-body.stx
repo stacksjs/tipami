@@ -12,8 +12,11 @@ import { localePrefixFor } from '../../app/Shared/locale-path'
 import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 
 const placeLocale = currentLocale()
-const placeDiscoverHref = localePrefixFor(placeLocale) + '/discover'
-const placeOrdersHref = localePrefixFor(placeLocale) + '/orders'
+const placePrefix = localePrefixFor(placeLocale)
+const placeDiscoverHref = placePrefix + '/discover'
+const placeOrdersHref = placePrefix + '/orders'
+const placeSharesHref = placePrefix + '/shares'
+const placeHomeKitchensHref = placePrefix + '/home-kitchens'
 // Test-mode wording only where no real money moves (TIPAMI_STRIPE_MODE).
 const placeLiveMoney = stripeMode() === 'live'
 
@@ -274,7 +277,7 @@ function menuAnchor(name: string): string {
                   This was a link to /order?business=<slug>, which rendered the
                   same menu a second time behind a query string. There is one
                   menu now and it is this one. --}}
-                @if (!vm.groupOrderingEnabled)
+                @if (!vm.groupOrderingEnabled && vm.type !== 'farm')
                   <button :if="menuReady() && canStartGroup()" type="button" @click="openGroupStart()" class="pill" data-group-start>
                     <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>{{ t('group_order.start') }}
                   </button>
@@ -292,7 +295,7 @@ function menuAnchor(name: string): string {
                 </button>
               </div>
 
-              @if (vm.groupOrderingEnabled)
+              @if (vm.groupOrderingEnabled && vm.type !== 'farm')
                 <div :if="menuReady() && canStartGroup()" x-cloak class="group-order-callout">
                   <div class="flex gap-3 items-start">
                     <span class="group-order-callout-icon">
@@ -681,8 +684,11 @@ function menuAnchor(name: string): string {
             phone="{{ vm.phone }}"
             phoneLink="{{ vm.phoneLink }}"
             :dining="vm.diningProfile.dining"
+            businessType="{{ vm.type }}"
             discoverHref="{{ placeDiscoverHref }}"
             ordersHref="{{ placeOrdersHref }}"
+            sharesHref="{{ placeSharesHref }}"
+            homeKitchensHref="{{ placeHomeKitchensHref }}"
           />
 
           <div class="mt-5">
@@ -1023,7 +1029,16 @@ function menuAnchor(name: string): string {
             {{ t('buyer_loyalty.reorder_unavailable') }} <span :text="reorderUnavailable().join(', ')"></span>
           </p>
 
-          <p :if="cartCount() === 0" class="mt-6 text-[14px] web-text-ink-soft">{{ t('checkout.nothing_yet') }}</p>
+          <div :if="cartCount() === 0" class="mt-6 p-6 text-center rounded-[1.5rem] web-bg-paper web-bordered-panel" data-testid="empty-cart-drawer">
+            <span class="inline-flex items-center justify-center h-12 w-12 rounded-2xl web-bg-accent-soft web-text-action">
+              <i class="h-6 w-6 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
+            </span>
+            <p class="mt-3 font-semibold text-[16px]">{{ t('checkout.nothing_yet') }}</p>
+            <p class="mt-1 text-[13.5px] web-text-ink-soft">{{ t('user_stories.empty_cart_hint') }}</p>
+            <button type="button" @click="closeCart()" class="mt-4 storefront-cta storefront-cta-small">
+              {{ t('user_stories.empty_cart_browse') }}
+            </button>
+          </div>
 
           <ul :if="cartCount() > 0" class="mt-5 basket-items checkout-lines">
             <li :for="line in cartLines()" :key="line.rowKey" x-cloak class="gap-3 items-start py-4 basket-item">
@@ -1070,7 +1085,7 @@ function menuAnchor(name: string): string {
             </li>
           </ul>
 
-          <div class="flex justify-end mt-3">
+          <div :if="cartCount() > 0" class="flex justify-end mt-3">
             <button type="button" @click="closeCart()" class="pill">
               <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>{{ t('cart.add_items') }}
             </button>

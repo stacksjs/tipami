@@ -17,6 +17,8 @@ export interface PlaceFactInput {
   hasLoyalty: boolean
   /** Every dietary tag on every dish, in any case. */
   dietaryTags: string[]
+  /** Optional business type so non-dining businesses omit irrelevant negative dining facts. */
+  businessType?: string
 }
 
 /** A yes or a no, named by its translation key under `place_info`. */
@@ -30,13 +32,14 @@ export interface PlaceFact {
  * that never said it does pickup is not listed as doing it.
  */
 export function placeFacts(input: PlaceFactInput): PlaceFact[] {
+  const nonDiningType = input.businessType === 'farm' || input.businessType === 'home_kitchen'
   const facts: PlaceFact[] = [
     { key: 'place_info.fact_delivery', yes: input.offersDelivery },
     { key: 'place_info.fact_pickup', yes: input.offersPickup },
-    { key: 'place_info.fact_dine_in', yes: input.offersDineIn },
+    ...(!nonDiningType || input.offersDineIn ? [{ key: 'place_info.fact_dine_in', yes: input.offersDineIn }] : []),
     { key: 'place_info.fact_order_online', yes: input.ordersOnline },
-    { key: 'place_info.fact_waitlist', yes: input.acceptsWaitlist },
-    { key: 'place_info.fact_loyalty', yes: input.hasLoyalty },
+    ...(!nonDiningType || input.acceptsWaitlist ? [{ key: 'place_info.fact_waitlist', yes: input.acceptsWaitlist }] : []),
+    ...(!nonDiningType || input.hasLoyalty ? [{ key: 'place_info.fact_loyalty', yes: input.hasLoyalty }] : []),
   ]
 
   // Only a menu that tags its dishes can say there are none of a kind; an

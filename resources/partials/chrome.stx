@@ -47,6 +47,8 @@ const chromeStrings = JSON.stringify({
   'impersonation.exiting': t('impersonation.exiting'),
   'impersonation.stop_failed': t('impersonation.stop_failed'),
   'simple_ops.header_workspace_kitchen': t('simple_ops.header_workspace_kitchen'),
+  'simple_ops.header_workspace_farm': t('simple_ops.header_workspace_farm'),
+  'simple_ops.header_workspace_home_kitchen': t('simple_ops.header_workspace_home_kitchen'),
   'simple_ops.header_workspace_manage': t('simple_ops.header_workspace_manage'),
   'simple_ops.header_workspace_courier': t('simple_ops.header_workspace_courier'),
   'simple_ops.header_workspace_admin': t('simple_ops.header_workspace_admin'),
@@ -888,7 +890,10 @@ onDestroy(() => {
   typeaheadController = null
 })
 
-function resolveWorkspaceLink(surfaces: Array<{ key: string, href: string }> | undefined) {
+function resolveWorkspaceLink(
+  surfaces: Array<{ key: string, href: string, businessSlug?: string }> | undefined,
+  businesses: Array<{ slug: string, type?: string }> | undefined,
+) {
   if (!Array.isArray(surfaces) || !surfaces.length)
     return null
   const priority: Array<{ key: string, labelKey: string, fallback: string, icon: string }> = [
@@ -900,8 +905,26 @@ function resolveWorkspaceLink(surfaces: Array<{ key: string, href: string }> | u
   ]
   for (const option of priority) {
     const match = surfaces.find(surface => surface.key === option.key && typeof surface.href === 'string' && surface.href.startsWith('/'))
-    if (match)
+    if (match) {
+      if (option.key === 'kitchen' || option.key === 'manage') {
+        const place = businesses?.find(item => item.slug === match.businessSlug) ?? businesses?.[0]
+        if (place?.type === 'farm') {
+          return {
+            href: localPath(match.href),
+            label: say('simple_ops.header_workspace_farm', 'Farm'),
+            icon: 'i-hugeicons-plant-01',
+          }
+        }
+        if (place?.type === 'home_kitchen') {
+          return {
+            href: localPath(match.href),
+            label: say('simple_ops.header_workspace_home_kitchen', 'Home kitchen'),
+            icon: 'i-hugeicons-pot-01',
+          }
+        }
+      }
       return { href: localPath(match.href), label: say(option.labelKey, option.fallback), icon: option.icon }
+    }
   }
   return null
 }
@@ -912,7 +935,7 @@ async function loadAccountName() {
 
   // Set either way: an answer of nobody is how signing out reaches the header.
   accountName.set(name ? name.trim().split(/\s+/)[0] : '')
-  workspaceLink.set(account?.user ? resolveWorkspaceLink(account.surfaces) : null)
+  workspaceLink.set(account?.user ? resolveWorkspaceLink(account.surfaces, account.businesses) : null)
   impersonation.set(account?.impersonation?.active ? account.impersonation : null)
   if (account?.user)
     await loadNotifications()

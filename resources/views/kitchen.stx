@@ -65,6 +65,7 @@ const clientStrings = JSON.stringify({
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
 const operatorNothing = t('operator.nothing_to_manage')
+const operatorHeading = t('account.surface_kitchen')
 
 const pageTitle = t('meta.kitchen_title')
 const pageDescription = t('meta.kitchen_description')
@@ -189,22 +190,24 @@ defineClientPayload({ pageTitle })
                   <span>{{ t('simple_ops.kitchen_large_text') }}</span>
                 </button>
                 <a
+                  :if="canManage()"
                   :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#manage-menu')"
                   data-testid="kitchen-sold-out-shortcut"
                   class="storefront-cta-small storefront-secondary"
                 >
                   <i class="h-4 w-4 i-hugeicons-cancel-circle" aria-hidden="true"></i>
-                  {{ t('simple_ops.kitchen_sold_out_shortcut') }}
+                  <span :if="!board()?.business?.isFarm">{{ t('simple_ops.kitchen_sold_out_shortcut') }}</span>
+                  <span :if="board()?.business?.isFarm">{{ t('user_stories.farm_sold_out_shortcut') }}</span>
                 </a>
-                <a :if="board()?.business?.isHomeKitchen" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#home-kitchen-studio')" class="storefront-cta-small storefront-secondary">
+                <a :if="canManage() && board()?.business?.isHomeKitchen" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#home-kitchen-studio')" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
                   {{ t('studio.cooking_days_and_prep') }}
                 </a>
-                <a :if="board()?.business?.isFarm" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#farm-season')" class="storefront-cta-small storefront-secondary">
+                <a :if="canManage() && board()?.business?.isFarm" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#farm-season')" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
                   {{ t('studio.farm_season') }}
                 </a>
-                <a :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || ''))" class="storefront-cta-small storefront-secondary">
+                <a :if="canManage()" :href="localPath('/manage?business=' + encodeURIComponent(board()?.business?.slug || ''))" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-settings-02" aria-hidden="true"></i>
                   {{ t('manage.title') }}
                 </a>
@@ -220,21 +223,25 @@ defineClientPayload({ pageTitle })
                 <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="(board()?.active.length ?? 0) > 0 ? 'web-text-action' : ''">{{ board()?.active.length }}</p>
               </div>
               <div class="console-stat-card">
-                <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.orders_word') }}</p>
+                <p class="font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.kitchen_completed_today') }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ board()?.today.orders }}</p>
               </div>
               <div class="console-stat-card">
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.gross') }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ money(board()?.today.grossCents ?? 0, board()?.business.currency) }}</p>
               </div>
-              <a :href="localPath('/earnings?party=business:' + board()?.business.id)" class="hover:border-current transition-colors console-stat-card">
+              <a :if="canReadEarnings()" :href="localPath('/earnings?party=business:' + board()?.business.id)" class="hover:border-current transition-colors console-stat-card">
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.yours') }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink">{{ money(board()?.today.netCents ?? 0, board()?.business.currency) }}</p>
               </a>
+              <div :if="!canReadEarnings()" class="console-stat-card">
+                <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.yours') }}</p>
+                <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink">{{ money(board()?.today.netCents ?? 0, board()?.business.currency) }}</p>
+              </div>
             </div>
           </div>
 
-          <KitchenBusyBar :slug="slug()" />
+          <KitchenBusyBar :slug="slug()" :isFarm="Boolean(board()?.business?.isFarm)" />
           <KitchenRescuePickup :slug="slug()" />
 
           <section class="mt-8">
@@ -455,7 +462,7 @@ defineClientPayload({ pageTitle })
       import { localPath } from '../functions/local-path'
       import type { MeState } from '../functions/session'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
-      import { ACCOUNT_CHANGED, accountUnavailable, apiGet, authToken, me, money, send } from '../functions/session'
+      import { ACCOUNT_CHANGED, accountUnavailable, apiGet, authToken, may, me, money, send } from '../functions/session'
       import { chooseKitchenSound, createArrivalWatch, createChime, kitchenSoundChosen, waitingOrders } from '../functions/kitchen-alerts'
       import { createPoller } from '../functions/polling'
       import { useConditionalWakeLock } from '@stacksjs/stx/composables/use-wake-lock'
@@ -465,6 +472,8 @@ defineClientPayload({ pageTitle })
       /* Who is signed in, and what they run; see functions/session.ts. */
       const mine = state<MeState['businesses']>([])
       const signedIn = state(false)
+      const canManage = state(false)
+      const canReadEarnings = state(false)
       const boardFailed = state(false)
       const staleSince = state('')
       const lastUpdatedLabel = state('')
@@ -773,6 +782,8 @@ defineClientPayload({ pageTitle })
           }
 
           signedIn.set(Boolean(account))
+          canManage.set(may(account, 'business.manage'))
+          canReadEarnings.set(may(account, 'earnings.read.own') || may(account, 'earnings.read.all'))
           mine.set(account ? account.businesses : [])
 
           if (!authToken()) {

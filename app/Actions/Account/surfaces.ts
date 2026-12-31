@@ -100,17 +100,17 @@ export async function meState(viewer: Viewer | null): Promise<MeState | null> {
       surfaces.push({ key: 'earnings', href: `/earnings?party=courier:${courier.id}` })
   }
 
-  if (granted.has('earnings.read.all'))
-    surfaces.push({ key: 'earnings', href: '/earnings' })
-
-  if (isAdmin(viewer) && env.APP_ENV === 'production')
-    surfaces.push({ key: 'dashboard', href: `${dashboardOrigin}/marketplace` })
-
   if (granted.has('guards.read'))
     surfaces.push({ key: 'admin', href: '/admin' })
 
   if (granted.has('claims.read'))
     surfaces.push({ key: 'claims', href: '/claims' })
+
+  if (granted.has('earnings.read.all'))
+    surfaces.push({ key: 'earnings', href: '/earnings' })
+
+  if (isAdmin(viewer) && env.APP_ENV === 'production')
+    surfaces.push({ key: 'dashboard', href: `${dashboardOrigin}/marketplace` })
 
   return {
     user: { id: viewer.id, name: viewer.name, email: viewer.email },

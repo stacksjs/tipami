@@ -58,6 +58,7 @@ const unconfirmed = state('')
 
 const pass = derived(() => summary()?.pass ?? null)
 const offer = derived(() => summary()?.offer ?? null)
+const showPassSection = derived(() => wanted || failed() || Boolean(pass()) || Boolean(offer()))
 const date = (at: string | null | undefined) => at ? new Intl.DateTimeFormat(dateLocale, { dateStyle: 'long' }).format(new Date(at)) : ''
 
 const price = derived(() => say('order_flow.pass_terms', '{price} a month, paid through Stripe. Cancel anytime.')
@@ -198,7 +199,7 @@ effect(() => {
 </script>
 
 <template>
-  <section ref="passSection" id="coop-pass" aria-labelledby="coop-pass-title" class="mt-8 pt-6 border-t scroll-mt-24 web-border-line" data-testid="account-pass">
+  <section :if="showPassSection()" ref="passSection" id="coop-pass" aria-labelledby="coop-pass-title" class="mt-8 pt-6 border-t scroll-mt-24 web-border-line" data-testid="account-pass">
     <div hidden data-i18n-strings="{{ passStrings }}"></div>
     <div class="flex flex-wrap gap-2 items-center justify-between">
       <h2 id="coop-pass-title" class="font-semibold text-[17px]">{{ t('order_flow.pass_title') }}</h2>

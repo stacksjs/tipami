@@ -374,6 +374,7 @@ function placeFacts(found: any, vm: Omit<PlaceViewModel, 'popularItems' | 'facts
     acceptsWaitlist: vm.acceptsWaitlist,
     hasLoyalty: Boolean(vm.loyaltyLabel),
     dietaryTags: vm.menu.flatMap(section => section.items.flatMap(item => item.dietaryTags)),
+    businessType: vm.type,
   }).map(fact => ({ label: say(fact.key, locale), yes: fact.yes }))
 }
 

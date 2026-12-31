@@ -22,6 +22,9 @@ export const phoneLink = String($props.phoneLink || '')
 export const dining: Dining = $props.dining as Dining
 export const discoverHref = String($props.discoverHref || '')
 export const ordersHref = String($props.ordersHref || '')
+export const businessType = String($props.businessType || '')
+export const sharesHref = String($props.sharesHref || '/shares')
+export const homeKitchensHref = String($props.homeKitchensHref || '/home-kitchens')
 </script>
 
 <div class="p-1.5 rounded-[2rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
@@ -155,7 +158,17 @@ export const ordersHref = String($props.ordersHref || '')
 
 <section id="more-to-explore" class="mt-6 scroll-mt-24" aria-labelledby="more-explore-heading">
   <h2 id="more-explore-heading" class="mb-3 font-bold text-[20px] tracking-[-0.02em]">{{ t('dine_out.tab_more') }}</h2>
-  <a href="{{ discoverHref }}?fulfilment=dinein" class="multi-cart-secondary">
-    {{ t('dine_out.see_all_dine_out') }}
-  </a>
+  @if (businessType === 'farm')
+    <a href="{{ sharesHref }}" class="multi-cart-secondary">
+      {{ t('user_stories.see_all_farms') }}
+    </a>
+  @elseif (businessType === 'home_kitchen')
+    <a href="{{ homeKitchensHref }}" class="multi-cart-secondary">
+      {{ t('user_stories.see_all_home_kitchens') }}
+    </a>
+  @else
+    <a href="{{ discoverHref }}?fulfilment=dinein" class="multi-cart-secondary">
+      {{ t('dine_out.see_all_dine_out') }}
+    </a>
+  @endif
 </section>

@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { dishPhotoFor } from '../../app/Actions/Business/imagery'
+import { placeFacts } from '../../resources/functions/place-details'
+
+const root = join(import.meta.dir, '../..')
+const read = (rel: string) => readFileSync(join(root, rel), 'utf8')
+
+describe('All 7 user persona E2E journey guards', () => {
+  it('assigns produce/market imagery (never cow stock photo) to farm produce items', () => {
+    const cowId = 'photo-1500595046743-cd271d694d30'
+    for (const item of ['Little Gem Lettuce', 'New Potatoes', 'Rainbow Chard', 'Small Share', 'Family Share', 'Spring Harvest Box']) {
+      const photo = dishPhotoFor(item, 'Produce, CSA')
+      expect(photo.photoId).not.toBe(cowId)
+      expect(photo.photo).not.toContain(cowId)
+    }
+  })
+
+  it('omits irrelevant negative dining facts for farms and home kitchens while keeping them for restaurants', () => {
+    const base = {
+      offersDelivery: true,
+      offersPickup: true,
+      offersDineIn: false,
+      ordersOnline: true,
+      acceptsWaitlist: false,
+      hasLoyalty: false,
+      dietaryTags: [],
+    }
+    const farmKeys = placeFacts({ ...base, businessType: 'farm' }).map(f => f.key)
+    expect(farmKeys).toEqual([
+      'place_info.fact_delivery',
+      'place_info.fact_pickup',
+      'place_info.fact_order_online',
+    ])
+
+    const hkKeys = placeFacts({ ...base, businessType: 'home_kitchen' }).map(f => f.key)
+    expect(hkKeys).toEqual([
+      'place_info.fact_delivery',
+      'place_info.fact_pickup',
+      'place_info.fact_order_online',
+    ])
+
+    const restKeys = placeFacts({ ...base, businessType: 'restaurant' }).map(f => f.key)
+    expect(restKeys).toContain('place_info.fact_dine_in')
+    expect(restKeys).toContain('place_info.fact_waitlist')
+    expect(restKeys).toContain('place_info.fact_loyalty')
+  })
+
+  it('orders Operations and Claims ahead of global Earnings for admin/ops surfaces', () => {
+    const src = read('app/Actions/Account/surfaces.ts')
+    const adminIdx = src.indexOf("surfaces.push({ key: 'admin'")
+    const claimsIdx = src.indexOf("surfaces.push({ key: 'claims'")
+    const earningsIdx = src.indexOf("surfaces.push({ key: 'earnings', href: '/earnings' })")
+    expect(adminIdx).toBeGreaterThan(-1)
+    expect(claimsIdx).toBeGreaterThan(adminIdx)
+    expect(earningsIdx).toBeGreaterThan(claimsIdx)
+  })
+
+  it('gates Manage and Earnings shortcuts on Kitchen Board behind permissions for kitchen-only staff', () => {
+    const src = read('resources/views/kitchen.stx')
+    expect(src).toContain("canManage.set(may(account, 'business.manage'))")
+    expect(src).toContain("canReadEarnings.set(may(account, 'earnings.read.own') || may(account, 'earnings.read.all'))")
+    expect(src).toContain(':if="canManage()"')
+    expect(src).toContain(':if="canReadEarnings()"')
+    expect(src).toContain('user_stories.kitchen_completed_today')
+    expect(src).toContain(':isFarm="Boolean(board()?.business?.isFarm)"')
+  })
+
+  it('tailors header workspace pill and account cards for farms, home kitchens, couriers, and admins', () => {
+    const chrome = read('resources/partials/chrome.stx')
+    expect(chrome).toContain("simple_ops.header_workspace_farm")
+    expect(chrome).toContain("simple_ops.header_workspace_home_kitchen")
+    expect(chrome).toContain("place?.type === 'farm'")
+    expect(chrome).toContain("place?.type === 'home_kitchen'")
+
+    const account = read('resources/views/account.stx')
+    expect(account).toContain('user_stories.surface_desc_farm_kitchen')
+    expect(account).toContain('user_stories.surface_desc_farm_manage')
+    expect(account).toContain('user_stories.surface_desc_home_kitchen_manage')
+    expect(account).toContain('user_stories.surface_desc_courier_earnings')
+    expect(account).toContain('user_stories.surface_desc_admin_earnings')
+  })
+
+  it('gives couriers direct earnings navigation and courier-specific earnings copy', () => {
+    const courier = read('resources/components/CourierConsole.stx')
+    expect(courier).toContain('data-testid="courier-earnings-link"')
+    expect(courier).toContain("/earnings?party=courier:")
+
+    const earnings = read('resources/views/earnings.stx')
+    expect(earnings).toContain("current.party.partyType === 'courier'")
+    expect(earnings).toContain('user_stories.earnings_courier_earned_hint')
+  })
+
+  it('keeps exactly one h1 on table codes, multi-location chooser, and signed-out operator screens', () => {
+    const codeSheet = read('resources/partials/code-sheet.stx')
+    expect(codeSheet).not.toContain('<h1 :if="!tableSetup()"')
+    expect(codeSheet).toContain('<h1 class=')
+
+    const empty = read('resources/partials/operator-empty.stx')
+    expect(empty).toContain('data-testid="operator-location-chooser"')
+    expect(empty).toContain('hasOperatorHeading')
+  })
+
+  it('removes duplicate farm KPI summary on Manage, hides empty unavailable Co-op Pass, and upgrades empty cart drawer', () => {
+    const manage = read('resources/views/manage.stx')
+    expect(manage).toContain('hideSummary="true"')
+    expect(manage).toContain('user_stories.farm_stand_items')
+
+    const pass = read('resources/components/AccountPass.stx')
+    expect(pass).toContain('showPassSection')
+    expect(pass).toContain(':if="showPassSection()"')
+
+    const placeBody = read('resources/partials/place-body.stx')
+    expect(placeBody).toContain("vm.type !== 'farm'")
+    expect(placeBody).toContain('data-testid="empty-cart-drawer"')
+    expect(placeBody).toContain('<div :if="cartCount() > 0" class="flex justify-end mt-3">')
+
+    const aside = read('resources/components/PlaceAside.stx')
+    expect(aside).toContain('user_stories.see_all_farms')
+    expect(aside).toContain('user_stories.see_all_home_kitchens')
+  })
+
+  it('adds cross-navigation on Operations, Claims, and Admin Balances and removes duplicate Claims empty copy', () => {
+    const admin = read('resources/views/admin.stx')
+    expect(admin).toContain('to="/claims"')
+    expect(admin).toContain('to="/earnings"')
+    expect(admin).toContain('#operations-listings')
+
+    const claims = read('resources/views/claims.stx')
+    expect(claims).toContain('to="/admin"')
+    expect(claims).toContain('to="/earnings"')
+    expect(claims).toContain('user_stories.claims_empty_body')
+  })
+})

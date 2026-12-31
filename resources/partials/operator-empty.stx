@@ -1,5 +1,8 @@
 <script server>
 import { t } from '../../app/Actions/Locale/translate'
+
+declare const operatorHeading: string | undefined
+const hasOperatorHeading = typeof operatorHeading !== 'undefined' && Boolean(operatorHeading)
 </script>
 
 {{--
@@ -28,29 +31,50 @@ import { t } from '../../app/Actions/Locale/translate'
 --}}
 
 {{-- Signed out. The only one of the four with an obvious next step. --}}
-<div :if="!loading() && !signedIn()" class="max-w-md">
-  <p class="text-[15px]">{{ t('operator.sign_in_first') }}</p>
-  <SignInLink label="{{ t('operator.go_to_account') }}" className="mt-4 storefront-cta" />
+<div :if="!loading() && !signedIn()" class="p-6 sm:p-8 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+  @if (hasOperatorHeading)
+    <h1 class="font-semibold text-[clamp(1.6rem,3.5vw,2.1rem)] tracking-[-0.03em]">{{ operatorHeading }}</h1>
+  @endif
+  <p class="mt-2 leading-relaxed text-[15px] web-text-ink-soft">{{ t('operator.sign_in_first') }}</p>
+  <SignInLink label="{{ t('operator.go_to_account') }}" className="mt-5 storefront-cta" />
 </div>
 
 {{-- Signed in, asked for something that is somebody else's. --}}
-<p :if="!loading() && signedIn() && denied()" class="max-w-md text-[15px]">{{ t('operator.not_yours') }}</p>
+<div :if="!loading() && signedIn() && denied()" class="p-6 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+  @if (hasOperatorHeading)
+    <h1 class="font-semibold text-[clamp(1.4rem,3vw,1.85rem)] tracking-[-0.025em]">{{ operatorHeading }}</h1>
+  @endif
+  <p class="mt-2 text-[15px] web-text-ink-soft">{{ t('operator.not_yours') }}</p>
+</div>
 
 {{-- Signed in, runs nothing. A customer who found the URL. --}}
-<p :if="!loading() && signedIn() && !denied() && !allowed() && !slug() && mine().length === 0" class="max-w-md text-[15px]">{{ operatorNothing }}</p>
+<div :if="!loading() && signedIn() && !denied() && !allowed() && !slug() && mine().length === 0" class="p-6 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+  @if (hasOperatorHeading)
+    <h1 class="font-semibold text-[clamp(1.4rem,3vw,1.85rem)] tracking-[-0.025em]">{{ operatorHeading }}</h1>
+  @endif
+  <p class="mt-2 text-[15px] web-text-ink-soft">{{ operatorNothing }}</p>
+</div>
 
 {{-- Signed in, runs several, has not said which. --}}
-<div :if="!loading() && signedIn() && !denied() && !allowed() && !slug() && mine().length > 1">
-  <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('operator.pick_business') }}</h2>
+<div :if="!loading() && signedIn() && !denied() && !allowed() && !slug() && mine().length > 1" class="max-w-xl" data-testid="operator-location-chooser">
+  @if (hasOperatorHeading)
+    <h1 class="font-semibold text-[clamp(1.65rem,3.5vw,2.15rem)] tracking-[-0.03em]">{{ t('operator.pick_business') }}</h1>
+  @else
+    <h2 class="font-semibold text-[18px] tracking-[-0.02em]">{{ t('operator.pick_business') }}</h2>
+  @endif
+  <p class="mt-1.5 text-[14px] web-text-ink-soft">{{ t('user_stories.pick_business_hint') }}</p>
 
-  <div class="mt-4 space-y-2">
+  <div class="mt-5 space-y-2.5">
     <a
       :for="place in mine()" :key="place.slug" x-cloak
       :href="operatorLink(place.slug)"
-      class="block p-5 rounded-[1.25rem] duration-500 transition-all web-bg-paper-raised web-bordered-panel web-shadow-rest"
+      class="flex gap-4 items-center justify-between p-5 rounded-[1.25rem] duration-300 transition-all web-bg-paper-raised web-bordered-panel web-shadow-rest hover:-translate-y-0.5"
     >
-      <p class="font-medium text-[15px]">{{ place.name }}</p>
-      <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ place.city }}</p>
+      <span class="min-w-0">
+        <span class="block font-semibold text-[16px]">{{ place.name }}</span>
+        <span class="block mt-0.5 text-[13px] web-text-ink-soft">{{ place.city }}</span>
+      </span>
+      <i class="flex-none h-5 w-5 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
     </a>
   </div>
 </div>

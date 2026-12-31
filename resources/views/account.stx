@@ -86,6 +86,13 @@ const clientStrings = JSON.stringify({
   'simple_ops.surface_desc_dashboard': t('simple_ops.surface_desc_dashboard'),
   'simple_ops.surface_desc_admin': t('simple_ops.surface_desc_admin'),
   'simple_ops.surface_desc_claims': t('simple_ops.surface_desc_claims'),
+  'manage.orders_and_boxes': t('manage.orders_and_boxes'),
+  'user_stories.surface_farm_manage': t('user_stories.surface_farm_manage'),
+  'user_stories.surface_desc_farm_kitchen': t('user_stories.surface_desc_farm_kitchen'),
+  'user_stories.surface_desc_farm_manage': t('user_stories.surface_desc_farm_manage'),
+  'user_stories.surface_desc_home_kitchen_manage': t('user_stories.surface_desc_home_kitchen_manage'),
+  'user_stories.surface_desc_courier_earnings': t('user_stories.surface_desc_courier_earnings'),
+  'user_stories.surface_desc_admin_earnings': t('user_stories.surface_desc_admin_earnings'),
   'account.role_admin': t('account.role_admin'),
   'account.role_demo-operator': t('account.role_admin'),
   'account.role_merchant': t('account.role_merchant'),
@@ -620,11 +627,32 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
               ? 'i-hugeicons-pot-01'
               : SURFACE_ICONS[surface.key] || 'i-hugeicons-link-square-02'
 
+          let label = say(`account.surface_${surface.key}`, surface.key)
+          let description = say(`simple_ops.surface_desc_${surface.key}`, '')
+
+          if (place?.type === 'farm' && surface.key === 'kitchen') {
+            label = say('manage.orders_and_boxes', 'Orders & boxes')
+            description = say('user_stories.surface_desc_farm_kitchen', 'Pack harvest boxes and see incoming farm stand orders.')
+          }
+          else if (place?.type === 'farm' && surface.key === 'manage') {
+            label = say('user_stories.surface_farm_manage', 'Farm stand & season')
+            description = say('user_stories.surface_desc_farm_manage', 'Manage seasonal share plans, produce items, and farm hours.')
+          }
+          else if (place?.type === 'home_kitchen' && surface.key === 'manage') {
+            description = say('user_stories.surface_desc_home_kitchen_manage', 'Edit dishes, cooking days, prep time, and pickup options.')
+          }
+          else if (surface.key === 'earnings' && !surface.businessSlug && current.courier) {
+            description = say('user_stories.surface_desc_courier_earnings', 'See your delivery fees, tips, and payouts.')
+          }
+          else if (surface.key === 'earnings' && !surface.businessSlug && !current.courier) {
+            description = say('user_stories.surface_desc_admin_earnings', 'Marketplace balances, payouts, and settlements across all partners.')
+          }
+
           return {
             href: surface.href,
-            label: say(`account.surface_${surface.key}`, surface.key),
+            label,
             where: place ? [place.name, typeLabel].filter(Boolean).join(' · ') : (surface.businessSlug || ''),
-            description: say(`simple_ops.surface_desc_${surface.key}`, ''),
+            description,
             icon,
           }
         })

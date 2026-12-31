@@ -78,6 +78,7 @@ const clientStrings = JSON.stringify({
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
 const operatorNothing = t('operator.not_operations')
+const operatorHeading = ''
 
 const pageTitle = t('meta.admin_title')
 const pageDescription = t('meta.admin_description')
@@ -99,6 +100,21 @@ const includeMerchantStyles = true
     <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div class="pb-24 pt-10 sm:pb-40">
         <div class="console-hero">
+          <div :if="allowed()" x-cloak class="flex flex-wrap gap-2 items-center mb-4" role="navigation" aria-label="{{ t('admin.title') }}">
+            <span aria-current="page" class="storefront-cta storefront-cta-small">
+              <i class="h-4 w-4 i-hugeicons-settings-02" aria-hidden="true"></i>
+              <span>{{ t('admin.title') }}</span>
+            </span>
+            <StxLink to="/claims" class="storefront-cta-small storefront-secondary">
+              <i class="h-4 w-4 i-hugeicons-legal-document-01" aria-hidden="true"></i>
+              <span>{{ t('claims.title') }}</span>
+            </StxLink>
+            <StxLink to="/earnings" class="storefront-cta-small storefront-secondary">
+              <i class="h-4 w-4 i-hugeicons-coins-01" aria-hidden="true"></i>
+              <span>{{ t('earnings.balances') }}</span>
+            </StxLink>
+          </div>
+
           <div class="flex flex-wrap gap-4 items-start justify-between">
             <div>
               <h1 class="font-semibold text-[clamp(2rem,4vw,2.75rem)] tracking-[-0.035em]">{{ t('admin.title') }}</h1>
@@ -116,6 +132,13 @@ const includeMerchantStyles = true
               {{ allPassed() ? say('admin.all_holding', 'All checks passed') : say('admin.something_wrong', 'Needs attention') }}
             </span>
           </div>
+
+          <nav :if="allowed()" x-cloak class="flex flex-wrap gap-1.5 mt-4" aria-label="{{ t('user_stories.admin_jump_label') }}">
+            <a href="#operations-checks" class="!px-3.5 !min-h-9 text-[12.5px] pill">{{ t('admin.guards') }}</a>
+            <a :if="canImpersonate()" href="#operations-support-view" class="!px-3.5 !min-h-9 text-[12.5px] pill">{{ t('impersonation.section_title') }}</a>
+            <a href="#operations-listings" class="!px-3.5 !min-h-9 text-[12.5px] pill">{{ t('admin.listings') }}</a>
+            <a href="#admin-config-heading" class="!px-3.5 !min-h-9 text-[12.5px] pill">{{ t('tipami_features.admin_config_title') }}</a>
+          </nav>
         </div>
 
         {{-- What this page's own script writes, already translated. --}}

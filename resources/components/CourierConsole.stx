@@ -74,6 +74,7 @@ const clientStrings = JSON.stringify({
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
 const operatorNothing = t('courier.not_a_courier')
+const operatorHeading = t('account.surface_courier')
 </script>
 
 <template>
@@ -137,11 +138,21 @@ const operatorNothing = t('courier.not_a_courier')
           <h1 class="font-semibold text-[clamp(1.7rem,4vw,2.25rem)] tracking-[-0.03em]">{{ view()?.courier.name }}</h1>
         </div>
 
-        <button type="button"
-          @click="toggleShift()"
-          :disabled="responding() || shifting()"
-          :class="online() ? 'storefront-secondary' : 'storefront-cta'"
-        >{{ online() ? say('courier.shift_end', 'Go offline') : say('courier.shift_start', 'Go online') }}</button>
+        <div class="flex flex-wrap gap-2 items-center">
+          <a
+            :href="localPath('/earnings?party=courier:' + encodeURIComponent(String(view()?.courier?.id || '')))"
+            class="storefront-cta-small storefront-secondary"
+            data-testid="courier-earnings-link"
+          >
+            <i class="h-4 w-4 i-hugeicons-coins-01" aria-hidden="true"></i>
+            <span>{{ t('earnings.title') }}</span>
+          </a>
+          <button type="button"
+            @click="toggleShift()"
+            :disabled="responding() || shifting()"
+            :class="online() ? 'storefront-secondary' : 'storefront-cta'"
+          >{{ online() ? say('courier.shift_end', 'Go offline') : say('courier.shift_start', 'Go online') }}</button>
+        </div>
       </div>
     </div>
 

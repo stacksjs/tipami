@@ -6,6 +6,7 @@ const kitchenBarStrings = JSON.stringify({
   'kitchen_bar.updated_notice': t('kitchen_bar.updated_notice'),
   'kitchen_bar.update_error': t('kitchen_bar.update_error'),
   'kitchen_bar.kitchen_live': t('kitchen_bar.kitchen_live', { minutes: '{minutes}' }),
+  'kitchen_bar.farm_live': t('kitchen_bar.farm_live', { minutes: '{minutes}' }),
   'kitchen_bar.prep_breakdown': t('kitchen_bar.prep_breakdown', { base: '{base}', bump: '{bump}' }),
   'simple_ops.kitchen_busy_customer_sees': t('simple_ops.kitchen_busy_customer_sees', { minutes: '{minutes}' }),
   'simple_ops.kitchen_busy_paused_until': t('simple_ops.kitchen_busy_paused_until', { time: '{time}' }),
@@ -18,6 +19,7 @@ import { pageLocale, say } from '../functions/i18n'
 import { apiGet, send } from '../functions/session'
 
 const slug = useReactiveProp<string>('slug', '')
+const isFarm = useReactiveProp<boolean>('isFarm', false)
 
 interface KitchenStatus {
   basePrepMinutes: number
@@ -76,7 +78,9 @@ async function applyBusy(payload: { pauseMinutes?: number, pauseRestOfDay?: bool
 }
 
 function liveLabel(): string {
-  return say('kitchen_bar.kitchen_live', 'Kitchen live - {minutes} min prep')
+  const key = isFarm() ? 'kitchen_bar.farm_live' : 'kitchen_bar.kitchen_live'
+  const fallback = isFarm() ? 'Farm stand open - {minutes} min pack time' : 'Kitchen live - {minutes} min prep'
+  return say(key, fallback)
     .replace('{minutes}', String(status()?.effectivePrepMinutes ?? 0))
 }
 

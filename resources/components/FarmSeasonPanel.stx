@@ -12,6 +12,7 @@ export const error = $props.error || ''
 export const notice = $props.notice || ''
 export const labels = $props.labels ?? {}
 export const testID = $props.testID || ''
+export const hideSummary = Boolean($props.hideSummary)
 // The props the client script starts its reactive props from.
 defineClientPayload({ activeMembers, boxesNext, currency, error, labels, locale, market, members, notice, pausedMembers, plans, saving })
 </script>
@@ -403,24 +404,26 @@ function onTogglePlan(plan: any) {
       </button>
     </div>
 
-    <div class="mt-5 console-stat-grid">
-      <div class="console-stat-card">
-        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('boxes_to_pack_next', 'Boxes to pack next') }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink" :text="String(nextBoxesCount())">{{ boxesNext }}</p>
+    @if (!hideSummary)
+      <div class="mt-5 console-stat-grid">
+        <div class="console-stat-card">
+          <p class="font-medium text-[12px] web-text-ink-soft">{{ L('boxes_to_pack_next', 'Boxes to pack next') }}</p>
+          <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink" :text="String(nextBoxesCount())">{{ boxesNext }}</p>
+        </div>
+        <div class="console-stat-card">
+          <p class="font-medium text-[12px] web-text-ink-soft">{{ L('active_members', 'Active members') }}</p>
+          <p class="mt-1 font-semibold tabular-nums text-[24px]" :text="String(activeCount())">{{ activeMembers }}</p>
+        </div>
+        <div class="console-stat-card">
+          <p class="font-medium text-[12px] web-text-ink-soft">{{ L('paused_members', 'Paused members') }}</p>
+          <p class="mt-1 font-semibold tabular-nums text-[24px]" :text="String(pausedCount())">{{ pausedMembers }}</p>
+        </div>
+        <div class="console-stat-card">
+          <p class="font-medium text-[12px] web-text-ink-soft">{{ L('packing_holds', 'Packing holds') }}</p>
+          <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="heldCount() > 0 ? 'web-text-action' : ''" :text="String(heldCount())">0</p>
+        </div>
       </div>
-      <div class="console-stat-card">
-        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('active_members', 'Active members') }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :text="String(activeCount())">{{ activeMembers }}</p>
-      </div>
-      <div class="console-stat-card">
-        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('paused_members', 'Paused members') }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :text="String(pausedCount())">{{ pausedMembers }}</p>
-      </div>
-      <div class="console-stat-card">
-        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('packing_holds', 'Packing holds') }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="heldCount() > 0 ? 'web-text-action' : ''" :text="String(heldCount())">0</p>
-      </div>
-    </div>
+    @endif
 
     <p :if="errMsg()" role="alert" class="mt-4 font-medium text-[13px] web-text-accent" :text="errMsg()"></p>
     <p :if="okMsg()" role="status" class="mt-4 font-medium text-[13px] web-text-mint-ink" :text="okMsg()"></p>
