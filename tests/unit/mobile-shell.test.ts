@@ -23,7 +23,7 @@ test('both Craft shells render native STX screens with shared tabs and offline a
     expect(shell.appName).toBe(site.name)
     expect(shell.capabilities.deepLinks).toBe(true)
     expect(shell.urlSchemes).toContain('tipami')
-    expect(shell.nativeScreensDir).toBe('resources/native')
+    expect(shell.nativeScreensDir ?? 'resources/native').toBe('resources/native')
     expect(shell.nativeApp).toBe('resources/mobile-app.ts')
     expect(shell.tabs?.map(tab => tab.id)).toEqual(['/', '/discover', '/saved', '/orders', '/account'])
     expect(shell.nativeScreens).toMatchObject({
@@ -269,7 +269,7 @@ test('Android checkout and account controls package distinct vectors for each st
 })
 
 test('all Tipami native STX screens compile into valid Craft bundles', async () => {
-  const screensDir = join(process.cwd(), mobile.ios.nativeScreensDir!)
+  const screensDir = join(process.cwd(), mobile.ios.nativeScreensDir ?? 'resources/native')
   const screens: Record<string, string> = {}
   for (const screen of Object.values(mobile.ios.nativeScreens!)) {
     const filePath = join(screensDir, `${screen}.stx`)

@@ -95,7 +95,6 @@ const nativeTabs = [
 const tipamiShell = {
   renderer: 'native' as const,
   nativeApp: 'resources/mobile-app.ts',
-  nativeScreensDir: 'resources/native',
   nativeScreens: { ...nativeScreens, ...localizedScreens },
   tabs: nativeTabs,
   appName: site.name,
@@ -110,7 +109,6 @@ const tipamiShell = {
   url: mobileUrl,
   urlSchemes: ['tipami'],
   appearance: 'system' as const,
-  darkMode: true,
   // Tangerine for the tab bar and navigation, a step deeper than the tile's so
   // a text button in it stays readable. The page colours are config/css.ts's `page`.
   tintColor: '#f4511e',
@@ -150,7 +148,6 @@ const shells = {
     bundleId: applicationId,
     buildNumber: String(build),
     output: process.env.IOS_OUTPUT,
-    deploymentTarget: '16.0',
     nativeScriptThread: 'background' as const,
     // English in the Info.plist, German and Dutch as `<language>.lproj/
     // InfoPlist.strings`, so iOS asks in the language the phone is set to.
@@ -161,7 +158,6 @@ const shells = {
     },
     associatedDomains: [`applinks:${appHost}`],
     deviceFamilies: ['iphone'],
-    orientations: ['portrait'],
     // Tipami's Apple developer team. Not a secret: it is in every signed build.
     teamId: process.env.APPLE_TEAM_ID || '3JJRNQW6B7',
     /*

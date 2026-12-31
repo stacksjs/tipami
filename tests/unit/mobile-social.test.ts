@@ -728,7 +728,7 @@ describe('unified Craft desktop and native social screens', () => {
     const resolved = await loadMacosDesktop(process.cwd(), mobile.ios.version)
     expect(resolved).not.toBeNull()
     expect(validateMacosDesktop(resolved!)).toEqual([])
-    expect(desktop.macos.nativeScreensDir).toBe(mobile.ios.nativeScreensDir)
+    expect(resolved!.nativeScreensDir).toBe(mobile.ios.nativeScreensDir ?? 'resources/native')
     expect(desktop.macos.nativeScreens).toEqual([...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'])
     expect(desktop.macos.nativeApp).toBe(mobile.ios.nativeApp)
     expect(desktop.macos.version).toBe(mobile.ios.version)

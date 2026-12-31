@@ -16,10 +16,8 @@ export default {
     teamId: mobile.ios.teamId,
     version: mobile.ios.version,
     buildNumber: mobile.ios.buildNumber,
-    minimumSystemVersion: '13.0',
     category: 'public.app-category.food-and-drink',
     url: mobile.ios.url,
-    nativeScreensDir: mobile.ios.nativeScreensDir,
     // One entry a screen: a language's links are extra routes to the same ones.
     nativeScreens: [...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'],
     initialScreen: 'Home',
