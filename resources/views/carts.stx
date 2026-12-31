@@ -31,7 +31,7 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, clearedAllTemplate, op
   <body>
     @include('chrome')
 
-    <main id="main-content" class="mx-auto pb-28 pt-6 px-4 sm:px-6 max-w-2xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto pb-28 pt-6 px-4 sm:px-6 max-w-2xl" data-stx-content>
       <div class="flex gap-3 items-center justify-between">
         <a href="{{ cartsPrefix }}/discover" class="inline-flex items-center justify-center h-10 w-10 rounded-full hover:opacity-75 web-bg-paper-raised web-bordered-panel" aria-label="{{ t('common.back') }}">
           <i class="h-5 w-5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
@@ -154,7 +154,7 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, clearedAllTemplate, op
             <div :if="!cart.attemptPending" class="relative shrink-0" data-cart-menu>
               <button
                 type="button"
-                class="inline-flex items-center justify-center h-9 w-9 rounded-full web-bg-paper-sunken web-text-ink"
+                class="inline-flex items-center justify-center h-11 w-11 rounded-full web-bg-paper-sunken web-text-ink"
                 :aria-label="optionsLabel(cart.businessName)"
                 :aria-expanded="menuSlug() === cart.storageKey ? 'true' : 'false'"
                 :aria-controls="'cart-options-' + cart.storageKey"

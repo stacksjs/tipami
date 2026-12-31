@@ -67,7 +67,7 @@ defineClientPayload({ profileHandle })
 
         <div :if="missing()" x-cloak class="mt-10 storefront-empty">
           <i class="h-8 w-8 i-hugeicons-user-circle" aria-hidden="true"></i>
-          <h3>{{ t('profile.not_found_title') }}</h3>
+          <h1 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t('profile.not_found_title') }}</h1>
           <p>{{ t('profile.not_found_body') }}</p>
           <a href="{{ discoverPath }}" class="storefront-cta">{{ t('nav.discover') }}</a>
         </div>

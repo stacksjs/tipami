@@ -39,25 +39,31 @@ const askedPlace = /^[a-z0-9-]{1,120}$/.test(new URLSearchParams(requestQuery())
   <body>
     @include('chrome')
 
-    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
-      <div class="py-24 text-center">
-        <h1 class="font-semibold text-[26px] tracking-[-0.02em]">{{ askedPlace ? t('order.moved_title') : t('order.choose_place_title') }}</h1>
-        <p class="mt-3 mx-auto max-w-md leading-relaxed text-[15px] web-text-ink-soft">{{ askedPlace ? t('order.moved_body') : t('order.choose_place_body') }}</p>
-
-        {{-- Written by the script below once it knows which restaurant this
-          was for; a link rather than a button, so it works before the script
-          runs and for anyone who has none. --}}
-        <a
-          id="order-moved-link"
-          :href="destination()"
-          href="{{ orderPrefix }}/discover"
-          class="mt-8 group storefront-cta"
-        >
-          <span>{{ askedPlace ? t('order.moved_link') : t('nav.discover') }}</span>
-          <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 [background:rgba(255,255,255,0.2)]">
-            <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-lg" data-stx-content>
+      <div class="pb-24 pt-10 sm:pb-40 sm:pt-14">
+        <section class="p-6 sm:p-8 text-center rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="order-moved-card">
+          <span class="inline-flex items-center justify-center h-12 w-12 rounded-2xl web-bg-accent-soft web-text-action">
+            <i class="h-6 w-6 i-hugeicons-restaurant-01" aria-hidden="true"></i>
           </span>
-        </a>
+          <h1 class="mt-4 font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">{{ askedPlace ? t('order.moved_title') : t('order.choose_place_title') }}</h1>
+          <p class="mt-3 mx-auto max-w-md leading-relaxed text-[15px] web-text-ink-soft">{{ askedPlace ? t('order.moved_body') : t('order.choose_place_body') }}</p>
+
+          {{-- Written by the script below once it knows which restaurant this
+            was for; a link rather than a button, so it works before the script
+            runs and for anyone who has none. --}}
+          <div class="flex flex-wrap gap-3 justify-center mt-7">
+            <a
+              id="order-moved-link"
+              :href="destination()"
+              href="{{ orderPrefix }}/discover"
+              class="storefront-cta"
+            >
+              <span>{{ askedPlace ? t('order.moved_link') : t('nav.discover') }}</span>
+              <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
+            </a>
+            <StxLink to="/track" class="storefront-secondary">{{ t('tracking.track_order') }}</StxLink>
+          </div>
+        </section>
       </div>
     </main>
 

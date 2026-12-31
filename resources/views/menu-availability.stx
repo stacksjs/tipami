@@ -41,7 +41,10 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
       <div :if="loading()" class="mt-6" role="status">
         <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
       </div>
-      <p :if="loadError()" role="alert" class="mt-6 text-sm web-text-accent">{{ loadError() }}</p>
+      <div :if="loadError()" class="mt-6 console-section-card">
+        <p role="alert" class="text-sm web-text-accent">{{ loadError() }}</p>
+        <a :if="needsSignIn()" :href="signInPath" class="mt-4 storefront-cta storefront-cta-small" data-testid="menu-availability-sign-in">{{ t('account.sign_in') }}</a>
+      </div>
       <p :if="view()?.targets.length === 0" class="mt-6 text-sm">{{ t('menu_availability.no_targets') }}</p>
 
       <div :if="active()" class="mt-6 console-section-card">
@@ -139,6 +142,7 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
       const params = new URLSearchParams(useRoute().query)
       const slug = params.get('business') || ''
       const backPath = localePrefixFor(menuHoursLocale) + '/manage?business=' + encodeURIComponent(slug)
+      const signInPath = localePrefixFor(menuHoursLocale) + '/account?next=' + encodeURIComponent(slug ? '/menu-availability?business=' + encodeURIComponent(slug) : '/menu-availability')
       const weekdays = [1, 2, 3, 4, 5, 6, 0]
       const letters = new Intl.DateTimeFormat(menuHoursLocale, { weekday: 'long', timeZone: 'UTC' })
       /* A window being edited: a new one has no times until they are chosen. */
@@ -165,6 +169,7 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
       const view = state<MenuAvailabilityView | null>(null)
       const loading = state(true)
       const loadError = state('')
+      const needsSignIn = state(false)
       const drafts = state<Record<string, Draft>>({})
       const sections = derived(() => (view()?.targets ?? []).filter(target => target.scope === 'section'))
       const items = derived(() => (view()?.targets ?? []).filter(target => target.scope === 'item'))
@@ -290,6 +295,7 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
         try {
           const response = await apiGet(path())
           if (!response.ok) {
+            needsSignIn.set(response.status === 401)
             loadError.set(response.status === 401 ? menuHoursCopy.access : response.status === 403 ? menuHoursCopy.forbidden : menuHoursCopy.failed)
             return
           }

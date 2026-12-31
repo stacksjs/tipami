@@ -223,4 +223,25 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(read('locales/de.yml')).toContain('hero_phone_pay_label: "Kurier"')
     expect(read('locales/nl.yml')).toContain('hero_phone_pay_label: "Koerier"')
   })
+
+  it('fixes dark-mode theme scoping, missing h1s on not-found/group-payment views, merchant sign-in CTAs, skip-link tabindex, and 44px cart menu button', () => {
+    const css = read('public/assets/styles/storefront.css')
+    expect(css).toContain(":root[data-theme='dark'] {\n  --action: #ff8a63;")
+    expect(css).toContain(":root[data-theme='dark'] .person-mark {")
+    expect(css).not.toContain("@media (prefers-color-scheme: dark) {\n  :root {\n    --action:")
+
+    expect(read('resources/views/people/[handle].stx')).toContain('<h1 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t(\'profile.not_found_title\') }}</h1>')
+    expect(read('resources/views/lists/[slug].stx')).toContain('<h1 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t(\'list.not_found_title\') }}</h1>')
+    expect(read('resources/views/payment/group.stx')).toContain('failed() && !bill()')
+    expect(read('resources/views/codes/[slug].stx')).toContain('data-testid="codes-not-found-card"')
+
+    expect(read('resources/views/review-code.stx')).toContain('data-testid="review-code-sign-in"')
+    expect(read('resources/views/menu-availability.stx')).toContain('data-testid="menu-availability-sign-in"')
+    expect(read('resources/views/menu-options.stx')).toContain('data-testid="menu-options-sign-in"')
+    expect(read('resources/views/order.stx')).toContain('data-testid="order-moved-card"')
+
+    expect(read('resources/views/carts.stx')).toContain('<main id="main-content" tabindex="-1"')
+    expect(read('resources/views/carts.stx')).toContain('h-11 w-11 rounded-full web-bg-paper-sunken')
+    expect(read('resources/views/orders.stx')).toContain('<main id="main-content" tabindex="-1"')
+  })
 })

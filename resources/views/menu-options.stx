@@ -49,7 +49,10 @@ const includeMerchantStyles = true
       <div :if="loading()" class="mt-6" role="status">
         <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
       </div>
-      <p :if="!loading() && failure() === 'access'" role="alert" class="mt-6">{{ t('menu_options.access') }}</p>
+      <div :if="!loading() && failure() === 'access'" class="mt-6 console-section-card">
+        <p role="alert">{{ t('menu_options.access') }}</p>
+        <a :href="signInPath" class="mt-4 storefront-cta storefront-cta-small" data-testid="menu-options-sign-in">{{ t('account.sign_in') }}</a>
+      </div>
       <p :if="!loading() && !item() && failure() === 'missing'" role="alert" class="mt-6">{{ t('menu_options.missing') }}</p>
       <div :if="!loading() && !item() && failure() === 'network'" class="mt-6">
         <p role="alert">{{ t('menu_options.network') }}</p>
@@ -167,6 +170,10 @@ const query = new URLSearchParams(useRoute().query)
 const business = query.get('business') ?? ''
 const itemId = Number(query.get('item'))
 const backPath = localPath(business ? '/manage?business=' + encodeURIComponent(business) : '/manage')
+const signInNext = business && Number.isSafeInteger(itemId) && itemId > 0
+  ? '/menu-options?business=' + encodeURIComponent(business) + '&item=' + itemId
+  : '/manage'
+const signInPath = localPath('/account?next=' + encodeURIComponent(signInNext))
 const endpoint = '/api/manage/' + encodeURIComponent(business) + '/items/' + itemId + '/options'
 /* A choice as the form edits it: the price as typed, in major units. */
 interface EditedOption {

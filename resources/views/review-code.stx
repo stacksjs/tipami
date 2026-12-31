@@ -28,7 +28,10 @@ const canonicalPath = '/review-code'
           {{ t('menu_options.back') }}
         </a>
         <h1 class="mt-3 font-semibold text-[clamp(1.75rem,3.5vw,2.4rem)] tracking-[-0.03em]">{{ t('review_code.title') }}</h1>
-        <p :if="failure() === 'access'" role="alert" class="mt-4 text-sm">{{ t('review_code.access') }}</p>
+        <div :if="failure() === 'access'" class="mt-4">
+          <p role="alert" class="text-sm">{{ t('review_code.access') }}</p>
+          <a :href="signInPath" class="mt-4 storefront-cta storefront-cta-small" data-testid="review-code-sign-in">{{ t('account.sign_in') }}</a>
+        </div>
         <p :if="failure() === 'missing'" role="alert" class="mt-4 text-sm">{{ t('review_code.missing') }}</p>
         <div :if="failure() === 'network'" class="mt-4">
           <p role="alert" class="text-sm">{{ t('common.error') }}</p>
@@ -86,6 +89,7 @@ import { apiGet } from '../functions/session'
 
 const business = new URLSearchParams(useRoute().query).get('business') ?? ''
 const backPath = localPath(business ? '/manage?business=' + encodeURIComponent(business) : '/manage')
+const signInPath = localPath('/account?next=' + encodeURIComponent(business ? '/review-code?business=' + encodeURIComponent(business) : '/review-code'))
 const filename = business + '-review-qr.svg'
 /* The business's review code: its name, the address it opens and the QR image made for it here. */
 interface ReviewCard {

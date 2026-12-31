@@ -50,8 +50,15 @@
   --surface-radius: 1.25rem;
 }
 
+:root[data-theme='dark'] {
+  --action: #ff8a63;
+  --action-hover: #ffa888;
+  --action-ink: #1c1c1e;
+  --action-shadow: rgb(0 0 0 / .4);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --action: #ff8a63;
     --action-hover: #ffa888;
     --action-ink: #1c1c1e;
@@ -3585,8 +3592,10 @@ html::view-transition-group(stx-content) {
   a.person-mark:hover { transform: scale(1.06) rotate(-3deg); }
 }
 
+:root[data-theme='dark'] .person-mark { background: hsl(var(--h, 20) 32% 24%); color: hsl(var(--h, 20) 70% 86%); }
+
 @media (prefers-color-scheme: dark) {
-  .person-mark { background: hsl(var(--h, 20) 32% 24%); color: hsl(var(--h, 20) 70% 86%); }
+  :root:not([data-theme='light']) .person-mark { background: hsl(var(--h, 20) 32% 24%); color: hsl(var(--h, 20) 70% 86%); }
 }
 
 .activity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }

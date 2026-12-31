@@ -43,7 +43,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
   <body>
     @include('chrome')
 
-    <main id="main-content" class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
       <div class="pb-28 pt-8 sm:pb-40">
         <div class="flex gap-3 items-center justify-between">
           <h1 class="storefront-heading">{{ t('orders.title') }}</h1>

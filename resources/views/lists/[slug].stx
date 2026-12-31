@@ -165,7 +165,7 @@ const initialPayload = JSON.stringify({
               <button type="button" class="storefront-cta" @click="hydrateViewer()">{{ t('common.retry') }}</button>
             </div>
             <div :if="privateStatus() === 'missing'" x-cloak class="storefront-empty">
-              <h3>{{ t('list.not_found_title') }}</h3>
+              <h1 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t('list.not_found_title') }}</h1>
               <p>{{ t('list.not_found_body') }}</p>
               <a href="{{ prefix }}/saved" class="storefront-cta">{{ t('nav.favorites') }}</a>
             </div>
@@ -413,7 +413,7 @@ const initialPayload = JSON.stringify({
         @else
           <div class="storefront-empty">
             <i class="h-8 w-8 i-hugeicons-bookmark-02" aria-hidden="true"></i>
-            <h3>{{ t('list.not_found_title') }}</h3>
+            <h1 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t('list.not_found_title') }}</h1>
             <p>{{ t('list.not_found_body') }}</p>
             <a href="{{ discoverPath }}" class="storefront-cta">{{ t('nav.discover') }}</a>
           </div>
