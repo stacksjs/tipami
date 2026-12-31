@@ -165,9 +165,12 @@ defineClientPayload({
           </div>
         </section>
 
-        {{-- Order again circular avatar rail with cart indicator badge --}}
+        {{-- Order again (for returning buyers) or Popular nearby (for guests) --}}
         <section :if="hub().orderAgain.length > 0" x-cloak aria-labelledby="search-order-again-heading">
-          <h2 id="search-order-again-heading" class="mb-3 font-medium text-[15px] web-text-ink-soft">{{ t('search_hub.order_again') }}</h2>
+          <h2 id="search-order-again-heading" class="mb-3 font-medium text-[15px] web-text-ink-soft">
+            <span :if="hub().hasPersonalOrderAgain">{{ t('search_hub.order_again') }}</span>
+            <span :if="!hub().hasPersonalOrderAgain">{{ t('user_stories.search_popular_nearby') }}</span>
+          </h2>
           <div class="order-again-rail" data-testid="search-hub-order-again">
             <a :for="place in hub().orderAgain" :key="place.slug" :href="placeHref(place.slug)" class="order-again-item">
               <div class="order-again-avatar-wrap">

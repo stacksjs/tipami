@@ -366,6 +366,7 @@ export interface TopCategoryItem {
 
 export interface SearchHubPayload {
   orderAgain: OrderAgainPlace[]
+  hasPersonalOrderAgain?: boolean
   dishesYoullLove: DishCravingTile[]
   topCategories: TopCategoryItem[]
 }
@@ -396,8 +397,11 @@ export async function searchHubData(options: {
   const orderAgain: OrderAgainPlace[] = []
   const seenOrderAgain = new Set<string>()
 
+  let hasPersonalOrderAgain = false
+
   if (customerIds.length > 0) {
     const recentOrdered = await recentlyOrderedPlaces(customerIds)
+    hasPersonalOrderAgain = recentOrdered.length > 0
 
     for (const r of recentOrdered) {
       const slug = String(r.slug)
@@ -506,5 +510,5 @@ export async function searchHubData(options: {
     { id: 'bars', label: 'Wine and Bars', query: '', type: 'bar', icon: 'drink', count: countByType.get('bar') ?? 0 },
   ]
 
-  return { orderAgain, dishesYoullLove, topCategories }
+  return { orderAgain, hasPersonalOrderAgain, dishesYoullLove, topCategories }
 }

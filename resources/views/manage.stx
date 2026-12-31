@@ -500,7 +500,7 @@ const includeMerchantStyles = true
             </details>
           </section>
 
-          <section class="mt-12" id="opening-hours" aria-labelledby="opening-hours-title">
+          <section class="mt-8 scroll-mt-24 console-section-card" id="opening-hours" aria-labelledby="opening-hours-title">
             <h2 id="opening-hours-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('business.hours') }}</h2>
             <p class="mt-2 text-sm web-text-ink-soft">{{ t('manage.hours_hint') }}</p>
 
@@ -579,7 +579,7 @@ const includeMerchantStyles = true
             <p :if="hoursCopyNotice()" x-cloak role="status" class="mt-3 text-sm web-text-ink-soft" data-testid="hours-copy-notice">{{ hoursCopyNotice() }}</p>
           </section>
 
-          <section id="ordering-options" class="mt-12 scroll-mt-24">
+          <section id="ordering-options" class="mt-8 scroll-mt-24 console-section-card">
             <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('manage.how_people_order') }}</h2>
 
             <div class="flex flex-wrap gap-2 mt-4">

@@ -306,7 +306,7 @@ function menuAnchor(name: string): string {
                       <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('tipami_features.group_banner_body') }}</p>
                     </div>
                   </div>
-                  <button type="button" @click="openGroupStart()" class="shrink-0 storefront-cta-small" data-group-start>
+                  <button type="button" @click="openGroupStart()" class="shrink-0 storefront-cta storefront-cta-small" data-group-start>
                     {{ t('tipami_features.group_banner_cta') }}
                   </button>
                 </div>
@@ -1196,6 +1196,7 @@ function menuAnchor(name: string): string {
           </ul>
 
           <div class="checkout-foot">
+            <p :if="!addonsTaken()" class="mb-2.5 text-[12.5px] text-center web-text-ink-soft" data-testid="addons-skip-reassure">{{ t('user_stories.addons_skip_reassure') }}</p>
             <button type="button" @click="goToStep('checkout')" class="w-full storefront-cta">
               <span :if="!addonsTaken()">{{ t('checkout.no_thanks') }}</span>
               <span :if="addonsTaken()">{{ t('checkout.continue') }}</span>

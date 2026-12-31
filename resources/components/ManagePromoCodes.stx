@@ -120,7 +120,7 @@ effect(() => {
 })
 </script>
 
-<section id="promo-codes" class="mt-12 scroll-mt-24" aria-labelledby="promo-codes-title">
+<section id="promo-codes" class="mt-8 scroll-mt-24 console-section-card" aria-labelledby="promo-codes-title">
   <h2 id="promo-codes-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('promos.title') }}</h2>
   <p class="mt-2 max-w-[60ch] text-[14px] web-text-ink-soft">{{ t('promos.body') }}</p>
   <p class="mt-1 max-w-[60ch] text-[13px] web-text-ink-soft">{{ t('simple_ops.promo_listed_hint') }}</p>

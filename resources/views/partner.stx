@@ -37,8 +37,8 @@ const acts = [
         name: t('partner.hours_title'),
         icon: 'i-hugeicons-clock-01',
         detail: t('partner.hours_body'),
-        href: `${partnerPrefix}/manage?business=nonna-pia`,
-        action: t('partner.staff_access'),
+        href: '#claim',
+        action: t('user_stories.partner_claim_to_unlock'),
       },
       {
         name: t('home_kitchen.nav'),
@@ -62,14 +62,15 @@ const acts = [
         name: t('partner.board_title'),
         icon: 'i-hugeicons-chef-hat',
         detail: t('partner.board_body'),
-        href: `${partnerPrefix}/kitchen?business=marisol-cocina`,
-        action: t('partner.staff_access'),
+        href: '#claim',
+        action: t('user_stories.partner_claim_to_unlock'),
       },
       {
         name: t('partner.tables_title'),
         icon: 'i-hugeicons-bar-code-01',
         detail: t('partner.tables_body'),
-        href: `${partnerPrefix}/codes/marisol-cocina`,
+        href: '#claim',
+        action: t('user_stories.partner_claim_to_unlock'),
       },
       {
         name: t('partner.couriers_title'),
@@ -94,22 +95,14 @@ const acts = [
         name: t('partner.payouts'),
         icon: 'i-hugeicons-money-bag-02',
         detail: t('partner.payouts_body'),
-        href: `${partnerPrefix}/earnings`,
-        action: t('partner.staff_access'),
+        href: '#claim',
+        action: t('user_stories.partner_claim_to_unlock'),
       },
       {
-        name: t('partner.claims_title'),
-        icon: 'i-hugeicons-mail-01',
-        detail: t('partner.claims_body'),
-        href: `${partnerPrefix}/claims`,
-        action: t('partner.staff_access'),
-      },
-      {
-        name: t('partner.ops_title'),
-        icon: 'i-hugeicons-checkmark-circle-02',
-        detail: t('partner.ops_body'),
-        href: `${partnerPrefix}/admin`,
-        action: t('partner.staff_access'),
+        name: t('tipami_features.rescue_tab'),
+        icon: 'i-hugeicons-shopping-bag-02',
+        detail: t('user_stories.partner_rescue_body'),
+        href: `${partnerPrefix}/discover?rescue=1`,
       },
     ],
   },
@@ -164,9 +157,9 @@ const clientStrings = JSON.stringify({
               <span>{{ t('claim_funnel.claim_your_restaurant') }}</span>
               <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></i></span>
             </a>
-            <a href="{{ partnerPrefix }}/manage" class="storefront-secondary">
-              <i class="h-4 w-4 i-hugeicons-menu-restaurant" aria-hidden="true"></i>
-              {{ t('account.surface_manage') }}
+            <a href="#savings-calculator" class="storefront-secondary">
+              <i class="h-4 w-4 i-hugeicons-calculator" aria-hidden="true"></i>
+              {{ t('user_stories.partner_see_savings') }}
             </a>
           </div>
         </div>
@@ -345,14 +338,14 @@ const clientStrings = JSON.stringify({
       <section class="mt-12 p-6 sm:p-8 rounded-[1.5rem] web-bg-accent-soft web-bordered-panel" aria-labelledby="partner-referral-heading">
         <div class="flex flex-wrap gap-4 items-center justify-between">
           <div class="max-w-2xl">
-            <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-action">
+            <p class="inline-flex gap-1.5 items-center font-semibold text-[12px] tracking-[0.12em] uppercase web-text-action">
               <i class="h-3.5 w-3.5 i-hugeicons-gift" aria-hidden="true"></i>
-              {{ t('tipami_features.b2b_ref_title') }}
+              <span>{{ t('user_stories.partner_referral_kicker') }}</span>
             </p>
             <h2 id="partner-referral-heading" class="mt-2 font-semibold text-[22px] tracking-[-0.025em]">{{ t('tipami_features.b2b_ref_title') }}</h2>
             <p class="mt-1.5 leading-relaxed text-[14.5px] web-text-ink-soft">{{ t('tipami_features.b2b_ref_body', { bonus: '50 € / $50' }) }}</p>
           </div>
-          <a href="#partner-apply" class="storefront-cta-small">{{ t('story.partner_inquiry_submit') }}</a>
+          <a href="#partner-apply" class="storefront-cta storefront-cta-small">{{ t('story.partner_inquiry_submit') }}</a>
         </div>
       </section>
 

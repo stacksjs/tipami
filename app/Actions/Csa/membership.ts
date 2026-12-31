@@ -1,6 +1,7 @@
 import type { MembershipFarm } from '../../Queries/Csa/membership'
 import { boxesBeingPacked, farmPlanRows, latestPackedBox, membershipFarm } from '../../Queries/Csa/membership'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { dishPhotoFor } from '../Business/imagery'
 import { visualFor } from '../Business/identity'
 import { validAddressPoint } from '../Customer/address-registry'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
@@ -106,6 +107,7 @@ export async function publicFarmPlans(options: { market?: string, limit?: number
 
   return rawRows.map((row) => {
     const visual = visualFor({ name: row.farm_name, slug: row.farm_slug, type: 'farm', cuisine: row.cuisine })
+    const boxPhoto = dishPhotoFor(`${String(row.plan_name ?? '')} ${String(row.farm_slug ?? '')} ${Number(row.id ?? 0)}`, 'produce')
     return {
       id: Number(row.id),
       planName: String(row.plan_name ?? ''),
@@ -123,9 +125,9 @@ export async function publicFarmPlans(options: { market?: string, limit?: number
       market: String(row.market_slug ?? ''),
       hue: visual.hue,
       hueEnd: visual.hueEnd,
-      photo: visual.photo,
-      photoSrcset: visual.photoSrcset,
-      photoBlur: visual.photoBlur,
+      photo: boxPhoto.photo || visual.photo,
+      photoSrcset: boxPhoto.photoSrcset || visual.photoSrcset,
+      photoBlur: boxPhoto.photoBlur || visual.photoBlur,
     }
   })
 }

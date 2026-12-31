@@ -171,7 +171,7 @@ void loadBags()
             </div>
             <button
               type="button"
-              class="storefront-cta-small"
+              class="storefront-cta storefront-cta-small"
               :disabled="busyId() !== null || bag.quantityRemaining < 1"
               @click="reserveBag(bag)"
             >

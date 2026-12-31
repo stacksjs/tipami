@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { dishPhotoFor } from '../../app/Actions/Business/imagery'
+import { dishPhotoFor, photoFor } from '../../app/Actions/Business/imagery'
 import { placeFacts } from '../../resources/functions/place-details'
 
 const root = join(import.meta.dir, '../..')
@@ -131,5 +131,51 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(claims).toContain('to="/admin"')
     expect(claims).toContain('to="/earnings"')
     expect(claims).toContain('user_stories.claims_empty_body')
+  })
+
+  it('gives all 7 seeded home kitchens unique non-colliding food photos', () => {
+    const slugs = [
+      'ammas-table',
+      'kusina-ni-baby',
+      'dona-elvia-tamales',
+      'ayses-kueche',
+      'pierogarnia-ostersbaum',
+      'mittagstisch-bei-rita',
+      'hofkueche-baumberge',
+    ]
+    const ids = new Set(slugs.map(slug => photoFor({ slug, type: 'home_kitchen' }).photoId))
+    expect(ids.size).toBe(slugs.length)
+  })
+
+  it('keeps public /partner focused on business owners without internal admin cards', () => {
+    const partner = read('resources/views/partner.stx')
+    expect(partner).not.toContain('partner.ops_title')
+    expect(partner).not.toContain('partner.claims_title')
+    expect(partner).not.toContain('partner.staff_access')
+    expect(partner).toContain('#savings-calculator')
+    expect(partner).toContain('user_stories.partner_claim_to_unlock')
+  })
+
+  it('fixes orphan storefront-cta-small primary buttons, PlaceSurplusWidget heading, menu-item Price alignment, and search/checkout clarity', () => {
+    const surplus = read('resources/components/PlaceSurplusWidget.stx')
+    expect(surplus).toContain('<h2 class="rescue-widget-title">')
+    expect(surplus).not.toContain('<h3 class="rescue-widget-title">')
+    expect(surplus).toContain('class="storefront-cta storefront-cta-small"')
+
+    for (const file of [
+      'resources/components/RescueBagsRail.stx',
+      'resources/components/OwnerRescueBags.stx',
+      'resources/components/KitchenRescuePickup.stx',
+      'resources/components/MerchantOwnerDashboard.stx',
+      'resources/components/AccountPass.stx',
+      'resources/components/OwnerReferrals.stx',
+    ]) {
+      const content = read(file)
+      expect(content).toContain('storefront-cta storefront-cta-small')
+    }
+
+    expect(read('resources/views/menu-item.stx')).toContain('grid gap-4 items-start sm:grid-cols-2')
+    expect(read('resources/views/search.stx')).toContain('user_stories.search_popular_nearby')
+    expect(read('resources/partials/place-body.stx')).toContain('data-testid="addons-skip-reassure"')
   })
 })

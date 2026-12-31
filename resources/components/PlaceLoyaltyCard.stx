@@ -150,7 +150,7 @@ void loadCard()
 
     <div :if="loadFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center justify-between mt-3 text-[14px]">
       <span>{{ loadFailedText }}</span>
-      <button type="button" class="storefront-cta-small" :disabled="loadingCard()" @click="loadCard()">{{ retryLabel }}</button>
+      <button type="button" class="storefront-cta-small storefront-secondary" :disabled="loadingCard()" @click="loadCard()">{{ retryLabel }}</button>
     </div>
 
     <div :if="!loadFailed()" class="stamp-card-dots" role="list" aria-label="{{ titleText }}">
@@ -176,7 +176,7 @@ void loadCard()
         :if="readyToRedeem()"
         x-cloak
         type="button"
-        class="storefront-cta-small"
+        class="storefront-cta storefront-cta-small"
         :disabled="redeeming()"
         @click="redeem()"
       >

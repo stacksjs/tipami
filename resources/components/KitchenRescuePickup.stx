@@ -117,7 +117,7 @@ async function submitPickup(operation: 'verify' | 'collect') {
       </div>
       <p :if="pickup()?.collectedAt" role="status" class="font-semibold">{{ collectedLabel }}</p>
       <p :if="!pickup()?.collectedAt">{{ paymentLabel }}</p>
-      <button :if="!pickup()?.collectedAt" :disabled="busy()" type="button" @click="submitPickup('collect')" class="justify-self-start storefront-cta-small">{{ collectLabel }}</button>
+      <button :if="!pickup()?.collectedAt" :disabled="busy()" type="button" @click="submitPickup('collect')" class="justify-self-start storefront-cta storefront-cta-small">{{ collectLabel }}</button>
     </div>
   </details>
 </template>

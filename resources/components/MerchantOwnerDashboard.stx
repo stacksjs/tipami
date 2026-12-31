@@ -350,7 +350,7 @@ async function saveLoyalty() {
         </div>
       </div>
       <div class="sm:col-span-2">
-        <button type="submit" :disabled="storySaving() || !loadedSlug()" class="storefront-cta-small">{{ ui.storySave }}</button>
+        <button type="submit" :disabled="storySaving() || !loadedSlug()" class="storefront-cta storefront-cta-small">{{ ui.storySave }}</button>
       </div>
     </form>
 
@@ -395,7 +395,7 @@ async function saveLoyalty() {
           <input type="text" :value="minOrderAmount()" @input="minOrderAmount.set($event.target.value)" class="account-input">
         </label>
       </div>
-      <button type="submit" :disabled="loyaltySaving() || !loadedSlug()" class="storefront-cta-small">{{ ui.saveStampCard }}</button>
+      <button type="submit" :disabled="loyaltySaving() || !loadedSlug()" class="storefront-cta storefront-cta-small">{{ ui.saveStampCard }}</button>
     </form>
 
     {{-- Tab 5: Restaurant-to-Restaurant Referral Program --}}

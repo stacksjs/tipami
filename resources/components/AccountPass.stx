@@ -226,9 +226,9 @@ effect(() => {
     <p :if="problem()" x-cloak role="alert" class="mt-2 text-[14px] web-text-accent">{{ problem() }}</p>
 
     <div :if="summary() && !confirming()" x-cloak class="flex flex-wrap gap-2 mt-3">
-      <button :if="unconfirmed() && !busy()" type="button" class="storefront-cta-small" @click="confirmPayment()">{{ t('membership_pass.check_again') }}</button>
-      <button :if="!pass() && offer() && !unconfirmed()" type="button" :disabled="busy()" class="storefront-cta-small" @click="join()">{{ t('order_flow.pass_join_cta') }}</button>
-      <button :if="pass()?.status === 'suspended' && offer() && !unconfirmed()" type="button" :disabled="busy()" class="storefront-cta-small" @click="join()">{{ t('membership_pass.pay_again') }}</button>
+      <button :if="unconfirmed() && !busy()" type="button" class="storefront-cta storefront-cta-small" @click="confirmPayment()">{{ t('membership_pass.check_again') }}</button>
+      <button :if="!pass() && offer() && !unconfirmed()" type="button" :disabled="busy()" class="storefront-cta storefront-cta-small" @click="join()">{{ t('order_flow.pass_join_cta') }}</button>
+      <button :if="pass()?.status === 'suspended' && offer() && !unconfirmed()" type="button" :disabled="busy()" class="storefront-cta storefront-cta-small" @click="join()">{{ t('membership_pass.pay_again') }}</button>
       <button :if="pass() && (!pass()?.ends || pass()?.demo)" type="button" :disabled="busy()" class="!min-h-11 pill" @click="confirming.set(true); notice.set(''); problem.set('')">{{ t('membership_pass.cancel') }}</button>
     </div>
 

@@ -137,7 +137,7 @@ void loadBags()
           <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
           {{ t('tipami_features.rescue_tab') }}
         </span>
-        <h3 class="rescue-widget-title">{{ titleText }}</h3>
+        <h2 class="rescue-widget-title">{{ titleText }}</h2>
         <p class="rescue-widget-lede">{{ ledeText }}</p>
       </div>
     </div>
@@ -168,7 +168,7 @@ void loadBags()
               <strong class="rescue-price-now">{{ ssrBag.rescuePrice }}</strong>
             </div>
             <p class="text-sm">{{ t('tipami_features.rescue_pay_short') }}</p>
-            <button type="button" class="storefront-cta-small" disabled>{{ ssrBag.ctaLabel }}</button>
+            <button type="button" class="storefront-cta storefront-cta-small" disabled>{{ ssrBag.ctaLabel }}</button>
           </div>
         </article>
       @endforeach
@@ -210,7 +210,7 @@ void loadBags()
           <a :if="reservations()[bag.id] || unconfirmedId() === bag.id" href="{{ ordersPath }}" class="inline-flex items-center min-h-11 text-sm underline underline-offset-4">{{ t('tipami_features.rescue_history_link') }}</a>
           <button
             type="button"
-            class="storefront-cta-small"
+            class="storefront-cta storefront-cta-small"
             :disabled="busyId() !== null || bag.quantityRemaining < 1"
             @click="reserveBag(bag)"
           >

@@ -112,7 +112,7 @@ effect(() => {
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="storefront-cta-small" @click="copyReferralCode()">{{ ui().refCopy }}</button>
+        <button type="button" class="storefront-cta storefront-cta-small" @click="copyReferralCode()">{{ ui().refCopy }}</button>
         <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="copyReferralMessage()" data-testid="owner-ref-copy-msg">
           <i class="h-3.5 w-3.5 i-hugeicons-share-08" aria-hidden="true"></i>
           <span>{{ t('user_stories.owner_ref_copy_msg') }}</span>
@@ -125,7 +125,7 @@ effect(() => {
         <span class="block mb-1 font-medium text-[13px]">{{ ui().refTitle }}</span>
         <input type="text" required minlength="2" maxlength="140" :value="referredName()" @input="referredName.set($event.target.value)" class="account-input" placeholder="{{ ui().refInvitePlaceholder }}">
       </label>
-      <button type="submit" :disabled="inviteSaving()" class="storefront-cta-small">{{ ui().refInviteBtn }}</button>
+      <button type="submit" :disabled="inviteSaving()" class="storefront-cta storefront-cta-small">{{ ui().refInviteBtn }}</button>
     </form>
 
     <div :if="referrals()?.referrals?.length" class="space-y-2">

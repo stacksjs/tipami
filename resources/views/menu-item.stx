@@ -87,7 +87,7 @@ const includeMerchantStyles = true
               {{ t('menu_item.description') }}
               <textarea :value="draft().description" @input="edit('description', $event.target.value)" maxlength="500" rows="3" placeholder="{{ t('simple_ops.item_desc_placeholder') }}"></textarea>
             </label>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 items-start sm:grid-cols-2">
               <label>
                 <span>{{ t('menu_item.price') }} ({{ view()?.business.currency.toUpperCase() }})</span>
                 <input :value="draft().price" @input="edit('price', $event.target.value)" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" placeholder="{{ t('simple_ops.item_price_placeholder') }}" required>

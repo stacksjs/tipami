@@ -279,12 +279,19 @@ const SLUG_LOCAL_PHOTOS: Record<string, { id: string, src: string, srcset: strin
   },
 }
 
-/** Explicit non-colliding photo assignments for the remaining seeded farms. */
+/** Explicit non-colliding photo assignments for seeded farms and home kitchens. */
 const SLUG_PHOTO_IDS: Record<string, string> = {
   'weiser-family-farms': 'photo-1464226184884-fa280b87c399',
   'mcgrath-family-farm': 'photo-1595855759920-86582396756a',
   'coleman-family-farms': 'photo-1523741543316-beb7fc7023d8',
-  'hofladen-berkelaue': 'photo-1500595046743-cd271d694d30',
+  'hofladen-berkelaue': 'photo-1542838132-92c53300491e',
+  'ammas-table': 'photo-1596797038530-2c107229654b',
+  'kusina-ni-baby': 'photo-1512058564366-18510be2db19',
+  'dona-elvia-tamales': 'photo-1565299585323-38d6b0865b47',
+  'ayses-kueche': 'photo-1544510808-91bcbee1df55',
+  'pierogarnia-ostersbaum': 'photo-1557872943-16a5ac26437e',
+  'mittagstisch-bei-rita': 'photo-1540189549336-e6e99c3679fe',
+  'hofkueche-baumberge': 'photo-1549931319-a545dcf3bc73',
 }
 
 /** The chosen photo's id, before any sizing is applied. */
@@ -468,6 +475,9 @@ const DISH_BUCKETS: Array<[string, string]> = [
   ['focaccia', 'bakery'],
   ['bagel', 'bakery'],
   ['pastry', 'bakery'],
+  ['matcha', 'tea'],
+  ['tea', 'tea'],
+  ['cortado', 'coffee'],
   ['espresso', 'coffee'],
   ['latte', 'coffee'],
   ['cappuccino', 'coffee'],
@@ -475,8 +485,10 @@ const DISH_BUCKETS: Array<[string, string]> = [
   ['americano', 'coffee'],
   ['cold brew', 'coffee'],
   ['coffee', 'coffee'],
-  ['matcha', 'tea'],
-  ['tea', 'tea'],
+  ['acai', 'breakfast'],
+  ['bowl', 'salad'],
+  ['donut', 'bakery'],
+  ['sandwich', 'bakery'],
   ['egg', 'breakfast'],
   ['omelette', 'breakfast'],
   ['pancake', 'breakfast'],
