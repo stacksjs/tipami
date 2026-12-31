@@ -19,8 +19,8 @@ export const homePathPrefix = String($props.homePathPrefix || '')
 </script>
 
 <section class="home-section" aria-labelledby="home-fair-math">
-  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center p-6 sm:p-10 lg:p-14 home-receipt-panel">
-    <div class="max-w-lg">
+  <div class="grid gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center p-6 sm:p-10 lg:p-14 home-receipt-panel">
+    <div class="max-w-xl">
       <span class="icon-tile icon-tile-info"><i class="h-5 w-5 i-hugeicons-invoice-03" aria-hidden="true"></i></span>
       <h2 id="home-fair-math" class="mt-6 storefront-heading">{{ t('storefront_refresh.receipt_title') }}</h2>
       <p class="mt-4 leading-relaxed text-[16px] web-text-ink-soft">{{ t('storefront_refresh.receipt_body') }}</p>

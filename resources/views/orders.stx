@@ -180,8 +180,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                   <p class="web-text-ink-soft">{{ t('tipami_features.rescue_pay_at_pickup') }}</p>
                 </div>
               </div>
-              <div :if="!reservation.collectedAt && reservation.pickupCode" class="flex-none p-2 bg-white rounded-2xl web-bordered-panel">
-                <img :src="qrDataUri(reservation.pickupCode)" alt="{{ t('tipami_features.rescue_qr_alt') }}" width="96" height="96" class="block h-24 w-24 rounded-lg">
+              <div :if="!reservation.collectedAt && reservation.pickupCode && rescueQrCodes()[reservation.pickupCode]" class="flex-none p-2 bg-white rounded-2xl web-bordered-panel">
+                <img :src="rescueQrCodes()[reservation.pickupCode]" alt="{{ t('tipami_features.rescue_qr_alt') }}" width="96" height="96" class="block h-24 w-24 rounded-lg">
               </div>
             </article>
           </div>
@@ -335,7 +335,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import { copyPlainText } from '../functions/browser-actions'
       import { openReorderBasket } from '../functions/cart-badge'
       import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
-      import { qrDataUri } from '../functions/qr'
+      import { loadQrDataUri } from '../lib/qr-lazy'
       import { takePaymentReturn } from '../lib/order-payment'
       import { LIVE_STATUSES, orderHistorySchedule, orderHistoryStatus } from '../../app/Shared/order-progress'
       import { pickupDayLabel, placedOrderDate, reservationTimeLabel, scheduledTimeLabel } from '../../app/Shared/order-time'
@@ -366,6 +366,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
       const orders = state<HistoryOrder[]>([])
       const reservations = state<SurplusReservationView[]>([])
+      const rescueQrCodes = state<Record<string, string>>({})
       const tableBookings = state<TableReservationView[]>([])
       const primaryTab = state<'all' | 'reorder'>('all')
       const orderTab = state<'all' | 'active' | 'past' | 'rescue'>('all')
@@ -630,7 +631,24 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           orders.set(older ? [...orders(), ...history] : history)
           nextCursor.set(page.next_cursor ?? null)
           if (!older) {
-            reservations.set(page.surplusReservations ?? [])
+            const loadedReservations = page.surplusReservations ?? []
+            reservations.set(loadedReservations)
+            const codesToRender = loadedReservations
+              .filter(r => !r.collectedAt && r.pickupCode)
+              .map(r => r.pickupCode)
+            if (codesToRender.length > 0) {
+              void Promise.all(codesToRender.map(async code => [code, await loadQrDataUri(code)] as const))
+                .then((pairs) => {
+                  if (version !== loadVersion)
+                    return
+                  const next: Record<string, string> = {}
+                  for (const [code, uri] of pairs) {
+                    if (uri)
+                      next[code] = uri
+                  }
+                  rescueQrCodes.set(next)
+                })
+            }
             const returning = page.returningOrder
             if (returning && returning.id === returningOrderId && returning.canPay)
               openPayment(historyOrder(returning))

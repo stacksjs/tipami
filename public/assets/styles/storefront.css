@@ -1338,6 +1338,34 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   scrollbar-width: none;
 }
 
+@media (min-width: 1024px) {
+  .discover-categories {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: .38rem;
+  }
+
+  .discover-toolbar .pill {
+    padding-inline: .78rem;
+    font-size: .84rem;
+  }
+}
+
+.discover-categories .pill[aria-pressed='false'][data-type='restaurant'] i { color: #c8400b; }
+.discover-categories .pill[aria-pressed='false'][data-type='cafe'] i { color: #8f4f0b; }
+.discover-categories .pill[aria-pressed='false'][data-type='bakery'] i { color: #9e5d06; }
+.discover-categories .pill[aria-pressed='false'][data-type='farm'] i { color: var(--field); }
+.discover-categories .pill[aria-pressed='false'][data-type='home_kitchen'] i { color: #9b2c5c; }
+.discover-categories .pill[aria-pressed='false'][data-type='grocery'] i { color: #0e6f65; }
+.discover-categories .pill[aria-pressed='false'][data-type='bar'] i { color: #4d3fb0; }
+
+:root[data-theme='dark'] .discover-categories .pill[aria-pressed='false'][data-type='restaurant'] i { color: #ff8a63; }
+:root[data-theme='dark'] .discover-categories .pill[aria-pressed='false'][data-type='cafe'] i { color: #f3bd70; }
+:root[data-theme='dark'] .discover-categories .pill[aria-pressed='false'][data-type='bakery'] i { color: #f7cc78; }
+:root[data-theme='dark'] .discover-categories .pill[aria-pressed='false'][data-type='home_kitchen'] i { color: #eb93ba; }
+:root[data-theme='dark'] .discover-categories .pill[aria-pressed='false'][data-type='grocery'] i { color: #6ce3d6; }
+:root[data-theme='dark'] .discover-categories .pill[aria-pressed='false'][data-type='bar'] i { color: #b1acf9; }
+
 .discover-categories::-webkit-scrollbar { display: none; }
 
 .discover-toolbar[hidden],
@@ -1536,6 +1564,7 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   color: var(--accent);
 }
 
+.storefront-empty h2,
 .storefront-empty h3 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
 .storefront-empty p { max-width: 42ch; color: var(--ink-soft); line-height: 1.5; text-wrap: pretty; }
 .storefront-empty > i + p { color: var(--ink); font-size: 1.0625rem; font-weight: 500; letter-spacing: -.01em; }
@@ -4309,14 +4338,29 @@ html::view-transition-group(stx-content) {
 }
 
 /* Social showcase: local tasters, curated lists, following scope, and helpful votes. */
-.social-showcase { display: grid; gap: 3rem; }
+.social-showcase { display: grid; gap: 3rem; min-height: 20rem; }
 .community-showcase:has(.social-block) { margin-top: 3rem; }
 
 .taster-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(19.5rem, 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
+}
+
+.account-benefit-icon[data-tone='warm'] { background: rgba(250, 95, 44, 0.12); color: #c8400b; }
+.account-benefit-icon[data-tone='teal'] { background: rgba(14, 111, 101, 0.12); color: #0e6f65; }
+.account-benefit-icon[data-tone='amber'] { background: rgba(168, 102, 24, 0.13); color: #8f4f0b; }
+.account-benefit-icon[data-tone='field'] { background: var(--field-soft); color: var(--field); }
+
+:root[data-theme='dark'] .account-benefit-icon[data-tone='warm'] { background: rgba(250, 95, 44, 0.2); color: #ff8a63; }
+:root[data-theme='dark'] .account-benefit-icon[data-tone='teal'] { background: rgba(46, 196, 182, 0.2); color: #6ce3d6; }
+:root[data-theme='dark'] .account-benefit-icon[data-tone='amber'] { background: rgba(217, 148, 56, 0.2); color: #f3bd70; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .account-benefit-icon[data-tone='warm'] { background: rgba(250, 95, 44, 0.2); color: #ff8a63; }
+  :root:not([data-theme='light']) .account-benefit-icon[data-tone='teal'] { background: rgba(46, 196, 182, 0.2); color: #6ce3d6; }
+  :root:not([data-theme='light']) .account-benefit-icon[data-tone='amber'] { background: rgba(217, 148, 56, 0.2); color: #f3bd70; }
 }
 
 .taster-card {

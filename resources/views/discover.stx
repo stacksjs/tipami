@@ -250,6 +250,7 @@ const discoverClientStrings = JSON.stringify({
               :for="entry in typeFilters" :key="'type:' + entry.type" x-cloak
               type="button"
               class="pill"
+              :data-type="entry.type"
               :aria-pressed="type() === entry.type ? 'true' : 'false'"
               @click="type.set(entry.type)"
             >

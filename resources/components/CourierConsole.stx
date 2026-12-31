@@ -85,7 +85,31 @@ const operatorNothing = t('courier.not_a_courier')
     <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
   </div>
 
-  <div :if="!consoleFailed()">
+  <div :if="!loading() && !signedIn() && !consoleFailed()" class="p-6 sm:p-8 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="courier-guest-welcome">
+    <span class="inline-flex items-center justify-center h-12 w-12 rounded-2xl web-bg-accent-soft web-text-action">
+      <i class="h-6 w-6 i-hugeicons-bicycle-01" aria-hidden="true"></i>
+    </span>
+    <h1 class="mt-4 font-semibold text-[clamp(1.65rem,3.5vw,2.15rem)] tracking-[-0.03em]">{{ t('storefront_refresh.courier_title') }}</h1>
+    <p class="mt-2 max-w-lg leading-relaxed text-[15px] web-text-ink-soft">{{ t('storefront_refresh.courier_body') }}</p>
+    <ul class="grid gap-2.5 sm:grid-cols-3 mt-5 text-[13.5px]">
+      <li class="flex gap-2 items-center p-3 rounded-xl web-bg-paper web-bordered-panel">
+        <i class="shrink-0 h-4 w-4 i-hugeicons-coins-01 web-text-action" aria-hidden="true"></i>
+        <span>{{ t('user_stories.courier_perk_tips') }}</span>
+      </li>
+      <li class="flex gap-2 items-center p-3 rounded-xl web-bg-paper web-bordered-panel">
+        <i class="shrink-0 h-4 w-4 i-hugeicons-route-01 web-text-info" aria-hidden="true"></i>
+        <span>{{ t('user_stories.courier_perk_upfront') }}</span>
+      </li>
+      <li class="flex gap-2 items-center p-3 rounded-xl web-bg-paper web-bordered-panel">
+        <i class="shrink-0 h-4 w-4 i-hugeicons-clock-01 web-text-field" aria-hidden="true"></i>
+        <span>{{ t('user_stories.courier_perk_hours') }}</span>
+      </li>
+    </ul>
+    <p class="mt-5 text-[14px] web-text-ink-soft">{{ t('operator.sign_in_first') }}</p>
+    <SignInLink label="{{ t('operator.go_to_account') }}" className="mt-3 storefront-cta" />
+  </div>
+
+  <div :if="!consoleFailed() && signedIn()">
     @include('operator-empty')
   </div>
 

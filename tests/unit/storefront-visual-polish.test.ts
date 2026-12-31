@@ -78,4 +78,24 @@ describe('Storefront visual polish, branded QR, avatars, farm uniqueness, and Se
     expect(storefrontCss).toContain('.location-picker-search')
     expect(storefrontCss).toContain('grid-auto-flow: column')
   })
+
+  test('performance and accessibility guards across track, orders, courier, empty states, and logo', () => {
+    const tipamiSvg = readFileSync(join(root, 'public/images/logos/tipami.svg'), 'utf8')
+    expect(tipamiSvg).toContain('width="48"')
+    expect(tipamiSvg).toContain('height="48"')
+
+    const track = readFileSync(join(root, 'resources/views/track.stx'), 'utf8')
+    expect(track).toContain("const includeMapStyles = 'lazy'")
+    expect(track).toContain("import('../lib/tracking-map')")
+
+    const orders = readFileSync(join(root, 'resources/views/orders.stx'), 'utf8')
+    expect(orders).toContain("import { loadQrDataUri } from '../lib/qr-lazy'")
+
+    const emptyCard = readFileSync(join(root, 'resources/components/EmptyStateCard.stx'), 'utf8')
+    expect(emptyCard).toContain('<h2 :text="heading()">')
+
+    const courier = readFileSync(join(root, 'resources/components/CourierConsole.stx'), 'utf8')
+    expect(courier).toContain('data-testid="courier-guest-welcome"')
+    expect(courier).toContain("<h1 class=")
+  })
 })

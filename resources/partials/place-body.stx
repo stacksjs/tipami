@@ -349,10 +349,17 @@ function menuAnchor(name: string): string {
                     <span>{{ t('order_flow.reserve_pill') }}</span>
                   </button>
                   @endif
-                  <button :if="canStartGroup() || (groupJoined() && !group()?.split)" type="button" class="pill" @click="openGroupStart()" data-testid="place-quick-group">
-                    <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
-                    <span>{{ t('order_flow.group_pill') }}</span>
-                  </button>
+                  @if (vm.groupOrderingEnabled)
+                    <button :if="groupJoined() && !group()?.split" type="button" class="pill" @click="openGroupStart()" data-testid="place-quick-group">
+                      <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
+                      <span>{{ t('order_flow.group_pill') }}</span>
+                    </button>
+                  @else
+                    <button :if="canStartGroup() || (groupJoined() && !group()?.split)" type="button" class="pill" @click="openGroupStart()" data-testid="place-quick-group">
+                      <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
+                      <span>{{ t('order_flow.group_pill') }}</span>
+                    </button>
+                  @endif
                 </div>
 
                 <div :if="menu()?.passConfig?.billing" class="coop-pass-banner" data-testid="place-coop-pass-banner">

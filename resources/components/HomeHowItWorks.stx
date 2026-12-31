@@ -36,7 +36,7 @@ export const orderBody = String($props.orderBody || '')
 
     <div class="home-how-step">
       <div class="home-how-step-top">
-        <span class="icon-tile"><i class="h-5 w-5 i-hugeicons-delivery-truck-01" aria-hidden="true"></i></span>
+        <span class="icon-tile icon-tile-field"><i class="h-5 w-5 i-hugeicons-delivery-truck-01" aria-hidden="true"></i></span>
         <span class="home-how-step-number" aria-hidden="true">03</span>
       </div>
       <h3>{{ t('home.how_order_title') }}</h3>

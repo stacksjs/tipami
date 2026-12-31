@@ -38,7 +38,7 @@ const clientStrings = JSON.stringify({
   'user_stories.track_note_gate': t('user_stories.track_note_gate'),
 })
 
-const includeMapStyles = true
+const includeMapStyles = 'lazy'
 const trackLocale = currentLocale()
 const trackPrefix = localePrefixFor(trackLocale)
 const pageTitle = t('meta.track_title')
@@ -86,7 +86,7 @@ defineClientPayload({ supportHref })
           </p>
           <form class="mt-5" @submit.prevent="trackEntered()">
             <label class="block text-[13px]" for="tracking-code">{{ t('tracking.enter_code_label') }}
-              <input id="tracking-code" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tracking-code-hint" :value="entered()" @input="entered.set($event.target.value)" class="mt-1 checkout-input">
+              <input id="tracking-code" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ t('user_stories.track_code_placeholder') }}" aria-describedby="tracking-code-hint" :value="entered()" @input="entered.set($event.target.value)" class="mt-1 checkout-input">
             </label>
             <div class="flex flex-wrap gap-2 mt-4">
               <button type="submit" class="storefront-cta">{{ t('tracking.enter_code_go') }}</button>
@@ -377,7 +377,10 @@ defineClientPayload({ supportHref })
       import { localPath } from '../functions/local-path'
       import { LIVE_STATUSES, orderProgress } from '../../app/Shared/order-progress'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
-      import { setupTrackingMap } from '../lib/tracking-map'
+      import type { setupTrackingMap } from '../lib/tracking-map'
+      let trackingMapLoader: Promise<typeof import('../lib/tracking-map')> | null = null
+      let trackingMapModule: typeof import('../lib/tracking-map') | null = null
+      let latestMapData: TrackingSnapshot | null = null
       import { trackingCodeFrom } from '../lib/tracking-code'
       import { applyTrackingPosition, createTrackingPositionBuffer, readTrackingBeforeDeadline } from '../lib/tracking-position'
 
@@ -767,6 +770,7 @@ defineClientPayload({ supportHref })
       }
 
       function updateMap(data: TrackingSnapshot) {
+        latestMapData = data
         const element = mapElement.current
         if (!element || !data?.business || cancelled() || delivered()) {
           trackingMap?.dispose()
@@ -774,7 +778,22 @@ defineClientPayload({ supportHref })
           return
         }
 
-        trackingMap ??= setupTrackingMap(element, data.business, data.destination,
+        if (!trackingMapModule) {
+          if (!trackingMapLoader) {
+            trackingMapLoader = import('../lib/tracking-map').then((mod) => {
+              trackingMapModule = mod
+              if (latestMapData && !trackingRequest.signal.aborted)
+                updateMap(latestMapData)
+              return mod
+            }).catch(() => {
+              trackingMapLoader = null
+              return null as never
+            })
+          }
+          return
+        }
+
+        trackingMap ??= trackingMapModule.setupTrackingMap(element, data.business, data.destination,
           say('tracking.your_address', 'Your address'), `/api/orders/track/${encodeURIComponent(code())}/route`,
           visible => courierVisible.set(visible),
           {

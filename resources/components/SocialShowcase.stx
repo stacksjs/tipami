@@ -26,8 +26,11 @@ const clientStrings = JSON.stringify({
   'profile.follow': t('profile.follow'),
   'profile.following': t('profile.following'),
   'social.reviews_stat': t('social.reviews_stat', { count: '{count}' }),
+  'social.reviews_stat_one': t('social.reviews_stat_one'),
   'social.lists_stat': t('social.lists_stat', { count: '{count}' }),
+  'social.lists_stat_one': t('social.lists_stat_one'),
   'social.followers_stat': t('social.followers_stat', { count: '{count}' }),
+  'social.followers_stat_one': t('social.followers_stat_one'),
   'social.overlap_places': t('social.overlap_places', { count: '{count}' }),
   'activity.list_places': t('activity.list_places', { count: '{count}' }),
   'list.by': t('list.by', { name: '{name}' }),
@@ -62,6 +65,12 @@ function accountHref(): string {
 }
 
 function statLabel(key: string, fallback: string, count: number): string {
+  if (count === 1) {
+    const singularKey = `${key}_one`
+    const singular = say(singularKey, '')
+    if (singular && singular !== singularKey)
+      return singular.replace('{count}', '1')
+  }
   return say(key, fallback).replace('{count}', String(count))
 }
 
@@ -169,47 +178,46 @@ void load()
   <div class="social-showcase">
     <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
-    <div :if="loading()" x-no-cloak role="status" aria-busy="true" aria-label="{{ t('common.loading') }}" class="social-block">
-      <div class="taster-grid" aria-hidden="true">
-        <div class="taster-card">
-          <div class="taster-card-top">
-            <span class="person-mark skeleton"></span>
-            <div class="flex-1 space-y-2 min-w-0">
-              <span class="w-3/4 skeleton skeleton-line"></span>
-              <span class="w-1/2 skeleton skeleton-line"></span>
+    <div :if="loading()" x-no-cloak role="status" aria-busy="true" aria-label="{{ t('common.loading') }}" class="social-showcase">
+      <div class="social-block" aria-hidden="true">
+        <div class="taster-grid">
+          <div class="taster-card">
+            <div class="taster-card-top">
+              <span class="person-mark skeleton"></span>
+              <div class="flex-1 space-y-2 min-w-0">
+                <span class="w-3/4 skeleton skeleton-line"></span>
+                <span class="w-1/2 skeleton skeleton-line"></span>
+              </div>
             </div>
+            <span class="h-10 w-full skeleton"></span>
           </div>
-          <span class="h-10 w-full skeleton"></span>
+          <div class="taster-card">
+            <div class="taster-card-top">
+              <span class="person-mark skeleton"></span>
+              <div class="flex-1 space-y-2 min-w-0">
+                <span class="w-2/3 skeleton skeleton-line"></span>
+                <span class="w-1/2 skeleton skeleton-line"></span>
+              </div>
+            </div>
+            <span class="h-10 w-full skeleton"></span>
+          </div>
+          <div class="taster-card">
+            <div class="taster-card-top">
+              <span class="person-mark skeleton"></span>
+              <div class="flex-1 space-y-2 min-w-0">
+                <span class="w-4/5 skeleton skeleton-line"></span>
+                <span class="w-2/5 skeleton skeleton-line"></span>
+              </div>
+            </div>
+            <span class="h-10 w-full skeleton"></span>
+          </div>
         </div>
-        <div class="taster-card">
-          <div class="taster-card-top">
-            <span class="person-mark skeleton"></span>
-            <div class="flex-1 space-y-2 min-w-0">
-              <span class="w-2/3 skeleton skeleton-line"></span>
-              <span class="w-1/2 skeleton skeleton-line"></span>
-            </div>
-          </div>
-          <span class="h-10 w-full skeleton"></span>
-        </div>
-        <div class="taster-card">
-          <div class="taster-card-top">
-            <span class="person-mark skeleton"></span>
-            <div class="flex-1 space-y-2 min-w-0">
-              <span class="w-4/5 skeleton skeleton-line"></span>
-              <span class="w-2/5 skeleton skeleton-line"></span>
-            </div>
-          </div>
-          <span class="h-10 w-full skeleton"></span>
-        </div>
-        <div class="taster-card">
-          <div class="taster-card-top">
-            <span class="person-mark skeleton"></span>
-            <div class="flex-1 space-y-2 min-w-0">
-              <span class="w-3/5 skeleton skeleton-line"></span>
-              <span class="w-1/2 skeleton skeleton-line"></span>
-            </div>
-          </div>
-          <span class="h-10 w-full skeleton"></span>
+      </div>
+      <div class="social-block" aria-hidden="true">
+        <div class="social-lists-grid">
+          <div class="h-64 rounded-2xl skeleton"></div>
+          <div class="h-64 rounded-2xl skeleton"></div>
+          <div class="h-64 rounded-2xl skeleton"></div>
         </div>
       </div>
     </div>
@@ -229,7 +237,7 @@ void load()
                 placeholder="{{ strSearchPlaceholder }}"
                 :value="searchQuery()"
                 @input="onSearchPeople($event.target.value)"
-                class="w-52 sm:w-64 text-[13.5px] bg-transparent outline-none"
+                class="w-60 sm:w-80 text-[13.5px] bg-transparent outline-none"
               >
             </label>
           @endif

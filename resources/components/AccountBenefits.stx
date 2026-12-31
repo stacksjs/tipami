@@ -34,19 +34,19 @@ const carries = useReactiveProp('carries', '')
 
   <ul class="account-benefit-list">
     <li class="account-benefit-item">
-      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-bookmark-02" aria-hidden="true"></i></span>
+      <span class="account-benefit-icon" data-tone="warm"><i class="h-4 w-4 i-hugeicons-bookmark-02" aria-hidden="true"></i></span>
       <span>{{ t('account.benefit_sync') }}</span>
     </li>
     <li class="account-benefit-item">
-      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i></span>
+      <span class="account-benefit-icon" data-tone="teal"><i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i></span>
       <span>{{ t('account.benefit_orders') }}</span>
     </li>
     <li class="account-benefit-item">
-      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i></span>
+      <span class="account-benefit-icon" data-tone="amber"><i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i></span>
       <span>{{ t('account.benefit_tables') }}</span>
     </li>
     <li class="account-benefit-item">
-      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-store-01" aria-hidden="true"></i></span>
+      <span class="account-benefit-icon" data-tone="field"><i class="h-4 w-4 i-hugeicons-store-01" aria-hidden="true"></i></span>
       <span>{{ t('account.benefit_operators') }}</span>
     </li>
   </ul>
