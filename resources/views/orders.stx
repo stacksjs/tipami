@@ -268,11 +268,19 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
                   <span :if="order.typeLabel" class="text-[12px] web-text-ink-soft">{{ order.typeLabel }}</span>
 
-                  <div class="flex flex-wrap gap-x-4 gap-y-1 items-center ml-auto">
-                    <button :if="order.canPay" type="button" @click="openPayment(order)" class="min-h-9 font-medium text-sm underline underline-offset-4">{{ t('orders.resume_payment') }}</button>
-                    <a :if="order.detailsPath" :href="order.detailsPath" class="inline-flex items-center min-h-9 text-[13px] underline underline-offset-4">
-                      <span :if="isLive(order)">{{ t('orders.track') }}</span>
-                      <span :if="!isLive(order)">{{ t('tracking.order_details') }}</span>
+                  <div class="flex flex-wrap gap-3 items-center ml-auto">
+                    <button :if="order.canPay" type="button" @click="openPayment(order)" class="storefront-cta-small storefront-secondary">{{ t('orders.resume_payment') }}</button>
+                    <a
+                      :if="order.detailsPath && isLive(order)"
+                      :href="order.detailsPath"
+                      class="storefront-cta storefront-cta-small"
+                      data-testid="orders-live-track-cta"
+                    >
+                      <span>{{ t('orders.track') }}</span>
+                      <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+                    </a>
+                    <a :if="order.detailsPath && !isLive(order)" :href="order.detailsPath" class="inline-flex items-center min-h-9 text-[13px] underline underline-offset-4">
+                      <span>{{ t('tracking.order_details') }}</span>
                     </a>
                     <a :if="order.ratePath && !order.ratedStars" :href="order.ratePath" class="inline-flex items-center min-h-9 text-[13px] underline underline-offset-4">{{ t('rating.rate_order') }}</a>
                   </div>

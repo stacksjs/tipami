@@ -1662,8 +1662,9 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   bottom: 0;
   z-index: 600;
   margin-top: 1.5rem;
-  padding: .75rem 0 max(.5rem, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, transparent, var(--paper-raised) 1rem);
+  padding: .85rem 0 max(.5rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--paper-raised);
 }
 
 .checkout-foot .storefront-cta { min-height: 3.25rem; font-size: 1rem; }

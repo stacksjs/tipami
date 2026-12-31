@@ -30,6 +30,7 @@ import { apiGet, discard, money, send, upload } from '../functions/session'
 
 const slug = useReactiveProp<string>('slug', '')
 const currency = useReactiveProp<string>('currency', 'usd')
+const hideAnalytics = useReactiveProp<boolean>('hideAnalytics', false)
 
 const analytics = state<any>(null)
 /* What could not be read. Nothing is saved over a setting that was not. */
@@ -337,7 +338,8 @@ effect(() => {
   photos.set([])
   printerLoaded.set(false)
   waitlistLoaded.set(false)
-  void loadAnalytics()
+  if (!hideAnalytics())
+    void loadAnalytics()
   void loadPrinter()
   void loadWaitlist()
   void loadPhotos()
@@ -346,12 +348,12 @@ effect(() => {
 
 <template>
   <div data-i18n-strings="{{ growthStrings }}" class="mt-14 space-y-10">
-    {{-- Merchant Analytics & 0% Commission Savings --}}
-    <p :if="!analytics() && analyticsFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center text-[13px]">
+    {{-- Merchant Analytics & 0% Commission Savings (omitted when Owner Dashboard above already renders full analytics) --}}
+    <p :if="!hideAnalytics() && !analytics() && analyticsFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center text-[13px]">
       <span>{{ t('merchant_growth.analytics_load_failed') }}</span>
       <button type="button" class="storefront-cta-small storefront-secondary" @click="loadAnalytics()">{{ t('common.retry') }}</button>
     </p>
-    <section :if="analytics()" aria-labelledby="manage-analytics">
+    <section :if="!hideAnalytics() && analytics()" aria-labelledby="manage-analytics">
       <h2 id="manage-analytics" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('merchant_growth.analytics_title') }}</h2>
       <div class="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-4">
         <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">

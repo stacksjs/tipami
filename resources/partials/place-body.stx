@@ -944,35 +944,45 @@ function menuAnchor(name: string): string {
     >
       {{-- After it is placed: what happens next, and paying for it. --}}
       <div :if="placed()" class="place-drawer-content" data-order-receipt>
-        <h2 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t('checkout.order_placed') }}</h2>
-        <p class="mt-3 leading-relaxed text-[14px] web-text-ink-soft">{{ placedBody(menu().business.name) }}</p>
+        <div class="p-6 rounded-[1.5rem] web-bg-paper web-bordered-panel">
+          <span class="inline-flex items-center justify-center h-12 w-12 rounded-2xl web-bg-mint-soft web-text-mint-ink">
+            <i class="h-6 w-6 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+          </span>
+          <h2 class="mt-4 font-semibold text-[24px] tracking-[-0.025em]">{{ t('checkout.order_placed') }}</h2>
+          <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ placedBody(menu().business.name) }}</p>
 
-        <p :if="placed().scheduledFor" class="mt-3 font-medium text-[14px]">
-          <span :if="placed().fulfilment === 'pickup'">{{ t('checkout.scheduled_for') }}</span>
-          <span :if="placed().fulfilment === 'delivery'">{{ t('checkout.courier_handoff') }}</span>
-          <time :datetime="placed().scheduledFor">{{ scheduledTimeLabel(placed().scheduledFor, placed().timeZone) }}</time>
-        </p>
+          <p :if="placed().scheduledFor" class="mt-3 font-medium text-[14px]">
+            <span :if="placed().fulfilment === 'pickup'">{{ t('checkout.scheduled_for') }}</span>
+            <span :if="placed().fulfilment === 'delivery'">{{ t('checkout.courier_handoff') }}</span>
+            <time :datetime="placed().scheduledFor">{{ scheduledTimeLabel(placed().scheduledFor, placed().timeZone) }}</time>
+          </p>
 
-        <p class="mt-6 text-[13px] web-text-ink-soft">{{ t('order.total') }}</p>
-        <p class="font-semibold tabular-nums text-[30px] tracking-[-0.03em]">{{ price(placed().pricing.totalCents) }}</p>
-        <p :if="placed().pricing.loyaltyRewardAppliedCents" class="mt-2 text-[14px] web-text-ink-soft">
-          {{ loyaltyRewardLabel(placed().pricing) }}
-        </p>
-        <dl :if="placed().pricing.walletCreditAppliedCents" class="mt-3 space-y-1.5 max-w-xs text-[14px]">
-          <div class="flex gap-4 justify-between">
-            <dt class="web-text-ink-soft">{{ t('checkout.wallet_credit_label') }}</dt>
-            <dd class="tabular-nums">-{{ price(placed().pricing.walletCreditAppliedCents) }}</dd>
+          <div class="mt-5 pt-4 border-t web-border-line">
+            <p class="font-medium text-[12.5px] web-text-ink-soft">{{ t('order.total') }}</p>
+            <p class="mt-0.5 font-semibold tabular-nums text-[30px] tracking-[-0.03em]">{{ price(placed().pricing.totalCents) }}</p>
           </div>
-          <div class="flex gap-4 justify-between font-semibold">
-            <dt>{{ t('checkout.wallet_card_amount') }}</dt>
-            <dd class="tabular-nums">{{ price(placed().pricing.cashDueCents) }}</dd>
-          </div>
-        </dl>
+          <p :if="placed().pricing.loyaltyRewardAppliedCents" class="mt-2 text-[14px] web-text-ink-soft">
+            {{ loyaltyRewardLabel(placed().pricing) }}
+          </p>
+          <dl :if="placed().pricing.walletCreditAppliedCents" class="mt-3 space-y-1.5 max-w-xs text-[14px]">
+            <div class="flex gap-4 justify-between">
+              <dt class="web-text-ink-soft">{{ t('checkout.wallet_credit_label') }}</dt>
+              <dd class="tabular-nums">-{{ price(placed().pricing.walletCreditAppliedCents) }}</dd>
+            </div>
+            <div class="flex gap-4 justify-between font-semibold">
+              <dt>{{ t('checkout.wallet_card_amount') }}</dt>
+              <dd class="tabular-nums">{{ price(placed().pricing.cashDueCents) }}</dd>
+            </div>
+          </dl>
 
-        <div class="flex flex-wrap gap-x-5 gap-y-2 items-center mt-5">
-          <a :if="placed().tabUrl" :href="localPath(placed().tabUrl)" class="storefront-cta">{{ t('table.back_to_tab') }}</a>
-          <a :if="!placed().tabUrl" :href="localPath('/track?code=' + placed().trackingToken)" class="storefront-cta storefront-cta-small">{{ t('checkout.track_it') }}</a>
-          <StxLink :if="!placed().tabUrl" to="/orders" class="flex items-center min-h-11 text-sm underline underline-offset-4">{{ t('checkout.view_orders') }}</StxLink>
+          <div class="flex flex-wrap gap-2.5 items-center mt-5">
+            <a :if="placed().tabUrl" :href="localPath(placed().tabUrl)" class="w-full storefront-cta">{{ t('table.back_to_tab') }}</a>
+            <a :if="!placed().tabUrl" :href="localPath('/track?code=' + placed().trackingToken)" class="w-full storefront-cta">
+              <span>{{ t('checkout.track_it') }}</span>
+              <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+            </a>
+            <StxLink :if="!placed().tabUrl" to="/orders" class="w-full storefront-secondary">{{ t('checkout.view_orders') }}</StxLink>
+          </div>
         </div>
         <p :if="placed().photosSending" role="status" class="mt-3 text-[13px] web-text-ink-soft">{{ t('order_photos.sending') }}</p>
         <div :if="placed().photosUnsent" class="mt-3 text-[13px] web-text-accent">
@@ -1555,7 +1565,7 @@ function menuAnchor(name: string): string {
             <input type="checkbox" :checked="checkout().storeTip" @change="toggleStoreTip()" :disabled="checkout().placing">
           </label>
 
-          <div :if="!quote() || quote().cashDueCents !== 0" class="mt-5 checkout-rows">
+          <div :if="!quote() || quote().cashDueCents !== 0" class="mt-5 pb-8 checkout-rows">
             <button type="button" @click="openSheet('payment')" :disabled="checkout().placing" class="checkout-row">
               <i class="h-5 w-5 i-hugeicons-credit-card" aria-hidden="true"></i>
               <span class="flex-1 min-w-0">
@@ -1567,9 +1577,9 @@ function menuAnchor(name: string): string {
           </div>
 
           <p :if="checkout().quoting" role="status" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.updating_total') }}</p>
-          <p :if="!quote() && !checkout().quoting && checkout().fulfilment === 'delivery' && !checkout().address" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.needs_address') }}</p>
 
           <div class="checkout-foot">
+            <p :if="!quote() && !checkout().quoting && checkout().fulfilment === 'delivery' && !checkout().address" class="mb-2 text-[12.5px] text-center web-text-ink-soft" data-testid="checkout-need-address-hint">{{ t('user_stories.checkout_need_address_cta') }}</p>
             <button type="button" @click="continueCheckout()" :disabled="groupPending() || !quote() || checkout().quoting || checkout().placing || checkout().timingLoading" class="justify-between w-full storefront-cta">
               <span>{{ t('checkout.next') }}</span>
               <span :if="quote()" class="tabular-nums">{{ price(quote().cashDueCents ?? quote().totalCents) }}</span>

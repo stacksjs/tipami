@@ -4812,3 +4812,5 @@ user_stories:
   partner_see_savings: "See your savings"
   partner_rescue_body: "Sell surplus end-of-day food as pickup bags instead of throwing it away."
   partner_referral_kicker: "Partner bonus"
+  checkout_need_address_cta: "Enter and confirm your delivery address above to see your total and continue."
+  table_open_in_app: "Open in Tipami app"

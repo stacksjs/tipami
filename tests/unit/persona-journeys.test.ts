@@ -178,4 +178,13 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(read('resources/views/search.stx')).toContain('user_stories.search_popular_nearby')
     expect(read('resources/partials/place-body.stx')).toContain('data-testid="addons-skip-reassure"')
   })
+
+  it('prevents duplicate analytics on /manage, clarifies checkout address & order confirmation, highlights live Track CTA, and cleans table QR app link', () => {
+    expect(read('resources/views/manage.stx')).toContain(':hideAnalytics="true"')
+    expect(read('resources/components/MerchantGrowthTools.stx')).toContain('if (!hideAnalytics())')
+    expect(read('resources/partials/place-body.stx')).toContain('data-testid="checkout-need-address-hint"')
+    expect(read('resources/views/track.stx')).toContain('data-testid="tracking-order-number"')
+    expect(read('resources/views/orders.stx')).toContain('data-testid="orders-live-track-cta"')
+    expect(read('resources/partials/table-session.stx')).toContain('user_stories.table_open_in_app')
+  })
 })

@@ -145,9 +145,9 @@ const tableLiveMoney = stripeMode() === 'live'
                   <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
                 </span>
               </a>
-              <a :href="'tipami://t/' + encodeURIComponent(token()) + (session()?.joinSecret ? '?join=' + encodeURIComponent(session()?.joinSecret ?? '') : '')" class="md:hidden storefront-cta-small storefront-secondary">
+              <a :href="'tipami://t/' + encodeURIComponent(token()) + (session()?.joinSecret ? '?join=' + encodeURIComponent(session()?.joinSecret ?? '') : '')" class="inline-flex md:hidden gap-1.5 items-center min-h-11 text-[13px] underline underline-offset-4 web-text-ink-soft">
                 <i class="h-4 w-4 i-hugeicons-smart-phone-01" aria-hidden="true"></i>
-                <span>{{ t('checkout.native_payment_return') }}</span>
+                <span>{{ t('user_stories.table_open_in_app') }}</span>
               </a>
             </div>
           </section>

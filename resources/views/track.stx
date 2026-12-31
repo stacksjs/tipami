@@ -188,10 +188,13 @@ defineClientPayload({ supportHref })
           {{-- What was agreed about the door, and the few things that can
             still be done about this order. --}}
           <section :if="!cancelled() && !order().csaBox" class="order-card mt-6" aria-labelledby="order-details-heading">
-            <p id="order-details-heading" class="text-[13px] web-text-ink-soft">
-              <span :if="order().delivery">{{ t('tracking.delivery_details') }}</span>
-              <span :if="!order().delivery">{{ t('tracking.order_details') }}</span>
-            </p>
+            <div class="flex flex-wrap gap-2 items-center justify-between">
+              <p id="order-details-heading" class="text-[13px] web-text-ink-soft">
+                <span :if="order().delivery">{{ t('tracking.delivery_details') }}</span>
+                <span :if="!order().delivery">{{ t('tracking.order_details') }}</span>
+              </p>
+              <span :if="code()" class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full web-bg-paper-sunken web-text-ink" data-testid="tracking-order-number">#{{ code().slice(0, 6).toUpperCase() }}</span>
+            </div>
             <p :if="order().delivery" class="mt-0.5 font-semibold leading-snug text-[17px]">{{ dropoffLabel(order().delivery.dropoffOption) }}<span :if="order().deliveryAddress">, {{ order().deliveryAddress }}</span></p>
             <p :if="isPickup() && order().business" class="mt-0.5 font-semibold leading-snug text-[17px]">{{ order().business.address }}</p>
             <p :if="order().delivery && order().delivery.instructions" class="mt-1 text-[14px] whitespace-pre-line web-text-ink-soft">{{ order().delivery.instructions }}</p>
