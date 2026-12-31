@@ -1,3 +1,4 @@
+// stacks-reviewed-default: 9f94722920aa49a4
 import { Action } from '@stacksjs/actions/runtime'
 import { normalizeAuthEmail, RateLimiter } from '@stacksjs/auth'
 import { log } from '@stacksjs/logging'
@@ -32,10 +33,10 @@ export default new Action({
       return response.error('Email is required', 422)
 
     // Per mailbox, on top of the route's limit per caller.
+    // One atomic call so concurrent requests cannot all slip past a separate check.
     const limitKey = `password_reset:${email}`
-    if (await RateLimiter.isRateLimited(limitKey))
+    if (!await RateLimiter.recordFailedAttempt(limitKey))
       return response.error('Too many password reset attempts. Please try again later.', 429)
-    await RateLimiter.recordFailedAttempt(limitKey)
 
     const asked = String(request.get('locale') ?? '')
     const locale = SITE_LOCALES.includes(asked) ? asked : currentLocale()

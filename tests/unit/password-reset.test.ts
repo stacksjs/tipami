@@ -152,4 +152,14 @@ describe('the link', () => {
     expect((await post('/password/reset', { ...credential, password: 'short', password_confirmation: 'short' })).status).toBe(422)
     expect((await post('/password/verify-token', credential)).status).toBe(200)
   })
+
+  test('rate limits bursts to the same mailbox atomically with 429', async () => {
+    const burstEmail = `burst-${crypto.randomUUID().slice(0, 8)}@mail-reader.com`
+    await account(burstEmail)
+    const results = await Promise.all(Array.from({ length: 8 }, () =>
+      (SendPasswordResetEmailAction as any).handle({ get: (key: string) => ({ email: burstEmail } as any)[key] })))
+    const statuses = results.map((r: { status: number }) => r.status)
+    expect(statuses.filter(code => code === 200).length).toBeLessThanOrEqual(5)
+    expect(statuses).toContain(429)
+  })
 })

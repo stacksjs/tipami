@@ -1,3 +1,4 @@
+// stacks-reviewed-default: c4f2bc4126f2ccab
 import { Action } from '@stacksjs/actions/runtime'
 import socialCallback from '@stacksjs/defaults/app/Actions/Auth/SocialCallbackAction'
 

@@ -1,3 +1,4 @@
+// stacks-reviewed-default: 2005a6fe548e9d36
 import { Action } from '@stacksjs/actions/runtime'
 import { optionalRequestUser } from '@stacksjs/auth'
 import logout from '@stacksjs/defaults/app/Actions/Auth/LogoutAction'
