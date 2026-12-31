@@ -189,12 +189,12 @@ describe('a place', () => {
 
   test('its tabs switch between the menu, what it is like, and help', async () => {
     const { screen } = place()
-    await screen.waitFor(() => screen.texts().includes('Tagliatelle') && screen.texts().includes('Review 21'), 'menu and reviews')
+    await screen.waitFor(() => screen.texts().includes('Tagliatelle'), 'menu is shown')
     const sections = ['native-place-tab-menu', 'native-place-tab-about', 'native-place-community']
     const visible = () => sections.filter(id => isNativeVisible(screen, id))
     expect(visible()).toEqual(['native-place-tab-menu'])
     screen.press(screen.byTestID('native-place-tab-about-button')!)
-    await screen.waitFor(() => isNativeVisible(screen, 'native-place-tab-about'), 'About')
+    await screen.waitFor(() => isNativeVisible(screen, 'native-place-tab-about') && screen.texts().includes('Review 21'), 'About')
     expect(visible()).toEqual(['native-place-tab-about'])
     screen.press(screen.byTestID('native-place-tab-support-button')!)
     await screen.waitFor(() => isNativeVisible(screen, 'native-place-community'), 'Support')
@@ -220,6 +220,8 @@ describe('a place', () => {
 
   test('coming back keeps the reviews already read', async () => {
     const { screen } = place()
+    await screen.waitFor(() => Boolean(screen.byTestID('native-place-tab-about-button')), 'the tabs load')
+    screen.press(screen.byTestID('native-place-tab-about-button')!)
     await screen.waitFor(() => screen.texts().includes('Review 21'), 'the reviews')
     screen.press(screen.byTestID('native-place-reviews-more')!)
     await screen.waitFor(() => screen.texts().includes('Review 20'), 'the next page')
@@ -244,6 +246,8 @@ describe('a place', () => {
   test('the next person on the phone does not see what the last one typed', async () => {
     const { screen } = place()
     const title = () => screen.byTestID('native-place-review-title')
+    await screen.waitFor(() => Boolean(screen.byTestID('native-place-tab-about-button')), 'the tabs load')
+    screen.press(screen.byTestID('native-place-tab-about-button')!)
     await screen.waitFor(() => Boolean(title()) && screen.texts().includes('Review 21'), 'the review form')
     screen.type(title()!, 'My private draft')
     await screen.waitFor(() => title()?.props.value === 'My private draft', 'the draft')

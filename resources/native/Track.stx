@@ -1623,9 +1623,9 @@ onMount(() => {
         </View>
       </View>
 
-      <View :show="order()?.courier" :class="ui.card" class="gap-1 border border-line">
+      <View :show="order()?.courier || order()?.handoff?.courier" :class="ui.card" class="gap-1 border border-line">
         <Text class="font-semibold text-[13px] text-fg-soft uppercase" :text="copy.t('tracking.courier')" />
-        <Text :text="order()?.courier?.name || copy.t('native.tracking.assigned_courier')" :class="ui.titleStrong" />
+        <Text :text="order()?.courier?.name || order()?.handoff?.courier?.name || copy.t('native.tracking.assigned_courier')" :class="ui.titleStrong" />
         <Text :show="order()?.handoff?.courier?.vehicle" :text="order()?.handoff?.courier?.vehicle" :class="ui.caption" />
         <View :show="!closed() && (courierPhone() || canMessage())" class="flex-row gap-2 mt-2">
           <Pressable :show="courierPhone()" :class="ui.chip" :accessibilityLabel="copy.t('courier_card.call')" testID="native-track-call" @click="callCourier()">

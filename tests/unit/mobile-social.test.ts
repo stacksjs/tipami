@@ -326,6 +326,7 @@ describe('the native community and own profile', () => {
       pendingPlans.resolve({ data: [{ id: 8, name: 'Weekly harvest box', priceCents: 2500, cadence: 'weekly' }] })
       await screen.waitFor(() => screen.texts().includes('Weekly harvest box'), 'farm shares appear when their response arrives')
       pendingReviews.resolve({ data: { reviews: allReviews, stats: reviewStats } })
+      screen.press(screen.byTestID('native-place-tab-about-button')!)
       await screen.waitFor(() => screen.texts().includes('Great pasta'), 'the reviews are shown')
       // Most ordered first, then what the menu marks popular; nothing padded in.
       expect(screen.byTestID('native-place-popular-3')).toBeTruthy()
