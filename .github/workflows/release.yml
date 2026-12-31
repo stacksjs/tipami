@@ -53,7 +53,7 @@ jobs:
           APP_DIR="storage/framework/desktop/macos"
           VERSION="$(bun -e 'import desktop from "./config/desktop"; process.stdout.write(desktop.macos.version)')"
           ARCH="$(uname -m)"
-          OUT_DIR="$APP_DIR/release/darwin-$ARCH"
+          OUT_DIR="$APP_DIR/release"
           mkdir -p "$OUT_DIR"
           hdiutil create -volname "Tipami" -srcfolder "$APP_DIR/Tipami.app" -ov -format UDZO "$OUT_DIR/Tipami-${VERSION}-${ARCH}.dmg"
 
@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-macos
-          path: storage/framework/desktop/macos/release/darwin-*/Tipami-*.dmg
+          path: storage/framework/desktop/macos/release/Tipami-*.dmg
           if-no-files-found: error
           retention-days: 7
 
