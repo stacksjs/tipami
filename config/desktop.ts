@@ -1,30 +1,25 @@
 import type { DesktopConfig } from '@stacksjs/types'
 import mobile from './mobile'
-import site from './site'
 
 /**
  * Tipami Desktop (Craft native AppKit host on macOS).
  *
- * Shares the exact same `resources/native/` STX screens, routes, version,
- * bundle identifier family, icon, and deep-link scheme as `config/mobile.ts`,
- * so iOS, Android, and macOS Desktop all build from one unified STX/Craft UI.
+ * `appName`, `urlSchemes`, `nativeScreensDir`, `nativeScreens`, and
+ * `minimumSystemVersion` are inferred by `@stacksjs/desktop-build` from
+ * `package.json` and `resources/native/*.stx`.
  */
 export default {
   macos: {
-    appName: site.name,
     bundleId: `${mobile.ios.bundleId}.desktop`,
     teamId: mobile.ios.teamId,
     version: mobile.ios.version,
     buildNumber: mobile.ios.buildNumber,
     category: 'public.app-category.food-and-drink',
     url: mobile.ios.url,
-    // One entry a screen: a language's links are extra routes to the same ones.
-    nativeScreens: [...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'],
     initialScreen: 'Home',
     nativeApp: mobile.ios.nativeApp,
     shareStorage: { auth_token: `tipami.session:${String(mobile.ios.url || 'https://tipami.org').replace(/\/$/, '')}` },
     icon: mobile.ios.appIcon,
-    urlSchemes: mobile.ios.urlSchemes,
     maps: true,
     window: {
       width: 1280,

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { androidIconTable } from '@stacksjs/actions/build/android-icons'
 import { toCraftIosConfig } from '@stacksjs/actions/build/ios-config'
+import { probeMobileProjectDefaults, resolveAndroidMobileConfig, resolveIosMobileConfig } from '@stacksjs/actions/build/mobile-project-defaults'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { status } from '@stacksjs/stx/native/testing'
 import mobile from '../../config/mobile'
@@ -18,12 +19,17 @@ import { createScreenLoader, mountNativeScreen } from '../support/native-screen'
 const loadScreen = createScreenLoader()
 
 test('both Craft shells render native STX screens with shared tabs and offline assets', () => {
-  for (const shell of [mobile.ios, mobile.android]) {
+  const inferred = probeMobileProjectDefaults(process.cwd())
+  const resolvedIos = resolveIosMobileConfig(mobile, { env: process.env, inferred })
+  const resolvedAndroid = resolveAndroidMobileConfig(mobile, { env: process.env, inferred })
+
+  for (const shell of [resolvedIos, resolvedAndroid]) {
     expect(shell.renderer).toBe('native')
     expect(shell.appName).toBe(site.name)
-    expect(shell.capabilities.deepLinks).toBe(true)
+    expect(shell.capabilities?.deepLinks).toBe(true)
     expect(shell.urlSchemes).toContain('tipami')
-    expect(shell.nativeScreensDir ?? 'resources/native').toBe('resources/native')
+    expect(shell.appearance).toBe('system')
+    expect(shell.nativeScreensDir).toBe('resources/native')
     expect(shell.nativeApp).toBe('resources/mobile-app.ts')
     expect(shell.tabs?.map(tab => tab.id)).toEqual(['/', '/discover', '/saved', '/orders', '/account'])
     expect(shell.nativeScreens).toMatchObject({
@@ -40,11 +46,11 @@ test('both Craft shells render native STX screens with shared tabs and offline a
     })
   }
 
-  expect(mobile.android.appIcon).toBe(mobile.ios.appIcon)
-  expect(mobile.ios.bundleId).toBe('org.tipami.app')
-  expect(mobile.android.packageName).toBe(mobile.ios.bundleId)
-  expect(mobile.android.version).toBe(mobile.ios.version)
-  expect(String(mobile.android.versionCode)).toBe(mobile.ios.buildNumber)
+  expect(resolvedAndroid.appIcon).toBe(resolvedIos.appIcon)
+  expect(resolvedIos.bundleId).toBe('org.tipami.app')
+  expect(resolvedAndroid.packageName).toBe(resolvedIos.bundleId)
+  expect(resolvedAndroid.version).toBe(resolvedIos.version)
+  expect(String(resolvedAndroid.versionCode)).toBe(resolvedIos.buildNumber)
 })
 
 test('the app entrypoint leaves registered deep links with the native shell', async () => {
@@ -269,7 +275,8 @@ test('Android checkout and account controls package distinct vectors for each st
 })
 
 test('all Tipami native STX screens compile into valid Craft bundles', async () => {
-  const screensDir = join(process.cwd(), mobile.ios.nativeScreensDir ?? 'resources/native')
+  const resolvedIos = resolveIosMobileConfig(mobile, { env: process.env, inferred: probeMobileProjectDefaults(process.cwd()) })
+  const screensDir = join(process.cwd(), resolvedIos.nativeScreensDir!)
   const screens: Record<string, string> = {}
   for (const screen of Object.values(mobile.ios.nativeScreens!)) {
     const filePath = join(screensDir, `${screen}.stx`)

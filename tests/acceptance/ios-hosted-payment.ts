@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/ios-toolchain'
+import { probeMobileProjectDefaults, resolveIosMobileConfig } from '@stacksjs/actions/build/mobile-project-defaults'
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
 import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
@@ -406,7 +407,7 @@ async function run(args: string[], timeout = 600_000) {
 let booted = false
 try {
   const { output, projectName } = prepareIosSimulatorDriver({
-    ...mobile.ios,
+    ...resolveIosMobileConfig(mobile, { env: process.env, inferred: probeMobileProjectDefaults(process.cwd()) }),
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
   instrumentLaunchDiagnostics(join(output, 'UITests', 'DriverTests.swift'))

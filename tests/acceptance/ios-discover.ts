@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert'
 import { readFile, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/ios-toolchain'
+import { probeMobileProjectDefaults, resolveIosMobileConfig } from '@stacksjs/actions/build/mobile-project-defaults'
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
 import mobile from '../../config/mobile'
 import { REGIONS } from '../../app/Actions/Business/regions'
@@ -550,7 +551,7 @@ try {
     .find(entry => entry.isAvailable && (selection ? entry.udid === selection : entry.name.startsWith('iPhone')))?.udid
   assert(device, 'The macOS runner needs an available iPhone simulator')
   const { output, projectName } = prepareIosSimulatorDriver({
-    ...mobile.ios,
+    ...resolveIosMobileConfig(mobile, { env: process.env, inferred: probeMobileProjectDefaults(process.cwd()) }),
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
   const driverPath = join(output, 'UITests', 'DriverTests.swift')

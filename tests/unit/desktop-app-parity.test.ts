@@ -2,7 +2,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
+import { loadMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileScreenSource } from '@stacksjs/stx/native'
 import desktop from '../../config/desktop'
 import mobile from '../../config/mobile'
@@ -21,19 +21,22 @@ import {
 const ROOT = process.cwd()
 
 describe('Tipami macOS desktop optimization and full cross-app parity', () => {
-  test('desktop enables MapKit, Dock menu, and traffic lights and shares the native screens with mobile', () => {
-    const resolved = resolveMacosDesktop(desktop.macos, desktop.macos.version)
-    expect(validateMacosDesktop(resolved)).toEqual([])
+  test('desktop enables MapKit, Dock menu, and traffic lights and shares the native screens with mobile', async () => {
+    const resolved = await loadMacosDesktop(ROOT, desktop.macos.version)
+    expect(resolved).not.toBeNull()
+    expect(validateMacosDesktop(resolved!)).toEqual([])
+    expect(resolved!.appName).toBe('Tipami')
+    expect(resolved!.urlSchemes).toEqual(['tipami'])
     expect(desktop.macos.maps).toBe(true)
     expect(desktop.macos.window?.titlebarStyle).toBe('transparent')
     expect(desktop.macos.window?.trafficLights).toEqual([18, 18])
     expect(desktop.macos.shareStorage?.auth_token).toMatch(/^tipami\.session:https?:\/\//)
     expect(desktop.macos.dockMenu?.length).toBeGreaterThanOrEqual(8)
-    expect(desktop.macos.nativeScreens).toEqual([...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'])
-    expect(desktop.macos.nativeScreens).toContain('HomeKitchens')
-    expect(desktop.macos.nativeScreens).toContain('Admin')
-    expect(desktop.macos.nativeScreens).toContain('PaymentReturn')
-    expect(desktop.macos.nativeScreens).toContain('Settings')
+    expect([...resolved!.nativeScreens].sort()).toEqual([...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'].sort())
+    expect(resolved!.nativeScreens).toContain('HomeKitchens')
+    expect(resolved!.nativeScreens).toContain('Admin')
+    expect(resolved!.nativeScreens).toContain('PaymentReturn')
+    expect(resolved!.nativeScreens).toContain('Settings')
     expect(existsSync(join(ROOT, 'resources/native/Settings.stx'))).toBe(true)
     const unprefixed = Object.keys(mobile.ios.nativeScreens!).filter(path => stripLocalePrefix(path) === path)
     expect(Object.keys(DESKTOP_ROUTES).sort()).toEqual(unprefixed.sort())
