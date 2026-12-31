@@ -824,3 +824,128 @@ describe('round 8 user story upgrades', () => {
     expect(document.querySelector('[data-testid="share-plan-change"]')?.textContent).toContain('Change plan')
   })
 })
+
+describe('round 9 everyday navigation, clarity, and accessibility upgrades', () => {
+  test('header exposes Orders and Saved to guests and footer toggles Larger text and High contrast globally', async () => {
+    answers((url) => {
+      if (url === '/api/me')
+        return Response.json({ data: { user: null } })
+      return undefined
+    })
+
+    await page('terms.stx', '/terms')
+    const navLinks = Array.from(document.querySelectorAll('.storefront-nav-links a')).map(a => a.getAttribute('href'))
+    expect(navLinks).toContain('/orders')
+    expect(navLinks).toContain('/saved')
+    expect(document.querySelector('.header-kbd')).toBeNull()
+
+    await until(() => Boolean(document.querySelector('[data-testid="footer-large-text"]')), 'footer a11y toggles')
+    const largeBtn = document.querySelector<HTMLButtonElement>('[data-testid="footer-large-text"]')!
+    const contrastBtn = document.querySelector<HTMLButtonElement>('[data-testid="footer-high-contrast"]')!
+    largeBtn.click()
+    contrastBtn.click()
+    await settle()
+    expect(document.documentElement.classList.contains('a11y-large-text')).toBe(true)
+    expect(document.documentElement.classList.contains('a11y-high-contrast')).toBe(true)
+    // Reset cleanly for subsequent tests.
+    largeBtn.click()
+    contrastBtn.click()
+    await settle()
+    expect(document.documentElement.classList.contains('a11y-large-text')).toBe(false)
+    expect(document.documentElement.classList.contains('a11y-high-contrast')).toBe(false)
+  })
+
+  test('empty track page auto-detects an active order and shows a 1-tap Track live card', async () => {
+    answers((url) => {
+      if (url === '/api/orders/mine') {
+        return Response.json({
+          data: [
+            { id: 88, status: 'PROCESSING', trackingToken: 'tok-live-88', businessName: 'Nonna Pia' },
+          ],
+        })
+      }
+      return undefined
+    })
+
+    await page('track.stx', '/track')
+    await until(() => Boolean(document.querySelector('[data-testid="tracking-active-shortcut"]')), 'active order shortcut')
+    const card = document.querySelector('[data-testid="tracking-active-shortcut"]')!
+    expect(card.textContent).toContain('Nonna Pia')
+    expect(card.querySelector('a')?.getAttribute('href')).toContain('/track?code=tok-live-88')
+  })
+
+  test('account page reassures guests and shows quick navigation links once signed in', async () => {
+    const baseAccount = { user: null as null | { id: number, name: string, email: string }, providers: [], carries: { saved: 0, orders: 0, reviews: 0, shares: 0 } }
+    answers((url) => {
+      if (url === '/api/account')
+        return Response.json({ data: baseAccount })
+      if (url === '/api/me')
+        return Response.json({ data: { user: baseAccount.user } })
+      return undefined
+    })
+
+    await page('account.stx', '/account')
+    await until(() => Boolean(document.querySelector('[data-testid="account-guest-reassure"]')), 'guest reassurance')
+    expect(document.querySelector('[data-testid="account-guest-reassure"]')?.textContent).toContain('No account needed')
+
+    press(/Create account/)
+    await until(() => Boolean(document.querySelector('[data-testid="account-register-pw-hint"]')), 'register password hint')
+    expect(document.querySelector('[data-testid="account-register-pw-hint"]')?.textContent).toContain('At least 8 characters')
+
+    const signed = signedIn({ user: { id: 1, name: 'Maria', email: 'maria@example.test' } })
+    answers((url) => {
+      if (url === '/api/account')
+        return Response.json({ data: { ...baseAccount, user: signed.user } })
+      if (url === '/api/me')
+        return Response.json({ data: signed })
+      return undefined
+    })
+    await page('account.stx', '/account')
+    await until(() => Boolean(document.querySelector('[data-testid="account-quick-links"]')), 'account quick links')
+    const quick = document.querySelector('[data-testid="account-quick-links"]')?.textContent ?? ''
+    expect(quick).toContain('Find food')
+    expect(quick).toContain('My orders')
+    expect(quick).toContain('Track order')
+  })
+
+  test('partner hero shows plain trust strip without numbered eyebrows and 404 includes quick search', async () => {
+    await page('partner.stx', '/partner')
+    await until(() => Boolean(document.querySelector('[data-testid="partner-trust-strip"]')), 'partner trust strip')
+    expect(document.querySelector('[data-testid="partner-trust-strip"]')?.textContent).toContain('0% commission')
+    expect(words()).not.toContain('01 /')
+
+    await page('errors/404.stx', '/does-not-exist')
+    await until(() => Boolean(document.querySelector('[data-testid="not-found-search"]')), '404 search box')
+    expect(document.querySelector('[data-testid="not-found-search"] input[name="q"]')).not.toBeNull()
+  })
+
+  test('home hero exposes labeled dock and quick account/orders nav, and quick hub offers Track an order', async () => {
+    await render(`
+      <main>
+        <HomeHero
+          localCount="42 places in Los Angeles"
+          regionName="Los Angeles"
+          discoverPath="/discover"
+          discoverHref="/discover?region=los-angeles"
+          regionSlug="los-angeles"
+          openHref="/discover?region=los-angeles&when=open"
+          :openCount="12"
+          placeHref="/places/nonna-pia"
+          placeName="Nonna Pia"
+          placeMeta="Italian · $$ · Los Angeles"
+          placeEta="20 min"
+          placeRating="4.9"
+          :placeRatingCount="30"
+          homePathPrefix=""
+        />
+        <HomeQuickHub regionName="Los Angeles" regionCountry="US" homePathPrefix="" discoverHref="/discover?region=los-angeles" />
+      </main>
+    `)
+    await until(() => Boolean(document.querySelector('[data-testid="hero-labeled-dock"]')), 'hero labeled dock')
+    expect(document.querySelector('[data-testid="hero-quick-nav"]')?.textContent).toContain('Orders')
+    expect(document.querySelector('[data-testid="hero-quick-nav"]')?.textContent).toContain('Account')
+    expect(document.querySelector('[data-testid="hero-labeled-dock"]')?.textContent).toContain('Browse')
+    expect(document.querySelector('[data-testid="hero-labeled-dock"]')?.textContent).toContain('Track')
+    expect(document.querySelector('[data-testid="quick-hub-track-link"]')?.getAttribute('href')).toBe('/track')
+  })
+})

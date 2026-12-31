@@ -17,9 +17,16 @@ const footerRegions = REGIONS.map(region => ({
 }))
 const regionNames = footerRegions.map(region => region.label).join(', ')
 const footerTagline = t('footer.tagline', { regions: regionNames })
+const footerA11yStrings = JSON.stringify({
+  'user_stories.footer_a11y_large_on': t('user_stories.footer_a11y_large_on'),
+  'user_stories.footer_a11y_large_off': t('user_stories.footer_a11y_large_off'),
+  'user_stories.footer_a11y_contrast_on': t('user_stories.footer_a11y_contrast_on'),
+  'user_stories.footer_a11y_contrast_off': t('user_stories.footer_a11y_contrast_off'),
+})
 </script>
 
 <footer class="border-t storefront-footer web-bg-paper-raised web-border-line">
+  <div hidden data-i18n-strings="{{ footerA11yStrings }}"></div>
   <div class="mx-auto pb-28 pt-14 px-4 sm:px-8 sm:py-14 max-w-7xl">
     <div class="flex flex-wrap gap-6 items-center justify-between mb-12 pb-10 border-b web-border-line">
       <div class="max-w-xl">
@@ -40,59 +47,59 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
 
     <div class="grid gap-8 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
       <div>
-        <h2 class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('storefront_refresh.cities') }}</h2>
-        <ul class="flex flex-col gap-2.5 mt-4 text-[14px]">
+        <h2 class="font-semibold text-[13.5px] web-text-ink">{{ t('storefront_refresh.cities') }}</h2>
+        <ul class="flex flex-col gap-1.5 mt-3.5 text-[14px]">
           @foreach (footerRegions as region)
             <li>
-              <a href="{{ footerPrefix }}/discover?region={{ region.slug }}" class="footer-link">{{ region.label }}</a>
+              <a href="{{ footerPrefix }}/discover?region={{ region.slug }}" class="inline-flex items-center min-h-8 footer-link">{{ region.label }}</a>
             </li>
           @endforeach
         </ul>
       </div>
 
       <div>
-        <h2 class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('footer.browse') }}</h2>
-        <ul class="flex flex-col gap-2.5 mt-4 text-[14px]">
-          <li><a href="{{ footerPrefix }}/discover" class="footer-link">{{ t('nav.discover') }}</a></li>
-          <li><a href="{{ footerPrefix }}/discover?fulfilment=delivery" class="footer-link">{{ t('order.delivery') }}</a></li>
-          <li><a href="{{ footerPrefix }}/discover?fulfilment=pickup" class="footer-link">{{ t('order.pickup') }}</a></li>
-          <li><a href="{{ footerPrefix }}/discover?fulfilment=dinein" class="footer-link">{{ t('order.dine_in') }}</a></li>
-          <li><a href="{{ footerPrefix }}/discover?rescue=1" class="footer-link">{{ t('tipami_features.rescue_tab') }}</a></li>
-          <li><a href="{{ footerPrefix }}/shares" class="footer-link">{{ t('nav.farms') }}</a></li>
-          <li><a href="{{ footerPrefix }}/home-kitchens" class="footer-link">{{ t('footer.home_kitchens') }}</a></li>
+        <h2 class="font-semibold text-[13.5px] web-text-ink">{{ t('footer.browse') }}</h2>
+        <ul class="flex flex-col gap-1.5 mt-3.5 text-[14px]">
+          <li><a href="{{ footerPrefix }}/discover" class="inline-flex items-center min-h-8 footer-link">{{ t('nav.discover') }}</a></li>
+          <li><a href="{{ footerPrefix }}/discover?fulfilment=delivery" class="inline-flex items-center min-h-8 footer-link">{{ t('order.delivery') }}</a></li>
+          <li><a href="{{ footerPrefix }}/discover?fulfilment=pickup" class="inline-flex items-center min-h-8 footer-link">{{ t('order.pickup') }}</a></li>
+          <li><a href="{{ footerPrefix }}/discover?fulfilment=dinein" class="inline-flex items-center min-h-8 footer-link">{{ t('order.dine_in') }}</a></li>
+          <li><a href="{{ footerPrefix }}/discover?rescue=1" class="inline-flex items-center min-h-8 footer-link">{{ t('tipami_features.rescue_tab') }}</a></li>
+          <li><a href="{{ footerPrefix }}/shares" class="inline-flex items-center min-h-8 footer-link">{{ t('nav.farms') }}</a></li>
+          <li><a href="{{ footerPrefix }}/home-kitchens" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.home_kitchens') }}</a></li>
         </ul>
       </div>
 
       <div>
-        <h2 class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('storefront_refresh.your_tipami') }}</h2>
-        <ul class="flex flex-col gap-2.5 mt-4 text-[14px]">
-          <li><a href="{{ footerPrefix }}/community?region={{ footerRegion.slug }}" :href="communityPath(footerQuery.get('region'))" class="footer-link">{{ t('nav.community') }}</a></li>
-          <li><a href="{{ footerLoginOrdersHref }}" :href="footerMemberHref('/orders')" class="footer-link">{{ t('nav.orders') }}</a></li>
-          <li><a href="{{ footerLoginSavedHref }}" :href="footerMemberHref('/saved')" class="footer-link">{{ t('nav.favorites') }}</a></li>
-          <li><a href="{{ footerPrefix }}/account" class="footer-link">{{ t('nav.account') }}</a></li>
-          <li><a href="{{ footerPrefix }}/track" class="footer-link">{{ t('tracking.track_order') }}</a></li>
+        <h2 class="font-semibold text-[13.5px] web-text-ink">{{ t('storefront_refresh.your_tipami') }}</h2>
+        <ul class="flex flex-col gap-1.5 mt-3.5 text-[14px]">
+          <li><a href="{{ footerPrefix }}/track" class="inline-flex items-center min-h-8 footer-link">{{ t('tracking.track_order') }}</a></li>
+          <li><a href="{{ footerLoginOrdersHref }}" :href="footerMemberHref('/orders')" class="inline-flex items-center min-h-8 footer-link">{{ t('nav.orders') }}</a></li>
+          <li><a href="{{ footerLoginSavedHref }}" :href="footerMemberHref('/saved')" class="inline-flex items-center min-h-8 footer-link">{{ t('nav.favorites') }}</a></li>
+          <li><a href="{{ footerPrefix }}/account" class="inline-flex items-center min-h-8 footer-link">{{ t('nav.account') }}</a></li>
+          <li><a href="{{ footerPrefix }}/community?region={{ footerRegion.slug }}" :href="communityPath(footerQuery.get('region'))" class="inline-flex items-center min-h-8 footer-link">{{ t('nav.community') }}</a></li>
         </ul>
       </div>
 
       <div>
-        <h2 class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('footer.for_business') }}</h2>
-        <ul class="flex flex-col gap-2.5 mt-4 text-[14px]">
-          <li><a href="{{ footerPrefix }}/partner" class="footer-link">{{ t('footer.list_your_place') }}</a></li>
-          <li><a href="{{ footerPrefix }}/claims" class="footer-link">{{ t('footer.claim_listing') }}</a></li>
-          <li><a href="{{ footerPrefix }}/manage" class="footer-link">{{ t('footer.manage_place') }}</a></li>
-          <li><a href="{{ footerPrefix }}/kitchen" class="footer-link">{{ t('footer.kitchen_screen') }}</a></li>
-          <li><a href="{{ footerPrefix }}/courier" class="footer-link">{{ t('footer.courier') }}</a></li>
-          <li><a href="{{ footerPrefix }}/earnings" class="footer-link">{{ t('footer.earnings') }}</a></li>
+        <h2 class="font-semibold text-[13.5px] web-text-ink">{{ t('footer.for_business') }}</h2>
+        <ul class="flex flex-col gap-1.5 mt-3.5 text-[14px]">
+          <li><a href="{{ footerPrefix }}/partner" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.list_your_place') }}</a></li>
+          <li><a href="{{ footerPrefix }}/claims" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.claim_listing') }}</a></li>
+          <li><a href="{{ footerPrefix }}/manage" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.manage_place') }}</a></li>
+          <li><a href="{{ footerPrefix }}/kitchen" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.kitchen_screen') }}</a></li>
+          <li><a href="{{ footerPrefix }}/courier" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.courier') }}</a></li>
+          <li><a href="{{ footerPrefix }}/earnings" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.earnings') }}</a></li>
         </ul>
       </div>
 
       <div>
-        <h2 class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('footer.about') }}</h2>
-        <ul class="flex flex-col gap-2.5 mt-4 text-[14px]">
-          <li><a href="https://github.com/stacksjs/stacks" class="footer-link">{{ t('footer.built_on') }}</a></li>
-          <li><a href="{{ footerPrefix }}/data-sources" class="footer-link">{{ t('data_sources.title') }}</a></li>
-          <li><a href="{{ footerPrefix }}/terms" class="footer-link">{{ t('legal.terms.title') }}</a></li>
-          <li><a href="{{ footerPrefix }}/privacy" class="footer-link">{{ t('legal.privacy.title') }}</a></li>
+        <h2 class="font-semibold text-[13.5px] web-text-ink">{{ t('footer.about') }}</h2>
+        <ul class="flex flex-col gap-1.5 mt-3.5 text-[14px]">
+          <li><a href="{{ footerPrefix }}/terms" class="inline-flex items-center min-h-8 footer-link">{{ t('legal.terms.title') }}</a></li>
+          <li><a href="{{ footerPrefix }}/privacy" class="inline-flex items-center min-h-8 footer-link">{{ t('legal.privacy.title') }}</a></li>
+          <li><a href="{{ footerPrefix }}/data-sources" class="inline-flex items-center min-h-8 footer-link">{{ t('data_sources.title') }}</a></li>
+          <li><a href="https://github.com/stacksjs/stacks" class="inline-flex items-center min-h-8 footer-link">{{ t('footer.built_on') }}</a></li>
         </ul>
       </div>
     </div>
@@ -101,6 +108,29 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
       <p class="max-w-2xl leading-relaxed text-[12px] web-text-ink-soft">{{ t('footer.sources') }}</p>
 
       <div class="flex flex-wrap gap-3 items-center">
+        <div role="group" aria-label="{{ t('user_stories.footer_a11y_label') }}" class="flex gap-1 items-center p-1 text-[12px] border rounded-full web-bg-paper web-border-line" data-testid="footer-a11y-controls">
+          <button
+            type="button"
+            data-testid="footer-large-text"
+            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-150 ease-in-out transition-colors lang-option"
+            :aria-pressed="a11yPrefs().largeText ? 'true' : 'false'"
+            @click="toggleLargeText()"
+          >
+            <i class="h-3.5 w-3.5 i-hugeicons-text-font" aria-hidden="true"></i>
+            <span>{{ t('tipami_features.a11y_large_text') }}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="footer-high-contrast"
+            class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-150 ease-in-out transition-colors lang-option"
+            :aria-pressed="a11yPrefs().highContrast ? 'true' : 'false'"
+            @click="toggleHighContrast()"
+          >
+            <i class="h-3.5 w-3.5 i-hugeicons-contrast-01" aria-hidden="true"></i>
+            <span>{{ t('tipami_features.a11y_high_contrast') }}</span>
+          </button>
+        </div>
+
         <div role="group" aria-label="{{ t('theme.label') }}" class="flex gap-1 items-center p-1 text-[12px] border rounded-full web-bg-paper web-border-line">
           <button
             type="button"
@@ -145,6 +175,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
 import { communityPath } from '../functions/activity'
 import { localePrefix } from '../functions/local-path'
 import { say } from '../functions/i18n'
+import { applyA11yPreferences, loadA11yPreferences } from '../functions/read-aloud'
 import { ACCOUNT_CHANGED, me } from '../functions/session'
 import type { ThemePreference } from '../functions/theme'
 import { applyThemePreference, readThemePreference } from '../functions/theme'
@@ -153,6 +184,27 @@ import { showToast } from '../functions/toast'
 const footerQuery = useSearchParams()
 const themeMode = state(readThemePreference())
 const footerSignedIn = state(false)
+const a11yPrefs = state(loadA11yPreferences())
+
+applyA11yPreferences(a11yPrefs())
+
+function toggleLargeText(): void {
+  const next = { ...a11yPrefs(), largeText: !a11yPrefs().largeText }
+  a11yPrefs.set(next)
+  applyA11yPreferences(next)
+  showToast(next.largeText
+    ? say('user_stories.footer_a11y_large_on', 'Larger text turned on')
+    : say('user_stories.footer_a11y_large_off', 'Standard text size restored'))
+}
+
+function toggleHighContrast(): void {
+  const next = { ...a11yPrefs(), highContrast: !a11yPrefs().highContrast }
+  a11yPrefs.set(next)
+  applyA11yPreferences(next)
+  showToast(next.highContrast
+    ? say('user_stories.footer_a11y_contrast_on', 'High contrast turned on')
+    : say('user_stories.footer_a11y_contrast_off', 'Standard contrast restored'))
+}
 
 async function syncFooterAccount() {
   const account = await me()

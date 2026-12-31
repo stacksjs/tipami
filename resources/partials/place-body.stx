@@ -108,6 +108,13 @@ function menuAnchor(name: string): string {
             <p class="mt-4 font-medium text-[14px] web-text-ink-soft">{{ vm.pauseMessage }}</p>
           @endif
 
+          @if (!vm.isPartner)
+            <p class="flex gap-2 items-start mt-4 px-3.5 py-2.5 text-[13.5px] rounded-xl web-bg-paper-sunken web-bordered-panel web-text-ink-soft" data-testid="place-info-only-notice">
+              <i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-information-circle" aria-hidden="true"></i>
+              <span>{{ t('user_stories.place_info_only_notice') }}</span>
+            </p>
+          @endif
+
           <div class="place-service-strip" role="group" aria-label="{{ t('discover.fulfilment_label') }}">
             <div class="place-service-segmented">
               <button type="button" class="place-service-seg-btn" :aria-pressed="placeMode() === 'delivery' ? 'true' : 'false'" :disabled="menuReady() && !menu().business.offersDelivery" @click="selectPlaceMode('delivery')">
@@ -126,7 +133,7 @@ function menuAnchor(name: string): string {
               @endif
             </div>
             <a href="#place-map" class="place-service-ride-btn">
-              <i class="h-4 w-4 i-hugeicons-car-01" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-maps-location-01" aria-hidden="true"></i>
               <span>{{ t('dine_out.ride') }}</span>
             </a>
           </div>
@@ -267,9 +274,11 @@ function menuAnchor(name: string): string {
                   This was a link to /order?business=<slug>, which rendered the
                   same menu a second time behind a query string. There is one
                   menu now and it is this one. --}}
-                <button :if="menuReady() && canStartGroup()" type="button" @click="openGroupStart()" class="pill" data-group-start>
-                  <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>{{ t('group_order.start') }}
-                </button>
+                @if (!vm.groupOrderingEnabled)
+                  <button :if="menuReady() && canStartGroup()" type="button" @click="openGroupStart()" class="pill" data-group-start>
+                    <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>{{ t('group_order.start') }}
+                  </button>
+                @endif
                 <button type="button"
                   :if="menuReady() && !menu().business.marketPaused"
                   @click="openCart()"
@@ -294,7 +303,7 @@ function menuAnchor(name: string): string {
                       <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('tipami_features.group_banner_body') }}</p>
                     </div>
                   </div>
-                  <button type="button" @click="openGroupStart()" class="shrink-0 storefront-cta-small">
+                  <button type="button" @click="openGroupStart()" class="shrink-0 storefront-cta-small" data-group-start>
                     {{ t('tipami_features.group_banner_cta') }}
                   </button>
                 </div>
@@ -973,6 +982,18 @@ function menuAnchor(name: string): string {
           <p :if="flow().step === 'addons' || flow().step === 'tip' || flow().step === 'review'" class="checkout-bar-title">{{ vm.name }}</p>
         </div>
 
+        <ol :if="!checkout().attemptPending && !group()?.split && cartCount() > 0" class="grid gap-1.5 grid-cols-3 mb-4 text-[12px]" aria-label="{{ t('checkout.title') }}" data-testid="checkout-step-progress">
+          <li class="px-2.5 py-1.5 font-semibold text-center rounded-full" :aria-current="flow().step === 'cart' || flow().step === 'addons' ? 'step' : undefined" :class="flow().step === 'cart' || flow().step === 'addons' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-sunken web-text-ink-soft'">
+            {{ t('user_stories.checkout_step_basket') }}
+          </li>
+          <li class="px-2.5 py-1.5 font-semibold text-center rounded-full" :aria-current="flow().step === 'checkout' || flow().step === 'tip' ? 'step' : undefined" :class="flow().step === 'checkout' || flow().step === 'tip' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-sunken web-text-ink-soft'">
+            {{ t('user_stories.checkout_step_details') }}
+          </li>
+          <li class="px-2.5 py-1.5 font-semibold text-center rounded-full" :aria-current="flow().step === 'review' ? 'step' : undefined" :class="flow().step === 'review' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-sunken web-text-ink-soft'">
+            {{ t('user_stories.checkout_step_confirm') }}
+          </li>
+        </ol>
+
         <a :if="group()?.split" :href="groupBillLink()" class="mt-4 storefront-cta">{{ t('group_order.bill') }}</a>
         <section :if="checkout().attemptPending" class="mt-2" aria-labelledby="order-recovery-heading" data-checkout-recovery>
           <h2 class="font-semibold text-[22px] tracking-[-0.02em]">{{ vm.name }}</h2>
@@ -1122,6 +1143,7 @@ function menuAnchor(name: string): string {
               </div>
             </div>
             <button type="button" @click="startCheckout()" :disabled="groupPending() || menu()?.business.marketPaused" class="w-full storefront-cta">{{ t('cart.go_to_checkout') }}</button>
+            <p class="text-[12px] text-center web-text-ink-soft" data-testid="checkout-no-charge-hint">{{ t('user_stories.checkout_no_charge_yet') }}</p>
           </div>
         </div>
 

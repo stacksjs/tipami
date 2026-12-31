@@ -144,6 +144,20 @@ const clientStrings = JSON.stringify({
             </div>
             <h1 class="storefront-heading">{{ t('partner.headline') }}</h1>
             <p class="mt-3 leading-relaxed text-[15px] web-text-ink-soft">{{ t('partner.intro') }}</p>
+            <ul class="flex flex-wrap gap-2 mt-5 text-[13px]" data-testid="partner-trust-strip">
+              <li class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium rounded-full web-bg-paper-raised web-bordered-panel">
+                <i class="h-4 w-4 i-hugeicons-checkmark-circle-02 web-text-mint-ink" aria-hidden="true"></i>
+                <span>{{ t('user_stories.partner_trust_commission') }}</span>
+              </li>
+              <li class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium rounded-full web-bg-paper-raised web-bordered-panel">
+                <i class="h-4 w-4 i-hugeicons-clock-01 web-text-action" aria-hidden="true"></i>
+                <span>{{ t('user_stories.partner_trust_free') }}</span>
+              </li>
+              <li class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium rounded-full web-bg-paper-raised web-bordered-panel">
+                <i class="h-4 w-4 i-hugeicons-money-bag-02 web-text-ink" aria-hidden="true"></i>
+                <span>{{ t('user_stories.partner_trust_payouts') }}</span>
+              </li>
+            </ul>
           </div>
           <div class="flex flex-wrap gap-2.5">
             <a href="#claim" class="storefront-cta">

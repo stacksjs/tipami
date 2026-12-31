@@ -69,8 +69,21 @@ defineClientPayload({ supportHref })
         </div>
 
         <div :if="!loading() && !code()" x-cloak class="mx-auto py-10 max-w-md" data-testid="tracking-enter-code">
+          <div :if="activeShortcut()" x-cloak class="mb-6 p-5 rounded-2xl web-bg-accent-soft web-bordered-panel" data-testid="tracking-active-shortcut">
+            <p class="font-semibold text-[12.5px] web-text-action">{{ t('user_stories.track_active_found_title') }}</p>
+            <p class="mt-1 font-semibold text-[19px] tracking-[-0.02em]">{{ activeShortcut()?.businessName }}</p>
+            <div class="mt-4">
+              <a :href="localPath('/track?code=' + encodeURIComponent(activeShortcut()?.trackingToken || ''))" class="storefront-cta storefront-cta-small">
+                <span>{{ t('user_stories.track_active_open_cta') }}</span>
+                <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+              </a>
+            </div>
+          </div>
           <h1 class="font-semibold text-[26px] tracking-[-0.02em]">{{ t('tracking.enter_code_title') }}</h1>
-          <p id="tracking-code-hint" class="mt-2 text-[15px] web-text-ink-soft">{{ t('tracking.enter_code_hint') }}</p>
+          <p id="tracking-code-hint" class="mt-2 text-[15px] web-text-ink-soft">
+            <span :if="activeShortcut()">{{ t('user_stories.track_or_enter_code') }}</span>
+            <span :if="!activeShortcut()">{{ t('tracking.enter_code_hint') }}</span>
+          </p>
           <form class="mt-5" @submit.prevent="trackEntered()">
             <label class="block text-[13px]" for="tracking-code">{{ t('tracking.enter_code_label') }}
               <input id="tracking-code" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tracking-code-hint" :value="entered()" @input="entered.set($event.target.value)" class="mt-1 checkout-input">
@@ -362,7 +375,7 @@ defineClientPayload({ supportHref })
       import { finishOrderActivity, orderActivity, orderActivityEnd, syncOrderActivity } from '../lib/order-activity'
       import { copyBrowserLink } from '../functions/browser-actions'
       import { localPath } from '../functions/local-path'
-      import { orderProgress } from '../../app/Shared/order-progress'
+      import { LIVE_STATUSES, orderProgress } from '../../app/Shared/order-progress'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'
       import { trackingCodeFrom } from '../lib/tracking-code'
@@ -779,10 +792,26 @@ defineClientPayload({ supportHref })
       }
 
       const entered = state('')
+      const activeShortcut = state<{ businessName: string, trackingToken: string } | null>(null)
       function trackEntered() {
         const typed = trackingCodeFrom(entered())
         if (typed)
           navigate(localPath(`/track?code=${encodeURIComponent(typed)}`), { reload: true })
+      }
+
+      async function detectActiveOrder() {
+        try {
+          const res = await apiGet('/api/orders/mine', 'no-store', trackingRequest.signal)
+          if (!res.ok || trackingRequest.signal.aborted)
+            return
+          const body = await res.json().catch(() => null)
+          const rows = Array.isArray(body?.data) ? body.data : []
+          const live = rows.find((row: { status?: string, trackingToken?: string, businessName?: string }) =>
+            row?.status && LIVE_STATUSES.includes(row.status) && row.trackingToken)
+          if (live && !trackingRequest.signal.aborted)
+            activeShortcut.set({ businessName: live.businessName || '', trackingToken: live.trackingToken })
+        }
+        catch {}
       }
 
       const query = new URLSearchParams(useRoute().query)
@@ -792,8 +821,10 @@ defineClientPayload({ supportHref })
       code.set(found)
       if (found)
         refreshTracking()
-      else
+      else {
         loading.set(false)
+        void detectActiveOrder()
+      }
     </script>
     @include('footer')
   </body>

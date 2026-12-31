@@ -75,7 +75,7 @@ function groupHint(group: MenuGroup): string {
     return t(group.min ? 'native.basket.required' : 'native.basket.optional')
   const picked = modifierGroupProgress(group, choices()[group.id]).selectedCount
   const hint = group.min > 1
-    ? t('dish_drawer.choose_required_prefix') + ' ' + group.min + (group.min === group.max ? '' : '–' + group.max)
+    ? t('dish_drawer.choose_required_prefix') + ' ' + group.min + (group.min === group.max ? '' : '-' + group.max)
     : t('dish_drawer.choose_up_to') + ' ' + group.max
   return hint + (picked > 0 ? ' · ' + picked + '/' + group.max : '')
 }

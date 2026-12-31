@@ -17,7 +17,16 @@ const errPrefix = localePrefixFor(currentLocale())
         {{ t('studio.not_found_body') }}
       </p>
 
-      <div class="flex flex-wrap gap-3 items-center justify-center mt-8">
+      <form action="{{ errPrefix }}/discover" method="get" role="search" class="flex gap-2 items-center mt-6 mx-auto px-3.5 py-2 max-w-md rounded-full web-bg-paper-raised web-bordered-panel web-shadow-rest" data-testid="not-found-search">
+        <i class="shrink-0 h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
+        <label class="flex-1 min-w-0">
+          <span class="sr-only">{{ t('search.label') }}</span>
+          <input type="search" name="q" autocomplete="off" placeholder="{{ t('user_stories.not_found_search_placeholder') }}" class="min-h-10 w-full text-[15px] bg-transparent outline-none">
+        </label>
+        <button type="submit" class="shrink-0 storefront-cta storefront-cta-small">{{ t('search.submit') }}</button>
+      </form>
+
+      <div class="flex flex-wrap gap-3 items-center justify-center mt-6">
         <a href="{{ errPrefix }}/discover" class="storefront-cta">
           <i class="h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
           <span>{{ t('studio.browse_discover') }}</span>

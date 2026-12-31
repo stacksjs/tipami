@@ -53,6 +53,8 @@ const rescueHref = `${discoverHref}&rescue=1`
 const communityHref = `${homePathPrefix}/community?region=${regionSlug}`
 const sharesHref = `${homePathPrefix}/shares`
 const trackHref = `${homePathPrefix}/track`
+const ordersHref = `${homePathPrefix}/orders`
+const accountHref = `${homePathPrefix}/account`
 </script>
 
 <section class="home-hero" aria-label="{{ t('home.title') }}">
@@ -66,10 +68,22 @@ const trackHref = `${homePathPrefix}/track`
   {{-- Column 1: Pitch + Live Search Pane --}}
   <div class="home-hero-pitch">
     <div class="hero-top-bar">
-      <p class="hero-live-pill">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span>{{ localCount }}</span>
-      </p>
+      <div class="hero-top-row">
+        <p class="hero-live-pill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>{{ localCount }}</span>
+        </p>
+        <div class="hero-quick-nav" data-testid="hero-quick-nav">
+          <a href="{{ ordersHref }}" class="hero-quick-link">
+            <i class="h-3.5 w-3.5 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
+            <span>{{ t('nav.orders') }}</span>
+          </a>
+          <a href="{{ accountHref }}" class="hero-quick-link">
+            <i class="h-3.5 w-3.5 i-hugeicons-user-circle" aria-hidden="true"></i>
+            <span>{{ t('nav.account') }}</span>
+          </a>
+        </div>
+      </div>
       <nav class="hero-region-bar" aria-label="{{ t('region.label') }}">
         @foreach (regionLinks as entry)
           <a href="{{ entry.href }}" class="hero-region-pill" aria-current="{{ entry.current }}">{{ entry.name }}</a>
@@ -84,18 +98,6 @@ const trackHref = `${homePathPrefix}/track`
         <span>{{ t('home.title') }}</span>
         <span class="hero-h1-muted">{{ t('home.hero_subline') }}</span>
       </h1>
-
-      <div class="hero-cta-row">
-        <a href="{{ discoverHref }}" class="storefront-cta">
-          {{ t('home.hero_explore') }}
-          <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
-        </a>
-        <a href="{{ openHref }}" class="storefront-secondary">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span class="tabular-nums">{{ openCount }}</span>
-          <span>{{ t('search.open_now') }}</span>
-        </a>
-      </div>
 
       <form action="{{ discoverPath }}" method="get" role="search" class="home-search">
         <div class="home-console">
@@ -147,13 +149,16 @@ const trackHref = `${homePathPrefix}/track`
         </div>
       </form>
 
-      <div class="home-cravings">
-        <a href="{{ discoverHref }}&amp;q=tacos" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-taco-01" aria-hidden="true"></i>{{ t('storefront_refresh.tacos') }}</a>
-        <a href="{{ discoverHref }}&amp;q=ramen" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-noodles" aria-hidden="true"></i>{{ t('storefront_refresh.ramen') }}</a>
-        <a href="{{ discoverHref }}&amp;q=pizza" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-pizza-01" aria-hidden="true"></i>{{ t('storefront_refresh.pizza') }}</a>
-        <a href="{{ discoverHref }}&amp;q=coffee" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-coffee-01" aria-hidden="true"></i>{{ t('storefront_refresh.coffee') }}</a>
-        <a href="{{ discoverHref }}&amp;q=bakery" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-croissant" aria-hidden="true"></i>{{ t('storefront_refresh.bakery') }}</a>
-        <a href="{{ discoverHref }}&amp;dietary=vegan" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-vegetarian-food" aria-hidden="true"></i>{{ t('storefront_refresh.vegan') }}</a>
+      <div class="hero-cta-row">
+        <a href="{{ openHref }}" class="storefront-secondary">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="tabular-nums">{{ openCount }}</span>
+          <span>{{ t('search.open_now') }}</span>
+        </a>
+        <a href="{{ discoverHref }}" class="storefront-secondary">
+          <span>{{ t('home.hero_explore') }}</span>
+          <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+        </a>
       </div>
 
       <div class="hero-platforms">
@@ -283,21 +288,26 @@ const trackHref = `${homePathPrefix}/track`
       </div>
     </div>
 
-    <nav class="hero-dock" aria-label="{{ t('nav.primary') }}">
+    <nav class="hero-dock" aria-label="{{ t('nav.primary') }}" data-testid="hero-labeled-dock">
       <a href="{{ discoverHref }}" aria-label="{{ t('nav.discover') }}">
-        <img src="/images/logos/tipami.svg" alt="" width="24" height="24" class="hero-dock-mark">
+        <img src="/images/logos/tipami.svg" alt="" width="20" height="20" class="hero-dock-mark">
+        <span>{{ t('user_stories.hero_dock_browse') }}</span>
       </a>
       <a href="{{ rescueHref }}" aria-label="{{ t('tipami_features.rescue_tab') }}">
         <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
+        <span>{{ t('user_stories.hero_dock_deals') }}</span>
       </a>
       <a href="{{ communityHref }}" aria-label="{{ t('nav.community') }}">
         <i class="h-4 w-4 i-hugeicons-user-group" aria-hidden="true"></i>
+        <span>{{ t('user_stories.hero_dock_community') }}</span>
       </a>
       <a href="{{ sharesHref }}" aria-label="{{ t('nav.farms') }}">
         <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
+        <span>{{ t('user_stories.hero_dock_farms') }}</span>
       </a>
       <a href="{{ trackHref }}" aria-label="{{ t('tracking.track_order') }}">
         <i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
+        <span>{{ t('user_stories.hero_dock_track') }}</span>
       </a>
     </nav>
   </div>

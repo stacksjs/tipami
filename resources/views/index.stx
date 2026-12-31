@@ -294,29 +294,7 @@ function typeIcon(type: string) {
         />
       </div>
 
-      @if (categories.length > 0)
-        <section class="bento-pane home-section" aria-labelledby="home-categories">
-          <div class="mb-6 inline-lead-group">
-            <h2 id="home-categories">{{ t('home.browse_lead') }} {{ t('home.browse_rest') }}.</h2>
-            <p class="inline-lead-muted"> {{ t('home.bento_categories_muted') }}</p>
-          </div>
-          <ul class="home-categories">
-            @foreach (categories as category)
-              <li>
-                <a href="{{ discoverHref }}&amp;type={{ category.type }}" class="home-category" data-type="{{ category.type }}">
-                  <span class="home-category-icon"><i class="w-6 h-6 i-hugeicons-{{ category.icon }}" aria-hidden="true"></i></span>
-                  <span class="home-category-text">
-                    <span>{{ category.label }}</span>
-                    <span class="tabular-nums home-category-count">{{ category.count }}</span>
-                  </span>
-                </a>
-              </li>
-            @endforeach
-          </ul>
-        </section>
-      @endif
-
-      {{-- Band 3: Tabbed "Tonight in {Region}" discovery pane --}}
+      {{-- Band 3: Tabbed "Tonight in {Region}" discovery pane placed FIRST so hungry visitors see live food immediately. --}}
       <section class="bento-pane home-section" aria-labelledby="home-tonight">
         <div class="home-section-heading">
           <div class="inline-lead-group">
@@ -485,21 +463,43 @@ function typeIcon(type: string) {
         @endif
       </section>
 
+      @if (categories.length > 0)
+        <section class="bento-pane bento-pane-tinted home-section" aria-labelledby="home-categories">
+          <div class="mb-6 inline-lead-group">
+            <h2 id="home-categories">{{ t('home.browse_lead') }} {{ t('home.browse_rest') }}.</h2>
+            <p class="inline-lead-muted"> {{ t('home.bento_categories_muted') }}</p>
+          </div>
+          <ul class="home-categories">
+            @foreach (categories as category)
+              <li>
+                <a href="{{ discoverHref }}&amp;type={{ category.type }}" class="home-category" data-type="{{ category.type }}">
+                  <span class="home-category-icon"><i class="w-6 h-6 i-hugeicons-{{ category.icon }}" aria-hidden="true"></i></span>
+                  <span class="home-category-text">
+                    <span>{{ category.label }}</span>
+                    <span class="tabular-nums home-category-count">{{ category.count }}</span>
+                  </span>
+                </a>
+              </li>
+            @endforeach
+          </ul>
+        </section>
+      @endif
+
       {{-- Band 4: Dine Out Discovery --}}
-      <div id="dine-out-showcase" class="scroll-mt-20 bento-pane bento-pane-tinted">
+      <div id="dine-out-showcase" class="scroll-mt-20 bento-pane">
         <DineOutDiscovery regionSlug="{{ region.slug }}" />
       </div>
 
-      {{-- Band 5: The Fairness Story right after browsing, so visitors grasp why Tipami exists. --}}
+      {{-- Band 5: How it works + Fair Receipt math right after browsing, so first-time visitors see how simple and fair ordering is. --}}
+      <div class="bento-pane bento-pane-tinted">
+        <HomeHowItWorks orderBody="{{ howOrderBody }}" />
+      </div>
+
       @if (receipt)
         <div class="bento-pane">
           <HomeFairReceipt :receipt="receipt" marketLabel="{{ receiptMarketLabel }}" scenario="{{ receiptScenario }}" homePathPrefix="{{ homePathPrefix }}" />
         </div>
       @endif
-
-      <div class="bento-pane bento-pane-tinted">
-        <HomeHowItWorks orderBody="{{ howOrderBody }}" />
-      </div>
 
       {{-- Band 6: Your neighborhood table (live social activity + tasters + curated food crawls). --}}
       <section class="bento-pane home-section" aria-labelledby="home-activity">

@@ -153,6 +153,8 @@ const discoverClientStrings = JSON.stringify({
   'tipami_features.matches_my_profile': t('tipami_features.matches_my_profile'),
   'discover.load_more': t('discover.load_more'),
   'discover.loading': t('discover.loading'),
+  'user_stories.discover_show_map': t('user_stories.discover_show_map'),
+  'user_stories.discover_hide_map': t('user_stories.discover_hide_map'),
 })
 </script>
 
@@ -193,6 +195,7 @@ const discoverClientStrings = JSON.stringify({
           <h1 class="storefront-heading">{{ regionHeadingLead }}<span>{{ regionHeadingRegion }}</span>{{ regionHeadingTail }}</h1>
           <div class="flex flex-wrap gap-1.5 items-center discover-markets">
             <LocationPicker currentCity="{{ region.name }}" currentCountry="{{ region.countryCode }}" targetPath="/discover" />
+            <span class="hidden sm:inline ml-1 text-[12px] web-text-ink-soft">{{ t('user_stories.discover_quick_cities') }}:</span>
             <span class="sr-only">{{ t('region.label') }}</span>
             @foreach (regionOptions as option)
               <a href="{{ option.href }}" class="market-link" aria-current="{{ option.current }}">{{ option.label }}</a>
@@ -269,9 +272,9 @@ const discoverClientStrings = JSON.stringify({
               {{ t('discover.filters') }}
               <span :if="filterCount()" class="filter-count">{{ filterCount() }}</span>
             </button>
-            <button type="button" class="pill" aria-controls="discover-map-panel" :aria-pressed="mapView() ? 'true' : 'false'" @click="toggleMap()">
+            <button type="button" class="pill" aria-controls="discover-map-panel" :aria-pressed="mapView() ? 'true' : 'false'" @click="toggleMap()" data-testid="discover-map-toggle">
               <i class="h-4 w-4 i-hugeicons-maps-location-01" aria-hidden="true"></i>
-              {{ t('discover.map_lead') }}
+              <span :text="mapView() ? say('user_stories.discover_hide_map', 'Hide map') : say('user_stories.discover_show_map', 'Show map')">{{ t('user_stories.discover_show_map') }}</span>
             </button>
           </div>
         </div>
@@ -500,6 +503,9 @@ const discoverClientStrings = JSON.stringify({
                       <span :if="card.offersDelivery"><i class="i-hugeicons-bicycle-01" aria-hidden="true"></i><span :if="card.deliveryFee">{{ card.deliveryFee }}</span><span :if="!card.deliveryFee">{{ t('order.delivery') }}</span></span>
                       <span :if="card.offersPickup">{{ t('order.pickup') }}</span>
                       <span :if="card.offersDineIn">{{ t('order.dine_in') }}</span>
+                    </div>
+                    <div :if="!card.acceptsOrders && !card.ordersPaused" class="listing-service meta-row" data-testid="discover-info-only">
+                      <span><i class="h-3.5 w-3.5 i-hugeicons-information-circle" aria-hidden="true"></i>{{ t('user_stories.discover_info_only') }}</span>
                     </div>
                     <div :if="card.hasActivePromo || card.localsRecommended || card.activeSurplusCount > 0 || matchesTaste(card)" class="flex flex-wrap gap-1.5 mt-2">
                       <span :if="card.hasActivePromo" class="inline-flex gap-1 items-center px-2 py-0.5 font-semibold text-[11.5px] rounded-full web-bg-mint-soft web-text-mint-ink">

@@ -5,7 +5,7 @@
       <p class="font-bold text-[17px] tracking-[-0.02em]">{{ group.name }}</p>
       <p class="mt-0.5 text-[13px] web-text-ink-soft">
         <span :if="group.max > 1">
-          <span :if="group.min > 1">{{ t('dish_drawer.choose_required_prefix') }} {{ group.min }}<span :if="group.min !== group.max">–{{ group.max }}</span></span>
+          <span :if="group.min > 1">{{ t('dish_drawer.choose_required_prefix') }} {{ group.min }}<span :if="group.min !== group.max">-{{ group.max }}</span></span>
           <span :if="group.min <= 1">{{ t('dish_drawer.choose_up_to') }} {{ group.max }}</span>
           <span :if="groupProgress(group).selectedCount > 0"> · {{ groupProgress(group).selectedCount }}/{{ group.max }}</span>
         </span>

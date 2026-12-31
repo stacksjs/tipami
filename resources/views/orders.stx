@@ -79,9 +79,6 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           {{ t('orders.lede') }}
         </p>
 
-        <BuyerLoyaltyStrip />
-        <BuyerReferrals />
-
         <div :if="loading()" x-no-cloak class="mt-8">
           <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
         </div>
@@ -312,6 +309,12 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
             {{ t('purchase_history.older') }}
           </button>
         </div>
+
+        <section class="mt-10 pt-8 border-t web-border-line" aria-labelledby="orders-rewards-heading" data-testid="orders-rewards-section">
+          <h2 id="orders-rewards-heading" class="font-semibold text-[18px] tracking-[-0.02em]">{{ t('user_stories.orders_rewards_heading') }}</h2>
+          <BuyerLoyaltyStrip />
+          <BuyerReferrals />
+        </section>
       </div>
 
       <Drawer title="{{ paymentDrawerTitle }}" :open="paymentOpen()" @close="closePayment()" size="xl" panelStyle="background: var(--paper-raised); color: var(--ink)" backdropClass="bg-black/40">

@@ -15,6 +15,7 @@ import { foodPreferenceMessages } from '../../app/Shared/food-preferences'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { LOCATION_COOKIE, resolveRegion } from '../../app/Actions/Business/regions'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -100,6 +101,7 @@ const clientStrings = JSON.stringify({
 const pageTitle = t('meta.account_title')
 const pageDescription = t('meta.account_description')
 const canonicalPath = '/account'
+const accountPrefix = localePrefixFor(currentLocale())
 // The Co-op Pass is sold in the currency of the reader's region.
 const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE)).currency
 </script>
@@ -135,6 +137,27 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
 
           <h1 class="font-semibold text-[clamp(1.9rem,4vw,2.5rem)] tracking-[-0.03em]">{{ user().name || say('account.title', 'Your account') }}</h1>
           <p class="mt-2 text-[15px] web-text-ink-soft">{{ user().email }}</p>
+
+          <nav class="mt-6" aria-label="{{ t('user_stories.account_quick_links_title') }}" data-testid="account-quick-links">
+            <div class="flex flex-wrap gap-2">
+              <a href="{{ accountPrefix }}/discover" class="storefront-cta storefront-cta-small">
+                <i class="h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
+                <span>{{ t('user_stories.account_quick_browse') }}</span>
+              </a>
+              <a href="{{ accountPrefix }}/orders" class="pill">
+                <i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
+                <span>{{ t('user_stories.account_quick_orders') }}</span>
+              </a>
+              <a href="{{ accountPrefix }}/saved" class="pill">
+                <i class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></i>
+                <span>{{ t('user_stories.account_quick_saved') }}</span>
+              </a>
+              <a href="{{ accountPrefix }}/track" class="pill">
+                <i class="h-4 w-4 i-hugeicons-navigation-03" aria-hidden="true"></i>
+                <span>{{ t('user_stories.account_quick_track') }}</span>
+              </a>
+            </div>
+          </nav>
 
           <div :if="showOnboarding()" x-cloak>
             @include('account-onboarding')
@@ -268,6 +291,14 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
               </div>
             </div>
 
+            <div :if="!redirectPrompt()" class="flex gap-2.5 items-start mt-4 px-3.5 py-3 text-[13.5px] rounded-xl web-bg-paper-sunken web-bordered-panel" data-testid="account-guest-reassure">
+              <i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-checkmark-circle-02 web-text-mint-ink" aria-hidden="true"></i>
+              <div class="min-w-0">
+                <p class="font-semibold web-text-ink">{{ t('user_stories.account_guest_reassure_title') }}</p>
+                <p class="mt-0.5 leading-snug text-[13px] web-text-ink-soft">{{ t('user_stories.account_guest_reassure_body') }}</p>
+              </div>
+            </div>
+
             <div
               :if="redirectPrompt()"
               x-cloak
@@ -362,6 +393,10 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
                   maxlength="200"
                   class="account-input"
                 >
+                <p :if="mode() === 'register'" class="flex gap-1.5 items-center mt-2 text-[12.5px]" :class="password().length >= 8 ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'" data-testid="account-register-pw-hint">
+                  <i class="h-3.5 w-3.5" :class="password().length >= 8 ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'" aria-hidden="true"></i>
+                  <span>{{ t('user_stories.password_check_length') }}</span>
+                </p>
                 <p :if="mode() === 'login'" class="mt-1 text-right">
                   <StxLink to="/forgot-password" class="inline-flex items-center min-h-11 text-[13px] underline underline-offset-4 storefront-link">{{ t('password_reset.forgot_link') }}</StxLink>
                 </p>
