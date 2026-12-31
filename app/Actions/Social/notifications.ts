@@ -26,6 +26,7 @@ export interface SocialNotification {
     name: string
     initials: string
     hue: number
+    avatar: string
     handle: string | null
   }
   placeSlug: string | null

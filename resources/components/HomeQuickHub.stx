@@ -39,7 +39,7 @@ export const passOnSale = (await membershipOffer('usd')) !== null
 
   <nav class="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="{{ t('discover.fulfilment_label') }}">
     <a href="{{ discoverHref }}&amp;fulfilment=delivery" class="flex gap-3 items-center px-3.5 py-3 min-h-[3.5rem] rounded-2xl hover:opacity-90 transition-colors web-bg-paper-raised web-bordered-panel web-shadow-rest" data-active="true">
-      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-accent-soft web-text-action">
+      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl quick-mode-icon" data-mode="delivery">
         <i class="h-5 w-5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
       </span>
       <span class="min-w-0">
@@ -48,7 +48,7 @@ export const passOnSale = (await membershipOffer('usd')) !== null
       </span>
     </a>
     <a href="{{ discoverHref }}&amp;fulfilment=pickup&amp;map=1" class="flex gap-3 items-center px-3.5 py-3 min-h-[3.5rem] rounded-2xl hover:opacity-90 transition-colors web-bg-paper-raised web-bordered-panel">
-      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-sunken web-text-ink">
+      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl quick-mode-icon" data-mode="pickup">
         <i class="h-5 w-5 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
       </span>
       <span class="min-w-0">
@@ -57,7 +57,7 @@ export const passOnSale = (await membershipOffer('usd')) !== null
       </span>
     </a>
     <a href="#dine-out-showcase" class="flex gap-3 items-center px-3.5 py-3 min-h-[3.5rem] rounded-2xl hover:opacity-90 transition-colors web-bg-paper-raised web-bordered-panel">
-      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-sunken web-text-ink">
+      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl quick-mode-icon" data-mode="dineout">
         <i class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
       </span>
       <span class="min-w-0">
@@ -66,7 +66,7 @@ export const passOnSale = (await membershipOffer('usd')) !== null
       </span>
     </a>
     <a href="{{ homePathPrefix }}/shares" class="flex gap-3 items-center px-3.5 py-3 min-h-[3.5rem] rounded-2xl hover:opacity-90 transition-colors web-bg-paper-raised web-bordered-panel">
-      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-sunken web-text-field">
+      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl quick-mode-icon" data-mode="farms">
         <i class="h-5 w-5 i-hugeicons-plant-01" aria-hidden="true"></i>
       </span>
       <span class="min-w-0">
@@ -75,7 +75,7 @@ export const passOnSale = (await membershipOffer('usd')) !== null
       </span>
     </a>
     <a href="{{ homePathPrefix }}/home-kitchens" class="flex col-span-2 gap-3 items-center sm:col-span-1 px-3.5 py-3 min-h-[3.5rem] rounded-2xl hover:opacity-90 transition-colors web-bg-paper-raised web-bordered-panel">
-      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-sunken web-text-ink">
+      <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl quick-mode-icon" data-mode="kitchens">
         <i class="h-5 w-5 i-hugeicons-pot-01" aria-hidden="true"></i>
       </span>
       <span class="min-w-0">

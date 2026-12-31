@@ -1,7 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { response } from '@stacksjs/router'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
-import { toSvg } from 'ts-qr-codes'
+import { tipamiQrSvg } from '../../Shared/tipami-qr'
 import type { DineShareCloseMode } from '../../Validators/DineShareCloseMode'
 import { menuAvailabilityEditor, saveMenuAvailability } from './menu-availability'
 import { requestDineRefund, restaurantDinePayments } from '../Dine/refunds'
@@ -215,7 +215,7 @@ export async function getManageReviewCode(request: RouteRequest<'/manage/{slug}/
     return response.json({ message: t('review_code.missing') }, 404)
 
   const url = new URL(reviewPathFor(slug), storefrontOrigin()).href
-  const svg = toSvg(url, { size: 224, margin: 4 })
+  const svg = tipamiQrSvg(url, { size: 224, margin: 3 })
   return Response.json({ data: { name: business.name, url, svg } }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 

@@ -30,6 +30,7 @@ export interface FeaturedTaster {
   name: string
   initials: string
   hue: number
+  avatar: string
   city: string
   bio: string
   counts: { reviews: number, photos: number, lists: number, followers: number }
@@ -46,6 +47,7 @@ export interface FollowedPlaceProof {
     handle: string | null
     initials: string
     hue: number
+    avatar: string
     rating: number | null
     listTitle: string | null
   }>
@@ -93,6 +95,7 @@ export interface FeaturedCuratedList {
     handle: string | null
     initials: string
     hue: number
+    avatar: string
   }
   previewPlaces: FeaturedListPlace[]
 }

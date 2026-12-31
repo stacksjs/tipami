@@ -41,7 +41,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
     role="dialog"
     aria-label="{{ t('location.pick_city') }}"
   >
-    <div class="flex gap-2 items-center px-3 py-2 rounded-xl web-bg-paper-sunken web-bordered-panel">
+    <div class="flex gap-2 items-center px-3 py-2 rounded-xl focus-within:border-[var(--action)] focus-within:ring-[color-mix(in_srgb,var(--action)_20%,transparent)] focus-within:ring-2 transition-shadow location-picker-search web-bg-paper-sunken web-bordered-panel">
       <i class="flex-none h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
       <input
         ref="citySearch"
@@ -51,7 +51,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
         placeholder="{{ t('location.search_placeholder') }}"
         aria-label="{{ t('location.search_placeholder') }}"
         autocomplete="off"
-        class="flex-1 min-w-0 text-[13.5px] bg-transparent rounded focus-visible:outline-2 focus-visible:outline-offset-2"
+        class="flex-1 min-w-0 text-[13.5px] bg-transparent outline-none"
       >
     </div>
 
@@ -75,7 +75,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
         :for="item in options()"
         :key="item.slug + '-' + item.countryCode + '-' + item.latitude"
         type="button"
-        class="flex gap-2.5 items-center justify-between px-3 py-2 min-h-11 w-full text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer web-bg-paper"
+        class="flex gap-2.5 items-center justify-between px-3 py-2 min-h-11 w-full text-left hover:bg-[var(--paper-sunken)] rounded-xl transition-colors cursor-pointer web-bg-paper"
         :disabled="choosing()"
         @click="choose(item)"
       >

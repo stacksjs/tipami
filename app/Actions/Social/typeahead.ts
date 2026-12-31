@@ -15,7 +15,7 @@ export interface TypeaheadResult {
   places: Array<{ slug: string, name: string, cuisine: string, city: string, ratingAverage: number, icon: string }>
   dishes: Array<{ name: string, businessSlug: string, businessName: string, priceCents: number, currency: string, availableAtMenuTime: boolean }>
   lists: Array<{ slug: string, title: string, city: string, itemCount: number }>
-  tasters: Array<{ handle: string, name: string, city: string, initials: string, hue: number }>
+  tasters: Array<{ handle: string, name: string, city: string, initials: string, hue: number, avatar: string }>
 }
 
 export async function globalTypeahead(

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { toSvg } from 'ts-qr-codes'
+import { tipamiQrSvg } from '../../app/Shared/tipami-qr'
 import { appDownloadUrl, appDownloadVariables } from '../../config/downloads'
 
 const site = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247')
@@ -65,7 +65,7 @@ try {
     assert.deepEqual(state.cards, expected.map(entry => ({ ...entry, unavailable: entry.url === null })))
     assert.deepEqual(state.recommendations, available ? [platform] : [])
     assert.ok(state.qrStacks, 'The QR instructions sit below the code at 320 pixels')
-    const qrPaths = [...toSvg(qrOrigin + homePath, { size: 148, margin: 2 }).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(match => match[1])
+    const qrPaths = [...tipamiQrSvg(qrOrigin + homePath, { size: 152, margin: 2 }).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(match => match[1])
     assert.ok(qrPaths.length > 0)
     assert.deepEqual(state.qrPaths, qrPaths, `The QR code opens the canonical ${locale} download section`)
   }

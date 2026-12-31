@@ -1,6 +1,6 @@
 import { deserializeCursor, toCursorPaginator } from '@stacksjs/pagination'
 import { response } from '@stacksjs/router'
-import { toSvg } from 'ts-qr-codes'
+import { tipamiQrSvg } from '../../Shared/tipami-qr'
 import { normalizePlacementKey } from './placement-attempt'
 import { readCheckoutAttempt } from './checkout-attempt'
 import type { PlacedOrder } from './place'
@@ -396,7 +396,7 @@ export async function getOrdersTrackReviewCode(request: any) {
     return response.json({ message: t('order_errors.review_code_missing') }, 404)
 
   const link = new URL(order.reviewPath, storefrontOrigin())
-  const svg = toSvg(link.href, { size: 176, margin: 2 })
+  const svg = tipamiQrSvg(link.href, { size: 176, margin: 2 })
 
   return new Response(svg, {
     headers: {

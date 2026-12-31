@@ -246,7 +246,8 @@ void load()
         <article :for="taster in tasters()" :key="taster.handle" class="taster-card">
           <div class="taster-card-top">
             <a :href="personPath(taster.handle)" class="person-mark" :data-hue="taster.hue" tabindex="-1" aria-hidden="true">
-              {{ taster.initials }}
+              <img :if="taster.avatar" :src="taster.avatar" alt="" width="44" height="44" loading="lazy" decoding="async" class="person-mark-img">
+              <span :if="!taster.avatar">{{ taster.initials }}</span>
             </a>
             <div class="flex-1 min-w-0">
               <a :href="personPath(taster.handle)" class="taster-name">{{ taster.name }}</a>
@@ -315,7 +316,10 @@ void load()
             <h3>{{ list.title }}</h3>
             <p :if="list.description" class="social-list-desc">{{ list.description }}</p>
             <div class="social-list-author">
-              <span class="person-mark person-mark-small" :data-hue="list.author.hue" aria-hidden="true">{{ list.author.initials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="list.author.hue" aria-hidden="true">
+                <img :if="list.author.avatar" :src="list.author.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+                <span :if="!list.author.avatar">{{ list.author.initials }}</span>
+              </span>
               <span>{{ listByline(list.author.name) }}</span>
             </div>
           </div>

@@ -211,7 +211,10 @@ const chromeStrings = JSON.stringify({
           <div :if="typeahead().tasters.length > 0" role="group" aria-label="{{ t('header_tools.typeahead_tasters') }}" class="header-typeahead-group">
             <p class="header-typeahead-label" aria-hidden="true">{{ t('header_tools.typeahead_tasters') }}</p>
             <a :for="person in typeahead().tasters" :key="person.handle" :href="personPath(person.handle)" class="header-typeahead-row" role="option" tabindex="-1" :id="optionId('taster:' + person.handle)" :aria-selected="isRowActive('taster:' + person.handle) ? 'true' : 'false'" :data-active="isRowActive('taster:' + person.handle) ? 'true' : 'false'" @click="searchOpen.set(false)">
-              <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">{{ person.initials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">
+                <img :if="person.avatar" :src="person.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+                <span :if="!person.avatar">{{ person.initials }}</span>
+              </span>
               <span class="flex-1 font-medium truncate">{{ person.name }}</span>
               <span class="text-[12px] web-text-ink-soft">{{ person.city }}</span>
             </a>
@@ -297,7 +300,10 @@ const chromeStrings = JSON.stringify({
           <ul :if="notificationRows().length > 0" class="mt-1 divide-y web-border-line">
             <li :for="note in notificationRows()" :key="note.id" class="py-2.5 text-[13px]" :class="note.unread ? 'font-medium' : ''">
               <a :href="note.href" class="flex gap-2.5 items-start hover:opacity-80" @click="notifOpen.set(false)">
-                <span class="flex-none person-mark person-mark-small" :data-hue="note.hue" aria-hidden="true">{{ note.initials }}</span>
+                <span class="flex-none person-mark person-mark-small" :data-hue="note.hue" aria-hidden="true">
+                  <img :if="note.avatar" :src="note.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+                  <span :if="!note.avatar">{{ note.initials }}</span>
+                </span>
                 <span class="flex-1 min-w-0 leading-snug">
                   <strong>{{ note.actorName }}</strong> {{ note.text }}
                   <span class="block mt-0.5 text-[11.5px] web-text-ink-soft">{{ note.when }}</span>
@@ -373,7 +379,10 @@ const chromeStrings = JSON.stringify({
           <div :if="typeahead().tasters.length > 0">
             <p class="header-typeahead-label">{{ t('header_tools.typeahead_tasters') }}</p>
             <a :for="person in typeahead().tasters" :key="person.handle" :href="personPath(person.handle)" class="header-typeahead-row" @click="mobileSearchOpen.set(false)">
-              <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">{{ person.initials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">
+                <img :if="person.avatar" :src="person.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+                <span :if="!person.avatar">{{ person.initials }}</span>
+              </span>
               <span class="flex-1 font-medium truncate">{{ person.name }}</span>
               <span class="text-[12px] web-text-ink-soft">{{ person.city }}</span>
             </a>

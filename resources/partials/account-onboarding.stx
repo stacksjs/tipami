@@ -61,7 +61,10 @@
         class="flex gap-3 items-center justify-between p-3 rounded-xl web-bg-paper-raised web-bordered-panel"
       >
         <div class="flex gap-3 items-center min-w-0">
-          <span class="flex-none person-mark person-mark-small" :data-hue="taster.hue" aria-hidden="true">{{ taster.initials }}</span>
+          <span class="flex-none person-mark person-mark-small" :data-hue="taster.hue" aria-hidden="true">
+            <img :if="taster.avatar" :src="taster.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+            <span :if="!taster.avatar">{{ taster.initials }}</span>
+          </span>
           <div class="min-w-0">
             <p class="font-semibold text-[14px] truncate">{{ taster.name }}</p>
             <p :if="taster.city" class="text-[12px] truncate web-text-ink-soft">{{ taster.city }}</p>

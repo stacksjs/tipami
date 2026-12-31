@@ -58,6 +58,7 @@ export interface CuratedListView {
   authorHandle: string | null
   authorInitials: string
   authorHue: number
+  authorAvatar: string
   isMine: boolean
   items: CuratedListItemView[]
 }
@@ -156,7 +157,7 @@ export async function createCuratedList(
       authorHandle: handles.get(userId) ?? null,
       ...(() => {
         const mark = personMark(authorName)
-        return { authorInitials: mark.initials, authorHue: mark.hue }
+        return { authorInitials: mark.initials, authorHue: mark.hue, authorAvatar: mark.avatar }
       })(),
       isMine: true,
       items: [],
@@ -370,6 +371,7 @@ async function loadListView(listSlug: string, viewerUserId: number | null): Prom
     authorHandle: handles.get(authorUserId) ?? null,
     authorInitials: mark.initials,
     authorHue: mark.hue,
+    authorAvatar: mark.avatar,
     isMine: viewerUserId != null && Number(viewerUserId) === authorUserId,
     items: items.map((i) => {
       const visual = visualFor({ name: i.name, slug: i.slug, type: i.type, cuisine: i.cuisine })
@@ -479,6 +481,7 @@ export interface PlaceCuratedListSummary {
   authorHandle: string | null
   authorInitials: string
   authorHue: number
+  authorAvatar: string
   note: string
   recommendedDish: string
 }
@@ -501,6 +504,7 @@ export async function publicListsFeaturingBusiness(businessSlug: string, limit =
       authorHandle: handles.get(Number(row.user_id)) ?? null,
       authorInitials: mark.initials,
       authorHue: mark.hue,
+      authorAvatar: mark.avatar,
       note: String(row.note ?? ''),
       recommendedDish: String(row.recommended_dish ?? ''),
     }

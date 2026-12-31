@@ -18,7 +18,10 @@ export const homePathPrefix = String($props.homePathPrefix || '')
 
   <div class="home-pillars">
     <article class="home-pillar-card">
-      <img src="/images/editorial/pillar-courier.jpg" alt="{{ t('storefront_refresh.courier_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      <picture class="home-pillar-media">
+        <source srcset="/images/editorial/pillar-courier.webp" type="image/webp">
+        <img src="/images/editorial/pillar-courier.jpg" alt="{{ t('storefront_refresh.courier_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      </picture>
       <div>
         <h3>{{ t('storefront_refresh.courier_title') }}</h3>
         <p>{{ t('storefront_refresh.courier_body') }}</p>
@@ -27,7 +30,10 @@ export const homePathPrefix = String($props.homePathPrefix || '')
     </article>
 
     <article class="home-pillar-card">
-      <img src="/images/editorial/pillar-merchant.jpg" alt="{{ t('storefront_refresh.merchant_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      <picture class="home-pillar-media">
+        <source srcset="/images/editorial/pillar-merchant.webp" type="image/webp">
+        <img src="/images/editorial/pillar-merchant.jpg" alt="{{ t('storefront_refresh.merchant_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      </picture>
       <div>
         <h3>{{ t('storefront_refresh.merchant_title') }}</h3>
         <p>{{ t('storefront_refresh.merchant_body') }}</p>
@@ -36,7 +42,10 @@ export const homePathPrefix = String($props.homePathPrefix || '')
     </article>
 
     <article class="home-pillar-card">
-      <img src="/images/editorial/pillar-app.jpg" alt="{{ t('storefront_refresh.app_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      <picture class="home-pillar-media">
+        <source srcset="/images/editorial/pillar-app.webp" type="image/webp">
+        <img src="/images/editorial/pillar-app.jpg" alt="{{ t('storefront_refresh.app_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      </picture>
       <div>
         <h3>{{ t('storefront_refresh.app_title') }}</h3>
         <p>{{ t('storefront_refresh.app_body') }}</p>

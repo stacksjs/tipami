@@ -127,6 +127,11 @@ body[data-home-bento='true'] [data-demo-notice] > div {
   padding: clamp(1rem, 2.2vw, 1.85rem) clamp(1.15rem, 3vw, 2.5rem);
 }
 
+.bento-pane-dropdown {
+  overflow: visible;
+  z-index: 25;
+}
+
 .bento-pane-tinted {
   background: var(--bento-pane-tinted);
 }
@@ -177,9 +182,15 @@ body[data-home-bento='true'] [data-demo-notice] > div {
 }
 
 .home-bento .home-pillar-card {
+  padding: .5rem;
   border-radius: var(--bento-radius);
   background: var(--bento-pane-elevated);
   border: 1px solid var(--bento-hairline);
+}
+
+.home-bento .home-pillar-card picture,
+.home-bento .home-pillar-card img {
+  border-radius: calc(var(--bento-radius) - 4px);
 }
 
 .home-bento .storefront-listing,
@@ -187,10 +198,66 @@ body[data-home-bento='true'] [data-demo-notice] > div {
 .home-bento .home-farm-card,
 .home-bento .app-download-card,
 .home-bento .app-download-qr-card,
-.home-bento .home-receipt {
+.home-bento .home-receipt,
+.home-bento .taster-card,
+.home-bento .social-list-card,
+.home-bento .most-booked-card {
   border-radius: var(--bento-radius);
   background: var(--bento-pane-elevated);
   border: 1px solid var(--bento-hairline);
+}
+
+.home-bento .storefront-listing {
+  padding: .5rem;
+  transition: transform 280ms var(--ease-out), box-shadow 280ms var(--ease-out), border-color 220ms var(--ease-out);
+}
+
+.home-bento .storefront-listing .cover {
+  border-radius: calc(var(--bento-radius) - 4px);
+}
+
+.home-bento .storefront-listing-copy {
+  padding: .85rem .55rem .5rem;
+}
+
+@media (hover: hover) {
+  .home-bento .storefront-listing:hover,
+  .home-bento .storefront-listing:focus-within {
+    transform: translateY(-2px);
+    border-color: var(--bento-hairline-strong);
+    box-shadow: var(--shadow-card);
+  }
+
+  .home-bento .storefront-listing:hover .cover,
+  .home-bento .storefront-listing:focus-within .cover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.home-bento .home-farm-card {
+  padding: .5rem;
+}
+
+.home-bento .home-farm-card .cover {
+  border-radius: calc(var(--bento-radius) - 4px);
+}
+
+.home-bento .home-farm-card > div:last-child {
+  padding: .8rem .5rem .45rem;
+}
+
+.home-bento .home-open-list {
+  gap: .75rem;
+}
+
+.home-bento .home-open-place {
+  padding: .75rem .95rem;
+  border-top: 1px solid var(--bento-hairline);
+}
+
+.home-bento .home-open-place .cover {
+  border-radius: calc(var(--bento-radius) - 4px);
 }
 
 .home-bento .home-category {

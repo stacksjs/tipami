@@ -30,10 +30,19 @@ import { t } from '../Locale/translate'
  */
 
 export interface PersonMark {
-  /** One or two letters. There is no portrait: nobody uploaded one. */
+  /** One or two letters, used whenever a person has no portrait avatar. */
   initials: string
   /** 0-359, derived from the name, so a person is the same colour everywhere. */
   hue: number
+  /** Local editorial portrait for seeded local tasters, or empty string for initials fallback. */
+  avatar: string
+}
+
+const DEMO_AVATARS: Record<string, string> = {
+  'maya okafor': '/images/avatars/maya-okafor.webp',
+  'daniel reyes': '/images/avatars/daniel-reyes.webp',
+  'priya natarajan': '/images/avatars/priya-natarajan.webp',
+  'sam whitlock': '/images/avatars/sam-whitlock.webp',
 }
 
 const ALLOWED_DIETARY_TAGS: readonly string[] = marketplaceConfigDefaults.taxonomies.dietaryTags.map(o => o.value)
@@ -125,7 +134,9 @@ export function personMark(name: string): PersonMark {
     ? `${words[0]![0]}${words[1]![0]}`.toUpperCase()
     : name.slice(0, 2).toUpperCase()
 
-  return { hue: hash % 360, initials: initials || '??' }
+  const avatar = DEMO_AVATARS[name.trim().toLowerCase()] ?? ''
+
+  return { hue: hash % 360, initials: initials || '??', avatar }
 }
 
 function handleBase(name: string): string {

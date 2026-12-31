@@ -248,9 +248,52 @@ export interface PhotoInput {
   cuisine?: unknown
 }
 
+/**
+ * Bespoke local photography for featured farms so adjacent farm cards never
+ * repeat the same stock photograph.
+ */
+const SLUG_LOCAL_PHOTOS: Record<string, { id: string, src: string, srcset: string, width: number, height: number, blur: string }> = {
+  'santa-monica-farmers-market': {
+    id: 'local-santa-monica-farmers-market',
+    src: '/images/farms/santa-monica-farmers-market-420.webp',
+    srcset: '/images/farms/santa-monica-farmers-market-420.webp 420w, /images/farms/santa-monica-farmers-market.webp 720w',
+    width: 720,
+    height: 480,
+    blur: '',
+  },
+  'cardoon-farm': {
+    id: 'local-cardoon-farm',
+    src: '/images/farms/cardoon-farm-420.webp',
+    srcset: '/images/farms/cardoon-farm-420.webp 420w, /images/farms/cardoon-farm.webp 720w',
+    width: 720,
+    height: 480,
+    blur: '',
+  },
+  'two-crows-orchard': {
+    id: 'local-two-crows-orchard',
+    src: '/images/farms/seasonal-harvest-box-420.webp',
+    srcset: '/images/farms/seasonal-harvest-box-420.webp 420w, /images/farms/seasonal-harvest-box.webp 720w',
+    width: 720,
+    height: 480,
+    blur: '',
+  },
+}
+
+/** Explicit non-colliding photo assignments for the remaining seeded farms. */
+const SLUG_PHOTO_IDS: Record<string, string> = {
+  'weiser-family-farms': 'photo-1464226184884-fa280b87c399',
+  'mcgrath-family-farm': 'photo-1595855759920-86582396756a',
+  'coleman-family-farms': 'photo-1523741543316-beb7fc7023d8',
+  'hofladen-berkelaue': 'photo-1500595046743-cd271d694d30',
+}
+
 /** The chosen photo's id, before any sizing is applied. */
 function photoIdFor(input: PhotoInput): string {
   const slug = String(input.slug ?? input.name ?? '')
+  const slugKey = slug.trim().toLowerCase()
+  if (SLUG_PHOTO_IDS[slugKey])
+    return SLUG_PHOTO_IDS[slugKey]!
+
   const cuisine = String(input.cuisine ?? '').toLowerCase()
   const type = String(input.type ?? '').toLowerCase()
 
@@ -462,6 +505,18 @@ function imageFor(id: string): BusinessPhoto {
 }
 
 export function photoFor(input: PhotoInput): BusinessPhoto {
+  const slugKey = String(input.slug ?? '').trim().toLowerCase()
+  const local = SLUG_LOCAL_PHOTOS[slugKey]
+  if (local) {
+    return {
+      photoId: local.id,
+      photo: local.src,
+      photoSrcset: local.srcset,
+      photoBlur: local.blur,
+      photoWidth: local.width,
+      photoHeight: local.height,
+    }
+  }
   return imageFor(photoIdFor(input))
 }
 

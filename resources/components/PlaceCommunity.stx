@@ -275,8 +275,14 @@ void load()
 
         <ul :if="answersOf(question).length > 0" class="community-answers">
           <li :for="reply in answersOf(question)" :key="reply.id" class="community-answer">
-            <a :if="reply.person.handle" :href="personPath(reply.person.handle)" class="person-mark person-mark-small" :data-hue="reply.person.hue" tabindex="-1" aria-hidden="true">{{ reply.person.initials }}</a>
-            <span :if="!reply.person.handle" class="person-mark person-mark-small" :data-hue="reply.person.hue" aria-hidden="true">{{ reply.person.initials }}</span>
+            <a :if="reply.person.handle" :href="personPath(reply.person.handle)" class="person-mark person-mark-small" :data-hue="reply.person.hue" tabindex="-1" aria-hidden="true">
+              <img :if="reply.person.avatar" :src="reply.person.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+              <span :if="!reply.person.avatar">{{ reply.person.initials }}</span>
+            </a>
+            <span :if="!reply.person.handle" class="person-mark person-mark-small" :data-hue="reply.person.hue" aria-hidden="true">
+              <img :if="reply.person.avatar" :src="reply.person.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+              <span :if="!reply.person.avatar">{{ reply.person.initials }}</span>
+            </span>
             <div class="min-w-0">
               <p class="community-meta">
                 <a :if="reply.person.handle" :href="personPath(reply.person.handle)">{{ reply.person.name }}</a><strong :if="!reply.person.handle">{{ reply.person.name }}</strong>

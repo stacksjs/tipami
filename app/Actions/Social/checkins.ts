@@ -21,6 +21,7 @@ export interface PlaceCheckinView {
     name: string
     initials: string
     hue: number
+    avatar: string
     handle: string | null
   }
 }

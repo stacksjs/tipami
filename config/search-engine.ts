@@ -8,7 +8,7 @@ import { env } from '@stacksjs/env'
  * `SEARCHHQ_KEY` or `SEARCH_ENGINE_DRIVER=zig-search` is configured.
  */
 export default {
-  driver: env.SEARCH_ENGINE_DRIVER || (env.SEARCHHQ_KEY ? 'zig-search' : 'meilisearch'),
+  driver: env.SEARCH_ENGINE_DRIVER || 'zig-search',
 
   meilisearch: {
     host: env.MEILISEARCH_HOST || 'http://127.0.0.1:7700',

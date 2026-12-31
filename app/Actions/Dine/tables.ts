@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { itemOptionLabels } from '../Order/item-options'
-import { toSvg } from 'ts-qr-codes'
+import { tipamiQrSvg } from '../../Shared/tipami-qr'
 
 /**
  * Tables, their codes, and the tab a code opens.
@@ -30,7 +30,7 @@ export interface TableCode {
  * punch a hole in the middle.
  */
 function tableCodeSvg(url: string, size = 240): string {
-  return toSvg(url, {
+  return tipamiQrSvg(url, {
     size,
     margin: 2,
     title: 'Scan to see the menu and order',

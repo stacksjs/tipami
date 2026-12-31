@@ -1,10 +1,10 @@
 <script server>
 import process from 'node:process'
-import { toSvg } from 'ts-qr-codes'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../../app/Actions/Request/context'
 import { appDownloadUrl, appDownloadVariables } from '../../config/downloads'
 import { localePrefixFor } from '../../app/Shared/locale-path'
+import { tipamiQrSvg } from '../../app/Shared/tipami-qr'
 
 const releasesUrl = 'https://github.com/stacksjs/tipami/releases/latest'
 const platforms = ([
@@ -15,6 +15,7 @@ const platforms = ([
   key,
   icon,
   title: t(`app_download.${key}_title`),
+  desc: t(`app_download.${key}_desc`),
   cta: t(`app_download.${key}_cta`),
   url: appDownloadUrl(process.env[appDownloadVariables[key]]),
 }))
@@ -22,8 +23,8 @@ const locale = currentLocale()
 const localePrefix = localePrefixFor(locale)
 const webOrderUrl = `${localePrefix}/discover`
 const qrUrl = new URL(`${localePrefix}/#get-the-app`, storefrontOrigin()).href
-const qrSvg = toSvg(qrUrl, {
-  size: 148,
+const qrSvg = tipamiQrSvg(qrUrl, {
+  size: 152,
   margin: 2,
   title: t('app_download.qr_title'),
 })
@@ -77,20 +78,26 @@ detectedPlatform.set(detectVisitorPlatform())
         @foreach (platforms as platform)
           <article class="app-download-card" data-platform="{{ platform.key }}" :data-recommended="{{ Boolean(platform.url) }} && detectedPlatform() === '{{ platform.key }}' ? 'true' : 'false'">
             <div class="app-download-card-top">
-              <span class="icon-tile"><i class="h-5 w-5 {{ platform.icon }}" aria-hidden="true"></i></span>
+              <span class="app-download-icon icon-tile"><i class="h-5 w-5 {{ platform.icon }}" aria-hidden="true"></i></span>
               @if (platform.url)
                 <span :if="detectedPlatform() === '{{ platform.key }}'" x-cloak class="app-download-badge">{{ strRecommended }}</span>
               @endif
             </div>
             <h3>{{ platform.title }}</h3>
-            @if (platform.url)
-              <a href="{{ platform.url }}" target="_blank" rel="noopener noreferrer" class="mt-5 storefront-secondary">
-                <i class="h-4 w-4 i-hugeicons-download-01" aria-hidden="true"></i>
-                <span>{{ platform.cta }}</span>
-              </a>
-            @else
-              <p class="app-download-status">{{ strUnavailable }}</p>
-            @endif
+            <p class="app-download-desc">{{ platform.desc }}</p>
+            <div class="app-download-foot">
+              @if (platform.url)
+                <a href="{{ platform.url }}" target="_blank" rel="noopener noreferrer" class="storefront-secondary">
+                  <i class="h-4 w-4 i-hugeicons-download-01" aria-hidden="true"></i>
+                  <span>{{ platform.cta }}</span>
+                </a>
+              @else
+                <p class="app-download-status">
+                  <i class="h-3.5 w-3.5 i-hugeicons-globe-02" aria-hidden="true"></i>
+                  <span>{{ strUnavailable }}</span>
+                </p>
+              @endif
+            </div>
           </article>
         @endforeach
 

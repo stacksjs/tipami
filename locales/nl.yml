@@ -2935,12 +2935,15 @@ app_download:
   web_order: "Bestel in je browser"
   recommended: "Aanbevolen voor dit apparaat"
   ios_title: "iPhone & iPad"
+  ios_desc: "Live bestelstatus op je toegangsscherm, Apple Pay en je opgeslagen favorieten."
   ios_cta: "Download voor iOS"
   android_title: "Android"
+  android_desc: "Snel opnieuw bestellen, afhaalmeldingen en lokale ontdekkingen op elke Android-telefoon."
   android_cta: "Download voor Android"
   desktop_title: "macOS"
+  desktop_desc: "Menu's bekijken, groepsbestellingen plaatsen en status volgen op je Mac."
   desktop_cta: "Download voor macOS"
-  unavailable: "Geen openbare download beschikbaar"
+  unavailable: "Bestel nu al in je browser terwijl de app-download wordt klaargezet"
   qr_title: "Scan met je telefoon"
   qr_body: "Scan de code om deze pagina op je telefoon te openen."
   release_note: "Release-informatie op GitHub"
@@ -3454,6 +3457,8 @@ dine_out:
   most_booked: Meest geboekt
   see_all: Alle restaurants bekijken
   pass_promo_banner: Bekijk wat de Tipami Pass dekt
+  pass_promo_sub: "Geen bezorgkosten vanaf het minimumbedrag en lokale voordelen voor leden."
+  pass_promo_cta: "Bekijk Pass"
   make_reservation: Reserveren
   reservations_title: Reserveringen
   confirmed_title: Reservering bevestigd

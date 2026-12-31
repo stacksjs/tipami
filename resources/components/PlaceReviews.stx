@@ -45,6 +45,7 @@ interface Review {
   authorHandle: string
   authorHue: number
   authorInitials: string
+  authorAvatar?: string
   photos: Array<{ url: string, alt?: string }>
   tagLabels: string[]
 }
@@ -129,8 +130,14 @@ const reviewLengthHint = derived(() => {
         {{-- Initials in a colour of their own. The honest version
           of a face: a stock portrait would be somebody who never
           wrote this. --}}
-        <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="person-mark" :data-hue="review.authorHue" :aria-label="review.authorName">{{ review.authorInitials }}</a>
-        <span :if="!review.authorHandle" class="person-mark" :data-hue="review.authorHue" aria-hidden="true">{{ review.authorInitials }}</span>
+        <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="person-mark" :data-hue="review.authorHue" :aria-label="review.authorName">
+          <img :if="review.authorAvatar" :src="review.authorAvatar" alt="" width="44" height="44" loading="lazy" decoding="async" class="person-mark-img">
+          <span :if="!review.authorAvatar">{{ review.authorInitials }}</span>
+        </a>
+        <span :if="!review.authorHandle" class="person-mark" :data-hue="review.authorHue" aria-hidden="true">
+          <img :if="review.authorAvatar" :src="review.authorAvatar" alt="" width="44" height="44" loading="lazy" decoding="async" class="person-mark-img">
+          <span :if="!review.authorAvatar">{{ review.authorInitials }}</span>
+        </span>
 
         <div class="flex-1 min-w-0">
           <div class="flex flex-wrap gap-3 items-baseline justify-between">

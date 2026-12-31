@@ -24,6 +24,7 @@ export interface CommunityPerson {
   name: string
   initials: string
   hue: number
+  avatar: string
   /** The address of their profile, or null when it is closed. */
   handle: string | null
 }

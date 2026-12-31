@@ -16,6 +16,7 @@ export interface NotificationRow {
   actorName: string
   hue: number
   initials: string
+  avatar: string
   href: string
   text: string
   when: string
@@ -48,6 +49,7 @@ export function notificationRows(notes: SocialNotification[]): NotificationRow[]
     actorName: note.actor.name,
     hue: note.actor.hue,
     initials: note.actor.initials,
+    avatar: note.actor.avatar,
     href: hrefOf(note),
     text: textOf(note),
     when: agoLabel(note.at, justNow),

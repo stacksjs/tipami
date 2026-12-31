@@ -2935,12 +2935,15 @@ app_download:
   web_order: "Im Browser bestellen"
   recommended: "Passend für dieses Gerät"
   ios_title: "iPhone & iPad"
+  ios_desc: "Live-Bestellstatus auf dem Sperrbildschirm, Apple Pay und gespeicherte Favoriten."
   ios_cta: "Für iOS holen"
   android_title: "Android"
+  android_desc: "Schnell nachbestellen, Abholhinweise und lokale Entdeckungen auf jedem Android-Handy."
   android_cta: "Für Android holen"
   desktop_title: "macOS"
+  desktop_desc: "Speisekarten, Gruppenbestellungen und Live-Status bequem auf deinem Mac."
   desktop_cta: "Für macOS holen"
-  unavailable: "Kein öffentlicher Download verfügbar"
+  unavailable: "Bestelle sofort im Browser, bis der native Download bereitsteht"
   qr_title: "Mit dem Handy scannen"
   qr_body: "Scanne den Code, um diese Seite auf deinem Handy zu öffnen."
   release_note: "Versionshinweise auf GitHub"
@@ -3454,6 +3457,8 @@ dine_out:
   most_booked: Am meisten gebucht
   see_all: Alle Lokale vor Ort ansehen
   pass_promo_banner: Das ist im Tipami Pass enthalten
+  pass_promo_sub: "Keine Liefergebühr ab dem Mindestbestellwert und lokale Vorteile für Mitglieder."
+  pass_promo_cta: "Pass ansehen"
   make_reservation: Tisch reservieren
   reservations_title: Reservierungen
   confirmed_title: Reservierung bestätigt

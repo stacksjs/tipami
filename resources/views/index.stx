@@ -66,6 +66,9 @@ const pageDescription = t('meta.home_description', { region: region.name })
 const canonicalPath = '/'
 const ogImage = '/social/og.jpg'
 const includeHomeBentoStyles = true
+const lcpImageHref = '/images/editorial/hero-feast-sm.avif'
+const lcpImageSrcset = '/images/editorial/hero-feast-sm.avif 640w, /images/editorial/hero-feast-md.avif 960w, /images/editorial/hero-feast.avif 1279w'
+const lcpImageSizes = '(min-width: 1220px) 420px, (min-width: 900px) 40vw, calc(100vw - 48px)'
 const structuredDataJson = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -285,7 +288,7 @@ function typeIcon(type: string) {
       />
 
       {{-- Band 2: Quick Location Hub, Mode Tabs, Quick Categories, and Filter Pills --}}
-      <div class="bento-pane bento-pane-tight">
+      <div class="bento-pane bento-pane-dropdown bento-pane-tight">
         <HomeQuickHub
           regionName="{{ region.name }}"
           regionCountry="{{ region.countryCode }}"

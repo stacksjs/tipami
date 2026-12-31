@@ -2938,12 +2938,15 @@ app_download:
   web_order: "Order on the web"
   recommended: "Best for this device"
   ios_title: "iPhone & iPad"
+  ios_desc: "Live order tracking on your lock screen, Apple Pay, and saved local favorites."
   ios_cta: "Get for iOS"
   android_title: "Android"
+  android_desc: "Quick reordering, pickup alerts, and neighborhood discovery on any Android phone."
   android_cta: "Get for Android"
   desktop_title: "macOS"
+  desktop_desc: "Browse menus, group orders, and kitchen status from your Mac desktop."
   desktop_cta: "Get for macOS"
-  unavailable: "Public download unavailable"
+  unavailable: "Order right now in your browser while the native build rolls out"
   qr_title: "Scan on your phone"
   qr_body: "Scan to open this page on your phone."
   release_note: "Release notes on GitHub"
@@ -3457,6 +3460,8 @@ dine_out:
   most_booked: Most booked
   see_all: See all dine out places
   pass_promo_banner: See what the Tipami Pass covers
+  pass_promo_sub: "Zero delivery fees on qualifying orders and member-only local perks."
+  pass_promo_cta: "Explore Pass"
   make_reservation: Make reservation
   reservations_title: Reservations
   confirmed_title: Reservation confirmed

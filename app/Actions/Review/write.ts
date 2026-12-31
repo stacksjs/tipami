@@ -8,7 +8,7 @@ import { canActOnBusiness } from '../Account/access'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { storedTags } from './rating-tags'
-import { publicHandles } from '../Social/profile'
+import { personMark, publicHandles } from '../Social/profile'
 
 /**
  * Writing, rating and answering reviews.
@@ -536,17 +536,7 @@ export async function recomputeRating(businessId: number): Promise<void> {
  * face: a person's initials in a colour that is theirs, rather than a stock
  * portrait of somebody who never wrote it.
  */
-function authorMark(name: string): { authorHue: number, authorInitials: string } {
-  let hash = 5381
-
-  for (let index = 0; index < name.length; index++)
-    hash = ((hash << 5) + hash + name.charCodeAt(index)) >>> 0
-
-  const words = name.split(/\s+/).filter(Boolean)
-
-  const initials = words.length > 1
-    ? `${words[0]![0]}${words[1]![0]}`.toUpperCase()
-    : name.slice(0, 2).toUpperCase()
-
-  return { authorHue: hash % 360, authorInitials: initials || '??' }
+function authorMark(name: string): { authorHue: number, authorInitials: string, authorAvatar: string } {
+  const mark = personMark(name)
+  return { authorHue: mark.hue, authorInitials: mark.initials, authorAvatar: mark.avatar }
 }

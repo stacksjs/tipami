@@ -118,8 +118,14 @@ void load()
             :key="entry.id"
             class="flex gap-3 items-start p-4 rounded-2xl web-bg-paper-raised web-bordered-panel"
           >
-            <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="flex-none person-mark person-mark-small" :data-hue="entry.person.hue">{{ entry.person.initials }}</a>
-            <span :if="!entry.person.handle" class="flex-none person-mark person-mark-small" :data-hue="entry.person.hue" aria-hidden="true">{{ entry.person.initials }}</span>
+            <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="flex-none person-mark person-mark-small" :data-hue="entry.person.hue">
+              <img :if="entry.person.avatar" :src="entry.person.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+              <span :if="!entry.person.avatar">{{ entry.person.initials }}</span>
+            </a>
+            <span :if="!entry.person.handle" class="flex-none person-mark person-mark-small" :data-hue="entry.person.hue" aria-hidden="true">
+              <img :if="entry.person.avatar" :src="entry.person.avatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+              <span :if="!entry.person.avatar">{{ entry.person.initials }}</span>
+            </span>
             <div class="flex-1 min-w-0">
               <div class="flex gap-2 items-baseline justify-between">
                 <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="font-semibold text-[14px] truncate hover:underline">{{ entry.person.name }}</a>
@@ -156,7 +162,10 @@ void load()
             <p :if="list.recommendedDish" class="font-semibold text-[12.5px] web-text-action">{{ dishHint(list.recommendedDish) }}</p>
             <p :if="list.note" class="line-clamp-2 text-[13px] web-text-ink-soft">{{ list.note }}</p>
             <div class="flex gap-2 items-center mt-auto pt-1 text-[12.5px] web-text-ink-soft">
-              <span class="person-mark person-mark-small" :data-hue="list.authorHue" aria-hidden="true">{{ list.authorInitials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="list.authorHue" aria-hidden="true">
+                <img :if="list.authorAvatar" :src="list.authorAvatar" alt="" width="36" height="36" loading="lazy" decoding="async" class="person-mark-img">
+                <span :if="!list.authorAvatar">{{ list.authorInitials }}</span>
+              </span>
               <span class="truncate">{{ byline(list.authorName) }}</span>
             </div>
           </a>

@@ -29,6 +29,7 @@ export interface ActivityPerson {
   name: string
   initials: string
   hue: number
+  avatar: string
   /** The address of their profile, or null: a guest, or somebody who closed theirs. */
   handle: string | null
 }
