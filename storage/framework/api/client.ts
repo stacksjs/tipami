@@ -488,6 +488,27 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/admin/impersonation/start
+   */
+  postAdminImpersonationStart(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/impersonation/start", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/impersonation/stop
+   */
+  postAdminImpersonationStop(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/impersonation/stop", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/impersonation/users
+   */
+  getAdminImpersonationUsers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/impersonation/users", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/admin/issues
    */
   getAdminIssues(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4051,6 +4072,34 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/marketplace
+   */
+  getDashboardMarketplace(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/marketplace", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/marketplace/checkout
+   */
+  postDashboardMarketplaceCheckout(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/marketplace/checkout", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/marketplace/install
+   */
+  postDashboardMarketplaceInstall(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/marketplace/install", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/marketplace/verify-license
+   */
+  postDashboardMarketplaceVerifyLicense(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/marketplace/verify-license", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/models
    */
   getDashboardModels(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -6729,6 +6778,13 @@ export function createClient(config: ClientConfig) {
    */
   postTeamInvitationsTokenAccept(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/team-invitations/{token}/accept", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams
+   */
+  postTeams(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/teams", {}, [], null, "application/json", [], options)
   },
 
   /**

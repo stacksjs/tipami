@@ -1898,6 +1898,93 @@
         "security": []
       }
     },
+    "/api/admin/impersonation/start": {
+      "post": {
+        "summary": "/api/admin/impersonation/start",
+        "operationId": "post__api_admin_impersonation_start",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Admin"
+        ],
+        "security": []
+      }
+    },
+    "/api/admin/impersonation/stop": {
+      "post": {
+        "summary": "/api/admin/impersonation/stop",
+        "operationId": "post__api_admin_impersonation_stop",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Admin"
+        ],
+        "security": []
+      }
+    },
+    "/api/admin/impersonation/users": {
+      "get": {
+        "summary": "/api/admin/impersonation/users",
+        "operationId": "get__api_admin_impersonation_users",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Admin"
+        ],
+        "security": []
+      }
+    },
     "/api/admin/issues": {
       "get": {
         "summary": "/api/admin/issues",
@@ -23491,6 +23578,122 @@
         "security": []
       }
     },
+    "/api/dashboard/marketplace": {
+      "get": {
+        "summary": "/api/dashboard/marketplace",
+        "operationId": "get__api_dashboard_marketplace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": []
+      }
+    },
+    "/api/dashboard/marketplace/checkout": {
+      "post": {
+        "summary": "/api/dashboard/marketplace/checkout",
+        "operationId": "post__api_dashboard_marketplace_checkout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": []
+      }
+    },
+    "/api/dashboard/marketplace/install": {
+      "post": {
+        "summary": "/api/dashboard/marketplace/install",
+        "operationId": "post__api_dashboard_marketplace_install",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": []
+      }
+    },
+    "/api/dashboard/marketplace/verify-license": {
+      "post": {
+        "summary": "/api/dashboard/marketplace/verify-license",
+        "operationId": "post__api_dashboard_marketplace_verify_license",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": []
+      }
+    },
     "/api/dashboard/models": {
       "get": {
         "summary": "/api/dashboard/models",
@@ -39642,6 +39845,45 @@
         },
         "tags": [
           "Team Invitations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teams": {
+      "post": {
+        "summary": "/api/teams",
+        "operationId": "post__api_teams",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Teams"
         ],
         "security": [
           {

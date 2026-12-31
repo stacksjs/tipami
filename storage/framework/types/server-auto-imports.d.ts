@@ -268,9 +268,6 @@ declare global {
   const PageRevision: typeof import('@stacksjs/defaults/app/Models/Content/PageRevision.ts')['default']
   const Post: typeof import('@stacksjs/defaults/app/Models/Content/Post.ts')['default']
   const Redirect: typeof import('@stacksjs/defaults/app/Models/Content/Redirect.ts')['default']
-  const Form: typeof import('@stacksjs/defaults/app/Models/Forms/Form.ts')['default']
-  const FormField: typeof import('@stacksjs/defaults/app/Models/Forms/FormField.ts')['default']
-  const FormSubmission: typeof import('@stacksjs/defaults/app/Models/Forms/FormSubmission.ts')['default']
   const Websocket: typeof import('@stacksjs/defaults/app/Models/realtime/Websocket.ts')['default']
   const AnnounceKitchenOrders: typeof import('../../../app/Jobs/AnnounceKitchenOrders')['default']
   const ClearOldPersonalData: typeof import('../../../app/Jobs/ClearOldPersonalData')['default']
@@ -328,4 +325,7 @@ declare global {
   const ComingSoonController: typeof import('@stacksjs/defaults/app/Controllers/ComingSoonController.ts')['default']
   const QueryController: typeof import('@stacksjs/defaults/app/Controllers/QueryController.ts')['default']
   const ErrorModel: typeof import('@stacksjs/orm')['ErrorModel']
+  const Form: typeof import('@stacksjs/orm')['Form']
+  const FormField: typeof import('@stacksjs/orm')['FormField']
+  const FormSubmission: typeof import('@stacksjs/orm')['FormSubmission']
 }
