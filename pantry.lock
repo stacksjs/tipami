@@ -146,6 +146,11 @@
         "darwin-arm64": "sha256:978226ceac9547d5c8f7acb545976fda5591f841f2c3112e4dad87db85157daf"
       }
     },
+    "libisl.sourceforge.io@0.27.0": {
+      "name": "libisl.sourceforge.io",
+      "version": "0.27.0",
+      "resolved": "registry:libisl.sourceforge.io@0.27.0"
+    },
     "lz4.org@1.11.1": {
       "name": "lz4.org",
       "version": "1.11.1",
