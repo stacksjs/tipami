@@ -4811,3 +4811,4 @@ user_stories:
   partner_referral_kicker: "Partner-Bonus"
   checkout_need_address_cta: "Gib oben deine Lieferadresse ein und bestätige sie, um den Endbetrag zu sehen und fortzufahren."
   table_open_in_app: "In der Tipami-App öffnen"
+  loyalty_signed_in_hint: "Deine Stempel werden bei jeder abgeschlossenen Bestellung automatisch gesammelt."

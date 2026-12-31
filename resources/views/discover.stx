@@ -930,6 +930,8 @@ const discoverClientStrings = JSON.stringify({
 
       function toggleMap() {
         const open = !mapView()
+        if (open)
+          moreFilters.set(false)
         mapView.set(open)
 
         if (!open)

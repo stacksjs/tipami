@@ -15,6 +15,8 @@ const navPrefix = localePrefixFor(navLocale)
 const navDiscoverAction = navPrefix + '/discover'
 const navRegionQuery = regionQueryParams(navRegion)
 const showHeaderSearch = typeof canonicalPath !== 'undefined' && canonicalPath !== '/discover'
+const isOperatorScreen = typeof canonicalPath !== 'undefined'
+  && /^\/(?:kitchen|manage|courier|admin|claims|earnings|codes|menu-item|menu-options|menu-availability|review-code)(?:\/|$)/.test(canonicalPath)
 const chromeStrings = JSON.stringify({
   'header_tools.typeahead_places': t('header_tools.typeahead_places'),
   'header_tools.typeahead_dishes': t('header_tools.typeahead_dishes'),
@@ -447,7 +449,7 @@ const chromeStrings = JSON.stringify({
 
 <ToastStack />
 
-@if (typeof canonicalPath !== 'undefined' && canonicalPath !== '/search')
+@if (typeof canonicalPath !== 'undefined' && canonicalPath !== '/search' && !isOperatorScreen)
   <div class="sm:hidden" data-testid="floating-mobile-dock">
     <FloatingSearchBar
       className="sm:hidden"

@@ -2862,6 +2862,16 @@ html::view-transition-group(stx-content) {
   body { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
 }
 
+@media (min-width: 768px) and (max-width: 960px) {
+  .storefront-nav { gap: .4rem; padding-inline: .75rem; }
+  .storefront-nav-links { gap: 0; }
+  .storefront-nav-links a { padding: .45rem .5rem; font-size: .8125rem; gap: .25rem; }
+  .storefront-nav-links a > i { display: none; }
+  .storefront-account { padding-inline: .55rem; font-size: .8125rem; gap: .35rem; }
+  .storefront-brand { font-size: .95rem; gap: .4rem; }
+  .storefront-brand span { display: none; }
+}
+
 @media (max-width: 767px) {
   body { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
   .storefront-nav-links { display: none; }

@@ -4814,3 +4814,4 @@ user_stories:
   partner_referral_kicker: "Partner bonus"
   checkout_need_address_cta: "Enter and confirm your delivery address above to see your total and continue."
   table_open_in_app: "Open in Tipami app"
+  loyalty_signed_in_hint: "Your stamps are collected automatically on every completed order."

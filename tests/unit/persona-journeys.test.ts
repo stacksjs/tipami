@@ -187,4 +187,14 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(read('resources/views/orders.stx')).toContain('data-testid="orders-live-track-cta"')
     expect(read('resources/partials/table-session.stx')).toContain('user_stories.table_open_in_app')
   })
+
+  it('keeps tablet header overflow-free, hides consumer dock on operator consoles, and fixes loyalty/reservation/discover/partner/saved polish', () => {
+    expect(read('public/assets/styles/storefront.css')).toContain('@media (min-width: 768px) and (max-width: 960px)')
+    expect(read('resources/partials/chrome.stx')).toContain('isOperatorScreen')
+    expect(read('resources/components/PlaceLoyaltyCard.stx')).toContain('data-testid="loyalty-signed-in-hint"')
+    expect(read('resources/components/PlaceReservationCard.stx')).toContain('scroll-mt-36')
+    expect(read('resources/views/discover.stx')).toContain('if (open)\n          moreFilters.set(false)')
+    expect(read('resources/views/partner.stx')).toContain("<option value=\"restaurant\">{{ t('type.restaurant') }}</option>")
+    expect(read('resources/views/saved.stx')).toContain('data-testid="saved-empty-list-starters"')
+  })
 })

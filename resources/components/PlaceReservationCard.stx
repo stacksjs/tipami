@@ -244,7 +244,7 @@ void loadSlots()
 </script>
 
 <template>
-  <section id="reservations" class="mt-6 space-y-5 scroll-mt-24" aria-labelledby="place-reservations-heading" data-testid="place-reservation-section">
+  <section id="reservations" class="mt-6 space-y-5 scroll-mt-36" aria-labelledby="place-reservations-heading" data-testid="place-reservation-section">
     {{-- Heading, then the party and day, the times, and the form --}}
     <div>
       <div class="flex flex-wrap gap-3 items-center justify-between">

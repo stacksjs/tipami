@@ -268,7 +268,7 @@ function menuAnchor(name: string): string {
       <div class="grid gap-10 grid-cols-1 lg:grid-cols-12 pb-24 sm:pb-40">
         <div class="lg:col-span-7">
           @if (vm.menu.length > 0)
-            <section id="menu" class="scroll-mt-4" aria-labelledby="menu-heading">
+            <section id="menu" class="scroll-mt-36" aria-labelledby="menu-heading">
               <div class="flex flex-wrap gap-4 items-center justify-between">
                 <h2 id="menu-heading" class="storefront-heading">{{ t('business.menu') }}</h2>
 

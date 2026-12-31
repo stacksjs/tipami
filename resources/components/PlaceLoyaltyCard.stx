@@ -18,6 +18,7 @@ const rewardText = rewardPercent > 0
 const redeemLabel = t('tipami_features.stamps_redeem')
 const redeemedMsg = t('tipami_features.stamps_redeemed')
 const signInHint = t('tipami_features.stamps_sign_in')
+const signedInHint = t('user_stories.loyalty_signed_in_hint')
 const slots = Array.from({ length: Math.min(10, targetStamps) }, (_, idx) => idx + 1)
 const stampFilledTemplate = t('tipami_features.stamp_filled', { n: '{n}' })
 const stampEmptyTemplate = t('tipami_features.stamp_empty', { n: '{n}' })
@@ -54,6 +55,7 @@ function stampLabel(n: number): string {
 }
 
 const stamps = state(0)
+const signedInCard = state(false)
 const readyToRedeem = state(false)
 const redeemAtCheckout = state('')
 const redeeming = state(false)
@@ -87,6 +89,7 @@ async function loadCard() {
   try {
     const res = await apiGet(`/api/loyalty?currency=${encodeURIComponent(stampCurrency)}`)
     loadFailed.set(res.status >= 500)
+    signedInCard.set(res.ok)
     if (!res.ok)
       return
     const body = await res.json().catch(() => ({}))
@@ -169,7 +172,8 @@ void loadCard()
 
     <div class="stamp-card-foot">
       <p :if="progressNudge() && !statusMsg()" x-cloak class="font-medium stamp-card-hint" data-testid="loyalty-progress-nudge">{{ progressNudge() }}</p>
-      <p :if="!progressNudge() && !readyToRedeem() && !redeemAtCheckout() && !statusMsg() && !loadFailed()" class="stamp-card-hint">{{ signInHint }}</p>
+      <p :if="!progressNudge() && !readyToRedeem() && !redeemAtCheckout() && !statusMsg() && !loadFailed() && !signedInCard()" class="stamp-card-hint">{{ signInHint }}</p>
+      <p :if="!progressNudge() && !readyToRedeem() && !redeemAtCheckout() && !statusMsg() && !loadFailed() && signedInCard()" x-cloak class="stamp-card-hint" data-testid="loyalty-signed-in-hint">{{ signedInHint }}</p>
       <p :if="redeemAtCheckout()" x-cloak class="stamp-card-hint">{{ redeemAtCheckout() }}</p>
       <p :if="statusMsg()" x-cloak class="stamp-card-ok">{{ statusMsg() }}</p>
       <button

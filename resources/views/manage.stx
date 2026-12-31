@@ -466,7 +466,7 @@ const includeMerchantStyles = true
                     >
                   </label>
 
-                  <button type="button" :disabled="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.draft === undefined" @click="savePrice(item)" class="px-4 py-2 text-[13px] rounded-full duration-500 transition-all web-bordered-panel web-text-ink-soft">
+                  <button type="button" :disabled="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.draft === undefined" @click="savePrice(item)" class="px-4 py-2 min-h-11 text-[13px] rounded-full duration-500 transition-all web-bordered-panel web-text-ink-soft">
                     {{ t('common.save') }}
                   </button>
 
@@ -479,7 +479,7 @@ const includeMerchantStyles = true
                     type="button"
                     :disabled="menuEdits()[item.id]?.pending"
                     @click="toggle(item)"
-                    class="px-4 py-2 font-medium text-[13px] rounded-full duration-500 transition-all"
+                    class="px-4 py-2 min-h-11 font-medium text-[13px] rounded-full duration-500 transition-all"
                     :class="item.isAvailable ? 'web-bg-accent-soft web-text-accent' : 'web-bg-ink web-text-paper'"
                   >{{ item.isAvailable ? say('manage.available_on', 'On') : say('manage.available_off', 'Off') }}</button>
                 </div>

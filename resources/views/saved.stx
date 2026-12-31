@@ -197,9 +197,16 @@ const savedPrefix = localePrefixFor(currentLocale())
           <div :if="signedIn() && listsFailed()" x-cloak class="mt-6" data-testid="saved-lists-failed">
             <ScreenState message="{{ t('social.lists_failed') }}" retryLabel="{{ t('common.retry') }}" :busy="listsLoading()" @retry="loadLists()" />
           </div>
-          <p :if="signedIn() && !listsLoading() && !listsFailed() && myLists().length === 0" x-cloak class="mt-6 text-[14px] web-text-ink-soft">
-            {{ t('social.no_lists_yet') }}
-          </p>
+          <div :if="signedIn() && !listsLoading() && !listsFailed() && myLists().length === 0 && !showListForm()" x-cloak class="mt-6 p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel" data-testid="saved-empty-list-starters">
+            <p class="text-[14px] web-text-ink-soft">{{ t('social.no_lists_yet') }}</p>
+            <p class="mt-3 font-medium text-[12px] web-text-ink-soft">{{ t('user_stories.saved_list_ideas_label') }}</p>
+            <div class="flex flex-wrap gap-2 mt-2">
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="newListTitle.set(say('user_stories.saved_list_date_night', 'Date Night')); showListForm.set(true)">+ {{ t('user_stories.saved_list_date_night') }}</button>
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="newListTitle.set(say('user_stories.saved_list_lunch', 'Best Lunch Spots')); showListForm.set(true)">+ {{ t('user_stories.saved_list_lunch') }}</button>
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="newListTitle.set(say('user_stories.saved_list_coffee', 'Weekend Coffee')); showListForm.set(true)">+ {{ t('user_stories.saved_list_coffee') }}</button>
+              <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" @click="newListTitle.set(say('user_stories.saved_list_quick_dinner', 'Quick Dinner')); showListForm.set(true)">+ {{ t('user_stories.saved_list_quick_dinner') }}</button>
+            </div>
+          </div>
 
           <div :if="signedIn() && myLists().length > 0" x-cloak class="grid gap-4 sm:grid-cols-2 mt-6">
             <article :for="list in myLists()" :key="list.slug" class="p-5 rounded-[1.4rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">

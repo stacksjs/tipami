@@ -275,14 +275,14 @@ const clientStrings = JSON.stringify({
             <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('claim_funnel.add_new_subtitle') }}</p>
           </div>
           <input type="text" required minlength="2" placeholder="{{ t('story.partner_inquiry_business') }}" aria-label="{{ t('story.partner_inquiry_business') }}" :value="newBizName()" @input="newBizName.set($event.target.value)" class="account-input">
-          <select :value="newBizType()" aria-label="{{ t('types.restaurant') }}" @change="newBizType.set($event.target.value)" class="account-input">
-            <option value="restaurant">{{ t('types.restaurant') }}</option>
-            <option value="cafe">{{ t('types.cafe') }}</option>
-            <option value="bakery">{{ t('types.bakery') }}</option>
-            <option value="bar">{{ t('types.bar') }}</option>
-            <option value="home_kitchen">{{ t('types.home_kitchen') }}</option>
-            <option value="farm">{{ t('types.farm') }}</option>
-            <option value="grocery">{{ t('types.grocery') }}</option>
+          <select :value="newBizType()" aria-label="{{ t('story.partner_inquiry_type') }}" @change="newBizType.set($event.target.value)" class="account-input">
+            <option value="restaurant">{{ t('type.restaurant') }}</option>
+            <option value="cafe">{{ t('type.cafe') }}</option>
+            <option value="bakery">{{ t('type.bakery') }}</option>
+            <option value="bar">{{ t('type.bar') }}</option>
+            <option value="home_kitchen">{{ t('type.home_kitchen') }}</option>
+            <option value="farm">{{ t('type.farm') }}</option>
+            <option value="grocery">{{ t('type.grocery') }}</option>
           </select>
           <input type="text" placeholder="{{ t('discover.cuisine') }}" aria-label="{{ t('discover.cuisine') }}" :value="newBizCuisine()" @input="newBizCuisine.set($event.target.value)" class="account-input">
           <input type="text" placeholder="{{ t('checkout.address') }}" aria-label="{{ t('checkout.address') }}" :value="newBizAddress()" @input="newBizAddress.set($event.target.value)" class="account-input">
@@ -368,13 +368,13 @@ const clientStrings = JSON.stringify({
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_type') }}</span>
             <select :value="businessType()" @change="businessType.set($event.target.value)" class="account-input">
-              <option value="restaurant">{{ t('types.restaurant') }}</option>
-              <option value="cafe">{{ t('types.cafe') }}</option>
-              <option value="bakery">{{ t('types.bakery') }}</option>
-              <option value="bar">{{ t('types.bar') }}</option>
-              <option value="home_kitchen">{{ t('types.home_kitchen') }}</option>
-              <option value="farm">{{ t('types.farm') }}</option>
-              <option value="grocery">{{ t('types.grocery') }}</option>
+              <option value="restaurant">{{ t('type.restaurant') }}</option>
+              <option value="cafe">{{ t('type.cafe') }}</option>
+              <option value="bakery">{{ t('type.bakery') }}</option>
+              <option value="bar">{{ t('type.bar') }}</option>
+              <option value="home_kitchen">{{ t('type.home_kitchen') }}</option>
+              <option value="farm">{{ t('type.farm') }}</option>
+              <option value="grocery">{{ t('type.grocery') }}</option>
             </select>
           </label>
           <label class="block">
