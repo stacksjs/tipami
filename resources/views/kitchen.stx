@@ -260,16 +260,20 @@ defineClientPayload({ pageTitle })
                 class="flex flex-wrap gap-1.5"
               >
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'all' ? 'true' : 'false'" @click="stageFilter.set('all')">
-                  {{ t('simple_ops.kitchen_filter_all') }} ({{ board()?.active.length ?? 0 }})
+                  <span>{{ t('simple_ops.kitchen_filter_all') }}</span>
+                  <span class="tabular-nums">({{ board()?.active.length ?? 0 }})</span>
                 </button>
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'new' ? 'true' : 'false'" @click="stageFilter.set('new')">
-                  {{ t('simple_ops.kitchen_filter_new') }} ({{ stageCounts().newCount }})
+                  <span>{{ t('simple_ops.kitchen_filter_new') }}</span>
+                  <span class="tabular-nums">({{ stageCounts().newCount }})</span>
                 </button>
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'cooking' ? 'true' : 'false'" @click="stageFilter.set('cooking')">
-                  {{ t('simple_ops.kitchen_filter_cooking') }} ({{ stageCounts().cookingCount }})
+                  <span>{{ t('simple_ops.kitchen_filter_cooking') }}</span>
+                  <span class="tabular-nums">({{ stageCounts().cookingCount }})</span>
                 </button>
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="stageFilter() === 'ready' ? 'true' : 'false'" @click="stageFilter.set('ready')">
-                  {{ t('simple_ops.kitchen_filter_ready') }} ({{ stageCounts().readyCount }})
+                  <span>{{ t('simple_ops.kitchen_filter_ready') }}</span>
+                  <span class="tabular-nums">({{ stageCounts().readyCount }})</span>
                 </button>
               </div>
             </div>

@@ -101,6 +101,7 @@ const passToast = passOffer ? t('order_flow.home_pass_toast', { min: formatMoney
 const receiptMarketLabel = t('storefront_refresh.receipt_market', { region: region.name })
 const receiptScenario = receipt ? t('storefront_refresh.receipt_scenario', { distance: receipt.distance }) : ''
 const localCount = t('storefront_refresh.local_count', { count: local.total, region: region.name })
+const cityComingSoonTitle = t('user_stories.city_coming_soon_title', { region: region.name })
 
 /*
  * Three lines that put a number inside a sentence.
@@ -298,6 +299,7 @@ function typeIcon(type: string) {
       </div>
 
       {{-- Band 3: Tabbed "Tonight in {Region}" discovery pane placed FIRST so hungry visitors see live food immediately. --}}
+      @if (local.total > 0)
       <section class="bento-pane home-section" aria-labelledby="home-tonight">
         <div class="home-section-heading">
           <div class="inline-lead-group">
@@ -465,6 +467,25 @@ function typeIcon(type: string) {
           </div>
         @endif
       </section>
+      @else
+      <section class="bento-pane home-section" aria-labelledby="home-city-empty" data-testid="home-city-empty">
+        <div class="mx-auto p-6 sm:p-8 max-w-2xl text-center rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+          <span class="inline-flex items-center justify-center h-12 w-12 rounded-2xl web-bg-accent-soft web-text-action">
+            <i class="h-6 w-6 i-hugeicons-location-01" aria-hidden="true"></i>
+          </span>
+          <h2 id="home-city-empty" class="mt-4 font-semibold text-[clamp(1.4rem,2.6vw,1.9rem)] tracking-[-0.03em]">{{ cityComingSoonTitle }}</h2>
+          <p class="mt-2 mx-auto max-w-lg leading-relaxed text-[15px] web-text-ink-soft">{{ t('user_stories.city_coming_soon_body') }}</p>
+          <div class="flex flex-wrap gap-2 justify-center mt-5">
+            @foreach (homeRegionLinks as entry)
+              <a href="{{ entry.href }}" class="pill">{{ entry.name }}</a>
+            @endforeach
+          </div>
+          <div class="flex flex-wrap gap-3 justify-center mt-5">
+            <a href="{{ homePathPrefix }}/partner" class="storefront-cta storefront-cta-small">{{ t('footer.list_your_place') }}</a>
+          </div>
+        </div>
+      </section>
+      @endif
 
       @if (categories.length > 0)
         <section class="bento-pane bento-pane-tinted home-section" aria-labelledby="home-categories">

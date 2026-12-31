@@ -33,10 +33,14 @@ const clientStrings = JSON.stringify({
   <body>
     @include('chrome')
 
-    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-md" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-lg" data-stx-content>
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
       <div class="pb-24 pt-8 sm:pb-40 sm:pt-14">
-        <h1 class="font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">{{ t('password_change.title') }}</h1>
+        <div class="p-6 sm:p-8 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+          <span class="inline-flex items-center justify-center h-11 w-11 rounded-2xl web-bg-accent-soft web-text-action">
+            <i class="h-5 w-5 i-hugeicons-lock-password" aria-hidden="true"></i>
+          </span>
+          <h1 class="mt-4 font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">{{ t('password_change.title') }}</h1>
 
         <p :if="step() === 'checking'" role="status" class="mt-4 text-[15px] web-text-ink-soft">{{ t('common.loading') }}</p>
 
@@ -136,6 +140,7 @@ const clientStrings = JSON.stringify({
             <span :if="email()">{{ signedInLabel() }} </span>
             <button type="button" :disabled="busy()" @click="signOut()" class="underline underline-offset-4 storefront-link">{{ t('nav.sign_out') }}</button>
           </p>
+        </div>
         </div>
       </div>
     </main>

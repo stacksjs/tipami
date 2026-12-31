@@ -4815,3 +4815,7 @@ user_stories:
   checkout_need_address_cta: "Enter and confirm your delivery address above to see your total and continue."
   table_open_in_app: "Open in Tipami app"
   loyalty_signed_in_hint: "Your stamps are collected automatically on every completed order."
+  table_scan_title: "Order from your table"
+  table_browse_places: "Browse nearby places"
+  city_coming_soon_title: "No places listed in {region} yet"
+  city_coming_soon_body: "Explore an active city below, or add your restaurant, bakery, or farm to be first."

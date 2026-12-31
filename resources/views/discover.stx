@@ -709,8 +709,12 @@ const discoverClientStrings = JSON.stringify({
       }
 
       useEventListener('keydown', (event: KeyboardEvent) => {
-        if (event.key === 'Escape' && openPopover())
+        if (event.key !== 'Escape')
+          return
+        if (openPopover())
           openPopover.set('')
+        else if (moreFilters())
+          moreFilters.set(false)
       })
       useEventListener('pointerdown', (event: PointerEvent) => {
         if (!openPopover())

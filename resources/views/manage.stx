@@ -426,13 +426,14 @@ const includeMerchantStyles = true
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'all' ? 'true' : 'false'" @click="menuFilter.set('all')">
                   <span :if="view()?.business?.type !== 'farm'">{{ t('simple_ops.menu_filter_all') }}</span>
                   <span :if="view()?.business?.type === 'farm'">{{ t('user_stories.farm_filter_all') }}</span>
-                  ({{ activeItems().length }})
+                  <span class="tabular-nums">({{ activeItems().length }})</span>
                 </button>
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'available' ? 'true' : 'false'" @click="menuFilter.set('available')">
-                  {{ t('simple_ops.menu_filter_available') }}
+                  <span>{{ t('simple_ops.menu_filter_available') }}</span>
                 </button>
                 <button type="button" class="!px-3.5 !min-h-10 text-[13px] pill" :aria-pressed="menuFilter() === 'sold_out' ? 'true' : 'false'" @click="menuFilter.set('sold_out')">
-                  {{ t('simple_ops.menu_filter_sold_out') }} ({{ view().counts.unavailable }})
+                  <span>{{ t('simple_ops.menu_filter_sold_out') }}</span>
+                  <span class="tabular-nums">({{ view().counts.unavailable }})</span>
                 </button>
               </div>
             </div>

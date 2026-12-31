@@ -55,6 +55,8 @@ const sharesHref = `${homePathPrefix}/shares`
 const trackHref = `${homePathPrefix}/track`
 const ordersHref = `${homePathPrefix}/orders`
 const accountHref = `${homePathPrefix}/account`
+const partnerHref = `${homePathPrefix}/partner`
+const hasSelectedMarket = regions.some(market => market.slug === regionSlug)
 </script>
 
 <section class="home-hero" aria-label="{{ t('home.title') }}">
@@ -70,7 +72,11 @@ const accountHref = `${homePathPrefix}/account`
     <div class="hero-top-bar">
       <div class="hero-top-row">
         <p class="hero-live-pill">
-          <span class="status-dot" aria-hidden="true"></span>
+          @if (openCount > 0)
+            <span class="status-dot" aria-hidden="true"></span>
+          @else
+            <i class="h-3.5 w-3.5 i-hugeicons-location-01 web-text-ink-soft" aria-hidden="true"></i>
+          @endif
           <span>{{ localCount }}</span>
         </p>
         <div class="hero-quick-nav" data-testid="hero-quick-nav">
@@ -111,6 +117,9 @@ const accountHref = `${homePathPrefix}/account`
               <span class="icon-tile icon-tile-small"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i></span>
               <span class="sr-only">{{ t('region.label') }}</span>
               <select name="region">
+                @if (!hasSelectedMarket && regionSlug && regionName)
+                  <option value="{{ regionSlug }}" selected>{{ regionName }}</option>
+                @endif
                 @foreach (regions as market)
                   @if (market.slug === regionSlug)
                     <option value="{{ market.slug }}" selected>{{ market.name }}</option>
@@ -150,11 +159,18 @@ const accountHref = `${homePathPrefix}/account`
       </form>
 
       <div class="hero-cta-row">
-        <a href="{{ openHref }}" class="storefront-secondary">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span class="tabular-nums">{{ openCount }}</span>
-          <span>{{ t('search.open_now') }}</span>
-        </a>
+        @if (openCount > 0)
+          <a href="{{ openHref }}" class="storefront-secondary">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="tabular-nums">{{ openCount }}</span>
+            <span>{{ t('search.open_now') }}</span>
+          </a>
+        @else
+          <a href="{{ partnerHref }}" class="storefront-secondary">
+            <i class="h-4 w-4 i-hugeicons-store-01" aria-hidden="true"></i>
+            <span>{{ t('footer.list_your_place') }}</span>
+          </a>
+        @endif
         <a href="{{ discoverHref }}" class="storefront-secondary">
           <span>{{ t('home.hero_explore') }}</span>
           <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
@@ -199,8 +215,12 @@ const accountHref = `${homePathPrefix}/account`
         </span>
         <span class="hero-win-title">{{ desktopTitle }}</span>
         <span class="hero-win-stat">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>{{ openCount }} {{ t('search.open_now') }}</span>
+          @if (openCount > 0)
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>{{ openCount }} {{ t('search.open_now') }}</span>
+          @else
+            <span>{{ t('home.hero_stream_fee') }}</span>
+          @endif
         </span>
       </div>
 

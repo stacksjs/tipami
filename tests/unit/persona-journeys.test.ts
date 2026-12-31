@@ -197,4 +197,30 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(read('resources/views/partner.stx')).toContain("<option value=\"restaurant\">{{ t('type.restaurant') }}</option>")
     expect(read('resources/views/saved.stx')).toContain('data-testid="saved-empty-list-starters"')
   })
+
+  it('frames fallback /t, /rate, and password views with h1 cards, syncs custom hero region selects, closes filters on Escape, and tightens pill counts', () => {
+    const tableSession = read('resources/partials/table-session.stx')
+    expect(tableSession).toContain('data-testid="table-scan-empty"')
+    expect(tableSession).toContain('data-testid="table-scan-invalid"')
+    expect(tableSession).toContain("t('user_stories.table_scan_title')")
+
+    const rate = read('resources/views/rate.stx')
+    expect(rate).toContain('data-testid="rate-missing-card"')
+    expect(rate).toContain('data-testid="rate-refused-card"')
+
+    expect(read('resources/views/reset-password.stx')).toContain('i-hugeicons-lock-password')
+    expect(read('resources/views/password/change.stx')).toContain('i-hugeicons-lock-password')
+
+    const hero = read('resources/components/HomeHero.stx')
+    expect(hero).toContain('hasSelectedMarket')
+    expect(hero).toContain('@if (openCount > 0)')
+
+    expect(read('resources/views/index.stx')).toContain('data-testid="home-city-empty"')
+    expect(read('resources/views/discover.stx')).toContain('else if (moreFilters())\n          moreFilters.set(false)')
+    expect(read('resources/views/kitchen.stx')).toContain('<span class="tabular-nums">({{ stageCounts().newCount }})</span>')
+    expect(read('resources/views/manage.stx')).toContain('<span class="tabular-nums">({{ activeItems().length }})</span>')
+
+    expect(read('locales/de.yml')).toContain('hero_phone_pay_label: "Kurier"')
+    expect(read('locales/nl.yml')).toContain('hero_phone_pay_label: "Koerier"')
+  })
 })
