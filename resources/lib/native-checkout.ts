@@ -503,7 +503,14 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   }
 
   async function quote(draft: NativeOrderDraft): Promise<CheckoutQuotePricing> {
-    return data(await send('/api/orders/quote', 'POST', draft), 'Could not review this order.')
+    let result = await send('/api/orders/quote', 'POST', draft)
+    if (result.status === 502 || result.status === 504) {
+      await new Promise<void>(resolve => setTimeout(resolve, 150))
+      if (!await current())
+        throw new Error('Your session changed. Open checkout again.')
+      result = await send('/api/orders/quote', 'POST', draft)
+    }
+    return data(result, 'Could not review this order.')
   }
 
   async function reserveRescueBag(bagId: number) {

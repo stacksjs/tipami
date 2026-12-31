@@ -822,3 +822,48 @@ test('new drafts at other restaurants cannot evict the link to an untracked rece
   expect(index()).not.toContain('a-shop')
   expect(index()).toHaveLength(20)
 })
+
+test('quote retries once on transient 502/504 without retrying 503 or stale sessions (#160)', async () => {
+  const host = hostFixture()
+  let quote504Attempts = 0
+  const recoveredApi = {
+    origin: 'https://tipami.example',
+    bindSession: bind(async (path, method) => {
+      expect(method).toBe('POST')
+      expect(path).toBe('/api/orders/quote')
+      if (++quote504Attempts === 1)
+        return { status: 504, ok: false, body: null }
+      return { status: 200, ok: true, body: { data: { totalCents: 1850 } } }
+    }),
+  }
+  expect(await nativeCheckout(recoveredApi, host, 'a-shop').quote(draft)).toMatchObject({ totalCents: 1850 })
+  expect(quote504Attempts).toBe(2)
+
+  let quote503Attempts = 0
+  const outageApi = {
+    origin: 'https://tipami.example',
+    bindSession: bind(async () => {
+      quote503Attempts++
+      return { status: 503, ok: false, body: { message: 'Temporarily unavailable.' } }
+    }),
+  }
+  await expect(nativeCheckout(outageApi, host, 'a-shop').quote(draft)).rejects.toThrow('Temporarily unavailable.')
+  expect(quote503Attempts).toBe(1)
+
+  let switchedAttempts = 0
+  let active = true
+  const switchedApi = {
+    origin: 'https://tipami.example',
+    bindSession: async () => ({
+      scope: 'guest:buyer',
+      current: async () => active,
+      send: async () => {
+        switchedAttempts++
+        active = false
+        return { status: 502, ok: false, body: null }
+      },
+    }),
+  }
+  await expect(nativeCheckout(switchedApi, host, 'a-shop').quote(draft)).rejects.toThrow('Your session changed')
+  expect(switchedAttempts).toBe(1)
+})
