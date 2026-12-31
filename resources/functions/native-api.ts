@@ -264,6 +264,11 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, at: Date.now() })
   }
 
+  const TRANSIENT_GATEWAY_RETRY_DELAY_MS = 150
+  const isTransientGatewayStatus = (status: number) => status === 502 || status === 504
+  const isIdempotentMethod = (method?: string) => ['GET', 'HEAD', 'OPTIONS'].includes((method ?? 'GET').toUpperCase())
+  const waitTransientRetry = () => new Promise<void>(resolve => setTimeout(resolve, TRANSIENT_GATEWAY_RETRY_DELAY_MS))
+
   const requestOptions = (options: RequestInit): RequestInit => {
     const base: RequestInit = options.cache ? options : { ...options, cache: 'no-store' }
     return base.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
@@ -271,19 +276,36 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
       : { ...base, signal: AbortSignal.timeout(20_000) }
   }
 
-  const csrfHeaders = async (): Promise<Record<string, string>> => {
-    const res = await fetch(`${origin}/api/csrf`, requestOptions({ headers: { Accept: 'application/json' } })).catch(() => null)
-    const cookie = res?.headers.get('set-cookie') ?? ''
-    const match = /(?:^|,\s*)X-CSRF-Token=([a-f0-9]{32,128})(?:;|$)/i.exec(cookie)
-    if (!res?.ok || !match?.[1])
-      throw Object.assign(new Error('Could not start a secure session. Try again.'), { code: 'SECURE_SESSION_UNAVAILABLE', requestSent: false })
-    return { 'X-CSRF-Token': match[1], 'Cookie': `X-CSRF-Token=${match[1]}` }
+  const csrfHeaders = async (beforeRetry?: () => Promise<void>): Promise<Record<string, string>> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(`${origin}/api/csrf`, requestOptions({ headers: { Accept: 'application/json' } })).catch(() => null)
+      const cookie = res?.headers.get('set-cookie') ?? ''
+      const match = /(?:^|,\s*)X-CSRF-Token=([a-f0-9]{32,128})(?:;|$)/i.exec(cookie)
+      if (res?.ok && match?.[1])
+        return { 'X-CSRF-Token': match[1], 'Cookie': `X-CSRF-Token=${match[1]}` }
+      if (attempt === 0 && res && isTransientGatewayStatus(res.status)) {
+        await waitTransientRetry()
+        await beforeRetry?.()
+        continue
+      }
+      break
+    }
+    throw Object.assign(new Error('Could not start a secure session. Try again.'), { code: 'SECURE_SESSION_UNAVAILABLE', requestSent: false })
   }
 
-  const request = async (path: string, options: RequestInit): Promise<NativeResponse> => {
-    const res = await fetch(`${origin}${path}`, requestOptions(options))
-    const payload = await res.json().catch(() => null)
-    return { ok: res.ok, status: res.status, body: payload }
+  const request = async (path: string, options: RequestInit, beforeRetry?: () => Promise<void>): Promise<NativeResponse> => {
+    const canRetry = isIdempotentMethod(options.method)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(`${origin}${path}`, requestOptions(options))
+      if (attempt === 0 && canRetry && isTransientGatewayStatus(res.status)) {
+        await waitTransientRetry()
+        await beforeRetry?.()
+        continue
+      }
+      const payload = await res.json().catch(() => null)
+      return { ok: res.ok, status: res.status, body: payload }
+    }
+    throw new Error('Unreachable native request state.')
   }
 
   const readHeaders = () => ({
@@ -294,7 +316,15 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
   const readPublic = (path: string) => request(path, { headers: readHeaders() })
   const browseBusinesses = (query: string) => readPublic(`/api/businesses?${query}`)
 
-  const sendWithBuyer = async (token: string, visitor: string, path: string, method = 'GET', body?: unknown, extraHeaders?: Record<string, string>): Promise<NativeResponse> => {
+  const sendWithBuyer = async (
+    token: string,
+    visitor: string,
+    path: string,
+    method = 'GET',
+    body?: unknown,
+    extraHeaders?: Record<string, string>,
+    beforeRetry?: () => Promise<void>,
+  ): Promise<NativeResponse> => {
     const upper = method.toUpperCase()
     const headers: Record<string, string> = { ...extraHeaders, ...readHeaders() }
     if (visitor)
@@ -309,7 +339,7 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     // login. A bearer token alone only authorizes cookie-free writes.
     const cookieSession = !token || host.platform === 'ios' || host.platform === 'macos'
     if (cookieSession && !['GET', 'HEAD', 'OPTIONS'].includes(upper)) {
-      const csrf = await csrfHeaders()
+      const csrf = await csrfHeaders(beforeRetry)
       Object.assign(headers, csrf)
     }
 
@@ -317,7 +347,7 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
       method: upper,
       headers,
       ...(body === undefined ? {} : { body: form ? body as BodyInit : JSON.stringify(body) }),
-    })
+    }, beforeRetry)
   }
 
   const send: NativeApi['send'] = async (path, method, body, extraHeaders) => {
@@ -345,14 +375,17 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
         return 'unavailable'
       }
     }
-    const current = async () => await verifyCurrent() === 'ok'
-    const boundSend: NativeApi['send'] = async (path, method, body, extraHeaders) => {
+    const assertCurrent = async () => {
       const state = await verifyCurrent()
       if (state === 'unavailable')
         throw Object.assign(new Error('Could not verify your secure session. Try again.'), { code: 'SECURE_SESSION_UNAVAILABLE' })
       if (state !== 'ok')
         throw Object.assign(new Error('Your session changed. Open this screen again.'), { code: 'SESSION_CHANGED' })
-      return await sendWithBuyer(token, visitor, path, method, body, extraHeaders)
+    }
+    const current = async () => await verifyCurrent() === 'ok'
+    const boundSend: NativeApi['send'] = async (path, method, body, extraHeaders) => {
+      await assertCurrent()
+      return await sendWithBuyer(token, visitor, path, method, body, extraHeaders, assertCurrent)
     }
     return { scope, current, send: boundSend }
   }

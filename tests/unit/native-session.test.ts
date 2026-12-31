@@ -202,3 +202,91 @@ test('authenticates the native shell from its secure store and removes the old W
     }
   }
 })
+
+test('idempotent GET reads and /api/csrf retry once on transient 502/504 without retrying 503, POST, or stale sessions (#160)', async () => {
+  const origin = 'https://native-gateway.example.invalid'
+  const store = new Map([
+    [`tipami.session:${origin}`, 'fixture:buyer-a'],
+    ['tipami.visitor', 'originalguestfixture'],
+  ])
+  const host = {
+    platform: 'ios',
+    secureStorage: {
+      get: (key: string) => store.get(key) ?? null,
+      set: (key: string, value: string) => store.set(key, value),
+      delete: (key: string) => store.delete(key),
+    },
+  }
+  const api = createNativeApi(host, origin)
+  const bound = await api.bindSession()
+  const calls: string[] = []
+  let accountAttempts = 0
+  let publicAttempts = 0
+  let csrfAttempts = 0
+  let postAttempts = 0
+  let serviceUnavailableAttempts = 0
+  let switchedAttempts = 0
+
+  const network = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input)
+    const method = (init?.method ?? 'GET').toUpperCase()
+    calls.push(`${method} ${url.slice(origin.length)}`)
+
+    if (url.endsWith('/api/account')) {
+      return ++accountAttempts === 1
+        ? new Response(null, { status: 502 })
+        : Response.json({ data: { signedIn: true } })
+    }
+    if (url.endsWith('/api/businesses?lat=51.25')) {
+      return ++publicAttempts === 1
+        ? new Response(null, { status: 504 })
+        : Response.json({ data: [{ slug: 'nonna-pia' }] })
+    }
+    if (url.endsWith('/api/csrf')) {
+      if (++csrfAttempts === 1)
+        return new Response(null, { status: 504 })
+      return new Response(null, {
+        status: 204,
+        headers: { 'Set-Cookie': `X-CSRF-Token=${'a'.repeat(32)}; Path=/; SameSite=Lax` },
+      })
+    }
+    if (url.endsWith('/api/orders/1/ping') && method === 'POST') {
+      postAttempts++
+      return new Response(null, { status: 502 })
+    }
+    if (url.endsWith('/api/businesses/outage')) {
+      serviceUnavailableAttempts++
+      return new Response(null, { status: 503 })
+    }
+    if (url.endsWith('/api/me')) {
+      switchedAttempts++
+      store.set(`tipami.session:${origin}`, 'fixture:buyer-b')
+      return new Response(null, { status: 502 })
+    }
+    return Response.json({ ok: true })
+  })
+
+  try {
+    expect(await bound.send('/api/account')).toMatchObject({ ok: true, status: 200, body: { data: { signedIn: true } } })
+    expect(accountAttempts).toBe(2)
+
+    expect(await api.browseBusinesses('lat=51.25')).toMatchObject({ ok: true, status: 200, body: { data: [{ slug: 'nonna-pia' }] } })
+    expect(publicAttempts).toBe(2)
+
+    // POST never retries on 502, while its preceding /api/csrf GET recovers from a single 504.
+    expect(await bound.send('/api/orders/1/ping', 'POST', { ok: true })).toMatchObject({ ok: false, status: 502 })
+    expect(csrfAttempts).toBe(2)
+    expect(postAttempts).toBe(1)
+
+    // 503 does not retry so explicit maintenance/retry screens still appear on the first failure.
+    expect(await bound.send('/api/businesses/outage')).toMatchObject({ ok: false, status: 503 })
+    expect(serviceUnavailableAttempts).toBe(1)
+
+    // A session change during backoff aborts the retry before hitting the network again.
+    await expect(bound.send('/api/me')).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+    expect(switchedAttempts).toBe(1)
+  }
+  finally {
+    network.mockRestore()
+  }
+})
