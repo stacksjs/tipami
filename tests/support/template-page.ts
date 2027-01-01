@@ -103,9 +103,10 @@ export async function templatePage(url = 'https://tipami.test/') {
   }
 
   function button(text: RegExp): HTMLButtonElement {
-    const found = all('button').find(candidate => text.test((candidate.textContent ?? '').trim()))
+    const label = (candidate: Element) => (candidate.textContent ?? '').replace(/\s+/g, ' ').trim()
+    const found = all('button').find(candidate => text.test(label(candidate)))
     if (!found)
-      throw new Error(`No button reads ${text}. Buttons: ${all('button').map(each => each.textContent?.trim()).join(' | ')}`)
+      throw new Error(`No button reads ${text}. Buttons: ${all('button').map(label).join(' | ')}`)
     return found as HTMLButtonElement
   }
 

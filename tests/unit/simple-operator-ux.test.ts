@@ -67,7 +67,7 @@ describe('workspace hub on account and header', () => {
 
 describe('kitchen board simplicity', () => {
   test('filters active orders by stage, labels sound state, and links straight to sold-out menu', async () => {
-    const account = signedIn({ businesses: [restaurant] })
+    const account = signedIn({ businesses: [restaurant], permissions: ['business.manage'] })
     const board = {
       business: { id: 9, slug: 'bella-roma', name: 'Bella Roma', currency: 'usd', timeZone: 'America/Chicago', isHomeKitchen: false, isFarm: false },
       today: { orders: 3, grossCents: 6400, netCents: 6200 },

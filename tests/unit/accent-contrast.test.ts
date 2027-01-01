@@ -24,16 +24,13 @@ function tokens(selector: string): Record<string, string> {
   return found
 }
 
-/** `:root` as it reads outside a media query; the dark scheme's own `:root` only restates --action. */
+/** `:root` defines light tokens; dark themes override `--action` under explicit and system dark selectors. */
 const root = tokens(':root')
-const darkAction = /@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/.exec(css)![1]!
-const lightAction = /:root \{([^}]*--action:[^}]*)\}/.exec(css)![1]!
-const action = (block: string) => /--action:\s*([^;]+);/.exec(block)![1]!.trim()
 
 const themes = {
-  'light': { ...root, '--action': action(lightAction) },
-  'dark, chosen': { ...root, '--action': action(darkAction), ...tokens(':root[data-theme=\'dark\']') },
-  'dark, by the system': { ...root, '--action': action(darkAction), ...tokens(':root:not([data-theme=\'light\'])') },
+  'light': root,
+  'dark, chosen': { ...root, ...tokens(':root[data-theme=\'dark\']') },
+  'dark, by the system': { ...root, ...tokens(':root:not([data-theme=\'light\'])') },
 } as Record<string, Record<string, string>>
 
 type Color = [red: number, green: number, blue: number, alpha: number]

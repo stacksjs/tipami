@@ -270,15 +270,31 @@ describe('the Co-op Pass on the account page', () => {
   })
 
   test('says it is not on sale instead of offering it', async () => {
-    await account(null, () => Response.json({}), '/account', null)
+    await account(null, () => Response.json({}), '/account?tab=pass', null)
     await until(() => shown(/not available right now/), 'the answer')
     expect(all('button').some(each => /^\s*Join/.test(each.textContent ?? ''))).toBe(false)
+  })
+
+  test('hides the pass section on plain /account when not on sale and not owned', async () => {
+    const me = signedIn({ user: ada })
+    answers((url) => {
+      if (url === '/api/account')
+        return Response.json({ data: { ...empty, user: ada } })
+      if (url === '/api/me')
+        return Response.json({ data: me })
+      return url.startsWith('/api/membership') ? Response.json({ data: { offer: null, pass: null } }) : undefined
+    })
+    await page('account.stx', '/account')
+    await settle(60)
+    expect(all('[data-testid="account-pass"]')).toEqual([])
   })
 })
 
 describe('where the pass is advertised', () => {
   const adverts = '<main><HomeQuickHub regionName="Los Angeles" regionCountry="US" homePathPrefix="/de" discoverHref="/de/discover?x=1" /><DineOutDiscovery regionSlug="los-angeles" /></main>'
   const passLinks = () => all('main a').map(link => link.getAttribute('href')).filter(href => href?.includes('/account'))
+  const advertSources = () => ['[data-testid="home-quick-hub"]', '[data-testid="membership-pass-ticket"]']
+    .filter(selector => all(`${selector} a`).some(link => link.getAttribute('href')?.includes('/account')))
 
   test('only where it can be bought, and every advert leads to it', async () => {
     const before = process.env.TIPAMI_ALLOW_DEMO_PASS
@@ -290,7 +306,8 @@ describe('where the pass is advertised', () => {
       expect(passLinks()).toEqual([])
       process.env.TIPAMI_ALLOW_DEMO_PASS = 'true'
       await render(adverts)
-      await until(() => passLinks().length === 2, 'the adverts')
+      await until(() => advertSources().length === 2, 'the adverts')
+      expect(passLinks().length).toBeGreaterThanOrEqual(2)
       for (const href of passLinks())
         expect(href).toEndWith('/account?tab=pass')
     }

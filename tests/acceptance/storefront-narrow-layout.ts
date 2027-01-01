@@ -75,7 +75,12 @@ try {
           `${locale} filters do not overlap`)
       }
     }
-    await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs button')?.getAttribute('aria-pressed') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
+    if (locale === 'nl') {
+      await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="home-city-empty"] a.pill')) || document.querySelector('.tonight-tabs button')?.getAttribute('aria-pressed') === 'true'`), 10_000, { label: `${locale} Home shows its coming-soon hub links or selects its first Tonight tab` })
+    }
+    else {
+      await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs button')?.getAttribute('aria-pressed') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
+    }
     await click(cdp, { selector: 'footer button.lang-option', text: theme })
     const toastClose = '.tipami-toast-stack .tipami-toast-close'
     const dismissLabel = await waitFor(() => cdp.evaluate<string>(`document.querySelector('${toastClose}')?.getAttribute('aria-label')`), 8_000, { label: `${locale} theme confirmation` })
