@@ -14,8 +14,8 @@ function expectTheme(mode: 'dark' | 'light', control: string) {
   return waitFor(() => cdp.evaluate<boolean>(`(() => {
     const root = document.documentElement;
     const buttons = Array.from(document.querySelectorAll('footer button.lang-option[aria-pressed="true"]'));
-    const heading = document.querySelector('footer h2.web-text-ink-soft');
-    return heading && getComputedStyle(heading).color === ${JSON.stringify(mode === 'dark' ? 'rgb(163, 163, 171)' : 'rgb(95, 95, 102)')}
+    const muted = document.querySelector('footer .web-text-ink-soft');
+    return Boolean(muted) && getComputedStyle(muted).color === ${JSON.stringify(mode === 'dark' ? 'rgb(163, 163, 171)' : 'rgb(95, 95, 102)')}
       && root?.dataset.theme === ${JSON.stringify(mode)}
       && getComputedStyle(root).getPropertyValue('--paper').trim() === ${JSON.stringify(mode === 'dark' ? '#19191b' : '#ffffff')}
       && buttons.length === 1 && buttons[0].textContent.trim() === ${JSON.stringify(control)};
