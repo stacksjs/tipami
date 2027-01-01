@@ -15,12 +15,13 @@ export interface TipamiQrOptions {
 }
 
 /**
- * Shared rounded, branded QR options for `ts-qr-codes`.
+ * Shared branded QR options for `ts-qr-codes`.
  *
- * Uses circular dot modules, rounded finder eyes, warm obsidian ink on pure
- * white, and the Tipami squircle mark in the center (which automatically
- * enables Level H 30% error correction and clears modules under the logo so
- * phone cameras and `jsqr` scan reliably).
+ * Uses crisp square data modules (100% cell fill so small phone-sized QR codes
+ * scan reliably under `jsqr` and camera decoders), rounded finder eyes, warm
+ * obsidian ink on pure white, and the Tipami squircle mark in the center (which
+ * automatically enables Level H 30% error correction and clears modules under
+ * the logo).
  */
 export function tipamiQrOptions(options: TipamiQrOptions = {}): SvgOptions {
   return {
@@ -29,7 +30,7 @@ export function tipamiQrOptions(options: TipamiQrOptions = {}): SvgOptions {
     title: options.title,
     color: '#1b1a18',
     background: '#ffffff',
-    moduleStyle: 'dots',
+    moduleStyle: 'square',
     finderStyle: 'rounded',
     logo: {
       content: TIPAMI_QR_LOGO_SVG,

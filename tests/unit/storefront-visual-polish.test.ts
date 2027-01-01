@@ -9,10 +9,10 @@ import searchEngineConfig from '../../config/search-engine'
 const root = join(import.meta.dir, '../..')
 
 describe('Storefront visual polish, branded QR, avatars, farm uniqueness, and SearchHQ', () => {
-  test('tipamiQrSvg and tipamiQrDataUri emit rounded modules, rounded finders, and the Tipami center mark', () => {
+  test('tipamiQrSvg and tipamiQrDataUri emit crisp data modules, rounded finders, and the Tipami center mark', () => {
     const svg = tipamiQrSvg('https://tipami.org/#get-the-app', { size: 152, title: 'Scan on your phone' })
     expect(svg).toContain('<svg')
-    expect(svg).toContain('<circle ')
+    expect(svg).toContain('<path fill="#1b1a18"')
     expect(svg).toContain('rx="1.2"')
     expect(svg).toContain('fill="#fa5f2c"')
     expect(svg).toContain('Scan on your phone')
