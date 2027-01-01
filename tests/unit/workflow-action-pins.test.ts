@@ -49,13 +49,19 @@ describe('GitHub Actions workflows', () => {
     expect(mismatches).toEqual([])
   })
 
-  test('publishes GitHub releases through the Pantry release action with checksums and changelog', () => {
+  test('publishes GitHub releases and Pantry Marketplace artifacts through the Pantry release action', () => {
     const releaseWorkflow = readFileSync(join(workflows, 'release.yml'), 'utf8')
     expect(releaseWorkflow).toContain("release: 'true'")
     expect(releaseWorkflow).toContain('release-files: release/*')
     expect(releaseWorkflow).toContain("release-checksums: 'true'")
     expect(releaseWorkflow).toContain('release-changelog: auto')
     expect(releaseWorkflow).toContain('release-attach-changelog: section')
+    expect(releaseWorkflow).toContain("release-pantry: 'true'")
+    expect(releaseWorkflow).toContain('release-pantry-domain: github.com/stacksjs/tipami')
+    expect(releaseWorkflow).toContain('release-pantry-artifact: ${{ steps.macos_artifact.outputs.dmg }}')
+    expect(releaseWorkflow).toContain('release-pantry-platform: darwin-arm64')
+    expect(releaseWorkflow).toContain('release-source-revision: ${{ steps.tag.outputs.revision }}')
+    expect(releaseWorkflow).toContain('token: ${{ secrets.PANTRY_TOKEN }}')
     expect(releaseWorkflow).toContain('release-token: ${{ secrets.GITHUB_TOKEN }}')
   })
 })

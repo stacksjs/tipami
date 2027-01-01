@@ -92,7 +92,9 @@ jobs:
           case "$RELEASE_TAG" in
             *[!a-zA-Z0-9.+-]*|'') exit 1 ;;
           esac
+          REVISION="$(git rev-parse --verify "${RELEASE_TAG}^{commit}" 2>/dev/null || git rev-parse HEAD)"
           printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          printf 'revision=%s\n' "$REVISION" >> "$GITHUB_OUTPUT"
 
       - name: Download macOS Installer
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -100,15 +102,29 @@ jobs:
           name: release-macos
           path: release
 
+      - name: Locate macOS Installer
+        id: macos_artifact
+        run: |
+          set -euo pipefail
+          DMG="$(find release -maxdepth 1 -type f -name 'Tipami-*.dmg' | sort | head -n 1)"
+          test -s "$DMG"
+          printf 'dmg=%s\n' "$DMG" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
         uses: pantry-pm/pantry/packages/action@e9b3c9baf80a75c2650f0bb5dbf509158d874811 # v0.11.240
         with:
           version: '0.11.240'
           install: 'false'
+          token: ${{ secrets.PANTRY_TOKEN }}
           release: 'true'
           release-tag: ${{ steps.tag.outputs.tag }}
           release-files: release/*
           release-checksums: 'true'
           release-changelog: auto
           release-attach-changelog: section
+          release-pantry: 'true'
+          release-pantry-domain: github.com/stacksjs/tipami
+          release-pantry-artifact: ${{ steps.macos_artifact.outputs.dmg }}
+          release-pantry-platform: darwin-arm64
+          release-source-revision: ${{ steps.tag.outputs.revision }}
           release-token: ${{ secrets.GITHUB_TOKEN }}
