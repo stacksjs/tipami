@@ -112,6 +112,8 @@ declare global {
   const fetchLocations: typeof autoImports.fetchLocations
   const selectVisitorLocation: typeof autoImports.selectVisitorLocation
   const detectBrowserLocation: typeof autoImports.detectBrowserLocation
+  const clampPopoverOffset: typeof autoImports.clampPopoverOffset
+  const measurePopoverOffset: typeof autoImports.measurePopoverOffset
   const locationHrefFor: typeof autoImports.locationHrefFor
   const ensureMapStyles: typeof autoImports.ensureMapStyles
   const basemap: typeof autoImports.basemap
