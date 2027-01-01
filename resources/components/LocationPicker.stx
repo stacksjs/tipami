@@ -35,9 +35,11 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
   </button>
 
   <div
+    ref="pickerDialog"
     :if="open()"
     x-cloak
-    class="absolute left-0 top-full z-50 mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel"
+    :style="panelStyle()"
+    class="absolute left-0 top-full z-50 mt-2 p-3 max-w-[calc(100vw-1.5rem)] w-[320px] rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel"
     role="dialog"
     aria-label="{{ t('location.pick_city') }}"
   >
@@ -100,7 +102,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
 
 <script client lang="ts">
 import type { ClientLocationOption } from '../functions/location-picker'
-import { detectBrowserLocation, fetchLocations, locationHrefFor, selectVisitorLocation } from '../functions/location-picker'
+import { detectBrowserLocation, fetchLocations, locationHrefFor, measurePopoverOffset, selectVisitorLocation } from '../functions/location-picker'
 import { say } from '../functions/i18n'
 
 const cityLabel = state(String({{ currentCity }} || 'Los Angeles'))
@@ -113,13 +115,20 @@ const loading = state(false)
 const locating = state(false)
 const choosing = state(false)
 const locationError = state('')
+const panelOffset = state(0)
 const pickerRoot = useRef<HTMLElement>('pickerRoot')
 const pickerButton = useRef<HTMLButtonElement>('pickerButton')
+const pickerDialog = useRef<HTMLElement>('pickerDialog')
 const citySearch = useRef<HTMLInputElement>('citySearch')
 
 const nearMeLabel = say('location.use_my_location', 'Use my current location')
 const locatingLabel = say('location.locating', 'Finding your city...')
 const selectedLabel = derived(() => countryLabel() ? `${cityLabel()}, ${countryLabel()}` : cityLabel())
+const panelStyle = derived(() => panelOffset() ? `left: ${panelOffset()}px` : '')
+
+function alignPanel(): void {
+  panelOffset.set(measurePopoverOffset(pickerRoot.current, pickerDialog.current))
+}
 
 let loadSeq = 0
 const search = useTimeout(() => { void loadOptions() }, 180)
@@ -138,6 +147,7 @@ function closePicker(): void {
   search.stop()
   loadSeq++
   loading.set(false)
+  panelOffset.set(0)
   open.set(false)
 }
 
@@ -146,8 +156,12 @@ function toggleOpen(): void {
     closePicker()
     return
   }
+  panelOffset.set(0)
   open.set(true)
-  void nextTick(() => citySearch.current?.focus())
+  void nextTick(() => {
+    alignPanel()
+    citySearch.current?.focus()
+  })
   locationError.set('')
   if (options().length === 0)
     void loadOptions()
@@ -208,6 +222,10 @@ useEventListener('pointerdown', (event: PointerEvent) => {
   const target = event.target as HTMLElement | null
   if (!target?.closest?.('[data-testid="global-location-picker"]'))
     closePicker()
+})
+useEventListener('resize', () => {
+  if (open())
+    alignPanel()
 })
 onDestroy(() => { loadSeq++ })
 </script>

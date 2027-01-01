@@ -15,6 +15,44 @@ export interface ClientLocationOption {
   subtitle: string
 }
 
+export interface HorizontalBounds {
+  left: number
+  right: number
+}
+
+/**
+ * Compute the horizontal pixel offset that keeps an anchored popover inside
+ * the viewport on narrow screens (for example when a preceding label shifts
+ * the trigger away from the left edge at 320px).
+ */
+export function clampPopoverOffset(
+  anchor: HorizontalBounds,
+  panelWidth: number,
+  viewportWidth: number,
+  margin = 12,
+): number {
+  if (viewportWidth <= 0 || panelWidth <= 0)
+    return 0
+  const minLeft = Math.min(margin, Math.max(0, (viewportWidth - panelWidth) / 2))
+  const maxLeft = Math.max(minLeft, viewportWidth - margin - panelWidth)
+  const clampedLeft = Math.min(Math.max(anchor.left, minLeft), maxLeft)
+  const shift = Math.round((clampedLeft - anchor.left) * 100) / 100
+  return Object.is(shift, -0) ? 0 : shift
+}
+
+/** Measure an anchored popover against the current viewport width without mutating it. */
+export function measurePopoverOffset(anchor: HTMLElement | null, panel?: HTMLElement | null, margin = 12): number {
+  const dialog = panel ?? anchor?.querySelector<HTMLElement>('[role="dialog"]') ?? null
+  if (!anchor || !dialog)
+    return 0
+  const viewportWidth = globalThis.document?.documentElement?.clientWidth || globalThis.innerWidth || 0
+  if (viewportWidth <= 0)
+    return 0
+  const anchorRect = anchor.getBoundingClientRect()
+  const panelWidth = dialog.getBoundingClientRect().width
+  return clampPopoverOffset({ left: anchorRect.left, right: anchorRect.right }, panelWidth, viewportWidth, margin)
+}
+
 export async function fetchLocations(query: string, limit = 10): Promise<ClientLocationOption[]> {
   try {
     const params = new URLSearchParams({ limit: String(limit) })
