@@ -196,6 +196,16 @@ try {
       throw error
     }
 
+    if (entry === 'history') {
+      // A past order with a sold-out dish says so before it leaves the page.
+      const missing = await waitFor(() => cdp.evaluate<string | null>(`document.querySelector('[data-testid="orders-reorder-unavailable"]')?.textContent.trim() ?? null`),
+        15_000, { label: 'order history names the unavailable item before reordering' })
+      assert(missing.includes(excluded), 'The reorder preview identifies the unavailable item')
+      assert.equal(await cdp.evaluate('location.pathname'), path, 'The preview waits for the buyer to continue')
+      assert.equal(await cdp.evaluate(`localStorage.getItem(${basketKey})`), null, 'The preview leaves the basket alone')
+      await click(cdp, '[data-testid="orders-reorder-confirm"]')
+    }
+
     await waitFor(() => cdp.evaluate(`location.pathname === ${JSON.stringify(destination + businessSlug)}`), 20_000, { label: 'reorder opens the correct store in the original language' })
     const stored = await cdp.evaluate<{ lines: Array<{ productId: number, quantity: number, unitCents: number, notes: string }>, currency: string, fulfilment: string } | null>(
       `JSON.parse(localStorage.getItem(${basketKey}))`,
