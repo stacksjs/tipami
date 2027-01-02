@@ -235,6 +235,15 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
 
           <AccountPass currency="{{ passCurrency }}" :account="addressOwner()" />
 
+          <a href="{{ accountPrefix }}/password/change" class="flex gap-4 items-center mt-6 p-4 rounded-[1.25rem] duration-300 transition-colors web-bg-paper-raised web-bordered-panel web-shadow-rest" data-testid="account-change-password-link">
+            <span class="icon-tile icon-tile-accent"><i class="h-5 w-5 i-hugeicons-lock-password" aria-hidden="true"></i></span>
+            <span class="flex-1 min-w-0">
+              <span class="block font-semibold text-[15px]">{{ t('password_change.card_title') }}</span>
+              <span class="block text-[13px] web-text-ink-soft">{{ t('password_change.card_body') }}</span>
+            </span>
+            <i class="flex-none h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
+          </a>
+
           <AccountData @deleted="afterDeletion()" />
 
           <p :if="signOutFailed()" x-cloak role="alert" class="mt-8 text-[13px] web-text-accent">{{ t('account.sign_out_failed') }}</p>
@@ -396,12 +405,12 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
                   enterkeyhint="go"
                   required
                   :value="password()"
-                  @input="password.set($event.target.value)"
+                  @input="password.set($event.target.value); error.set('')"
                   maxlength="200"
                   class="account-input"
                 >
-                <p :if="mode() === 'register'" class="flex gap-1.5 items-center mt-2 text-[12.5px]" :class="password().length >= 8 ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'" data-testid="account-register-pw-hint">
-                  <i class="h-3.5 w-3.5" :class="password().length >= 8 ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'" aria-hidden="true"></i>
+                <p :if="mode() === 'register'" class="flex gap-1.5 items-center mt-2 text-[12.5px]" :class="[...password()].length >= 8 ? 'font-medium web-text-mint-ink' : 'web-text-ink-soft'" data-testid="account-register-pw-hint">
+                  <i class="h-3.5 w-3.5" :class="[...password()].length >= 8 ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'" aria-hidden="true"></i>
                   <span>{{ t('user_stories.password_check_length') }}</span>
                 </p>
                 <p :if="mode() === 'login'" class="mt-1 text-right">

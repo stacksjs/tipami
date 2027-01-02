@@ -4393,6 +4393,9 @@ password_change:
   saved: "Your new password is saved. Other devices were signed out."
   continue: "Continue"
   signed_in_as: "Signed in as {email}."
+  session_expired: "Your sign-in expired. Sign in again to save a new password."
+  card_title: "Change password"
+  card_body: "Update your password and sign out other devices."
 
 impersonation:
   section_title: "View as restaurant or user"

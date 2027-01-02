@@ -53,7 +53,6 @@ const config: PickierOptions = {
         '1798071000001-add-send-key-to-kitchen-messages.sql',
         '1798071000003-create-push-device-kitchens.sql',
         '1798071000004-skip-announcing-old-kitchen-orders.sql',
-        '1798071000005-add-waitlist-and-pass-foreign-keys.sql',
         // Keep the original five expression indexes in the immutable migration history.
         '1797760411982-create-time-ordered-indexes.sql',
       ],

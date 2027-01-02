@@ -1,4 +1,5 @@
 <script server>
+import { passwordPolicy } from '@stacksjs/auth/password-policy'
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
 
 /*
@@ -8,6 +9,7 @@ import { currentLocale, t } from '../../../app/Actions/Locale/translate'
 const pageTitle = `${t('password_change.title')} - Tipami`
 const pageDescription = t('password_change.intro')
 const canonicalPath = '/password/change'
+const minPasswordLength = passwordPolicy().minLength
 
 const clientStrings = JSON.stringify({
   'password_reset.save': t('password_reset.save'),
@@ -19,6 +21,7 @@ const clientStrings = JSON.stringify({
   'password_change.same_as_current': t('password_change.same_as_current'),
   'password_change.wrong_current': t('password_change.wrong_current'),
   'password_change.signed_in_as': t('password_change.signed_in_as', { email: '{email}' }),
+  'password_change.session_expired': t('password_change.session_expired'),
   'account.one_moment': t('account.one_moment'),
 })
 </script>
@@ -64,7 +67,7 @@ const clientStrings = JSON.stringify({
                 required
                 maxlength="200"
                 :value="current()"
-                @input="current.set($event.target.value)"
+                @input="current.set($event.target.value); error.set(''); sessionExpired.set(false)"
                 class="account-input"
               >
             </label>
@@ -89,11 +92,11 @@ const clientStrings = JSON.stringify({
                 :type="showPassword() ? 'text' : 'password'"
                 autocomplete="new-password"
                 required
-                minlength="8"
+                minlength="{{ minPasswordLength }}"
                 maxlength="200"
                 aria-describedby="new-password-hint"
                 :value="password()"
-                @input="password.set($event.target.value)"
+                @input="password.set($event.target.value); error.set(''); sessionExpired.set(false)"
                 class="account-input"
               >
               <p id="new-password-hint" class="mt-1.5 text-[12px] web-text-ink-soft">{{ t('password_reset.password_hint') }}</p>
@@ -110,7 +113,7 @@ const clientStrings = JSON.stringify({
                 required
                 maxlength="200"
                 :value="repeated()"
-                @input="repeated.set($event.target.value)"
+                @input="repeated.set($event.target.value); error.set(''); sessionExpired.set(false)"
                 class="account-input"
               >
             </label>
@@ -130,7 +133,10 @@ const clientStrings = JSON.stringify({
               </li>
             </ul>
 
-            <p :if="error()" role="alert" class="font-medium text-[14px] web-text-accent">{{ error() }}</p>
+            <div :if="error()" role="alert" class="space-y-1.5 font-medium text-[14px] web-text-accent">
+              <p>{{ error() }}</p>
+              <a :if="sessionExpired()" :href="`${prefix}/account`" class="inline-block underline underline-offset-4 storefront-link">{{ t('account.sign_in') }}</a>
+            </div>
             <button type="submit" :disabled="busy()" class="w-full storefront-cta">
               {{ busy() ? say('account.one_moment', 'One moment…') : say('password_reset.save', 'Save the password') }}
             </button>
@@ -162,8 +168,10 @@ const clientStrings = JSON.stringify({
       const repeated = state('')
       const showPassword = state(false)
       const error = state('')
+      const sessionExpired = state(false)
       const busy = state(false)
-      const meetsLength = derived(() => [...password()].length >= 8)
+      const minLength = Number('{{ minPasswordLength }}') || 8
+      const meetsLength = derived(() => [...password()].length >= minLength)
       const differsFromCurrent = derived(() => password().length > 0 && password() !== current())
       const passwordsMatch = derived(() => password().length > 0 && password() === repeated())
 
@@ -193,7 +201,7 @@ const clientStrings = JSON.stringify({
           error.set(say('password_change.wrong_current', 'Your current password is not right.'))
           return
         }
-        if ([...password()].length < 8) {
+        if ([...password()].length < minLength) {
           error.set(say('password_reset.too_short', 'Use at least 8 characters.'))
           return
         }
@@ -208,6 +216,7 @@ const clientStrings = JSON.stringify({
 
         busy.set(true)
         error.set('')
+        sessionExpired.set(false)
         try {
           const response = await put('/me/password', {
             current_password: current(),
@@ -224,17 +233,31 @@ const clientStrings = JSON.stringify({
             return
           }
           const payload = await response.json().catch(() => ({}))
-          if (response.status === 429) {
+          const firstFieldError = (() => {
+            const errs = payload?.errors
+            if (!errs || typeof errs !== 'object')
+              return ''
+            for (const list of Object.values(errs as Record<string, unknown>)) {
+              if (Array.isArray(list) && typeof list[0] === 'string' && list[0])
+                return list[0]
+            }
+            return ''
+          })()
+          if (response.status === 401) {
+            sessionExpired.set(true)
+            error.set(say('password_change.session_expired', 'Your sign-in expired. Sign in again to save a new password.'))
+          }
+          else if (response.status === 429) {
             error.set(say('password_reset.too_many', 'Too many tries. Wait a few minutes and try again.'))
           }
           else if (response.status === 422 && payload?.errors?.current_password) {
             error.set(say('password_change.wrong_current', 'Your current password is not right.'))
           }
           else if (response.status === 422) {
-            error.set(payload?.message || say('password_reset.refused', 'Choose a different password. This one is too easy to guess or was used before.'))
+            error.set(payload?.message || firstFieldError || say('password_reset.refused', 'Choose a different password. This one is too easy to guess or was used before.'))
           }
           else {
-            error.set(say('password_reset.save_failed', 'Could not save the password. Try again.'))
+            error.set(payload?.message || firstFieldError || say('password_reset.save_failed', 'Could not save the password. Try again.'))
           }
         }
         catch {

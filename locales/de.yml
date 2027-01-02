@@ -4390,6 +4390,9 @@ password_change:
   saved: "Dein neues Passwort ist gespeichert. Andere Geräte wurden abgemeldet."
   continue: "Weiter"
   signed_in_as: "Angemeldet als {email}."
+  session_expired: "Deine Anmeldung ist abgelaufen. Melde dich erneut an, um ein neues Passwort zu speichern."
+  card_title: "Passwort ändern"
+  card_body: "Aktualisiere dein Passwort und melde andere Geräte ab."
 
 impersonation:
   section_title: "Als Restaurant oder Konto ansehen"

@@ -4,6 +4,11 @@ import { schema } from '@stacksjs/validation'
 export default defineModel({
   name: 'WaitlistEntry',
   table: 'waitlist_entries',
+  belongsTo: [
+    { model: 'Business', onDelete: 'cascade' },
+    { model: 'Customer', onDelete: 'set null' },
+    { model: 'Table', onDelete: 'set null' },
+  ],
   indexes: [
     { name: 'waitlist_entries_business_status_idx', columns: ['business_id', 'status'] },
     { name: 'waitlist_entries_status_notified_instant_index', columns: ['status', 'notified_at'], expressions: { notified_at: 'julianday' } },

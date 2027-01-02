@@ -15,19 +15,46 @@ adoptLegacyStorage()
  * to one of them was a fix to one of them.
  */
 
-/** Read the current server-issued token, which may change between writes. */
+/** Read the current server-issued token, preferring the last duplicate to match server csrfCookieToken(). */
 export function csrfToken(): string {
-  const match = document.cookie.match(/(?:^|;\s*)X-CSRF-Token=([^;]+)/)
+  const raw = typeof document !== 'undefined' ? document.cookie : ''
+  if (!raw)
+    return ''
 
-  return match ? decodeURIComponent(match[1] as string) : ''
+  let token = ''
+  for (const part of raw.split(';')) {
+    const separator = part.indexOf('=')
+    if (separator === -1)
+      continue
+    if (part.slice(0, separator).trim() !== 'X-CSRF-Token')
+      continue
+    const value = part.slice(separator + 1).trim()
+    if (!value)
+      continue
+    try {
+      token = decodeURIComponent(value)
+    }
+    catch {
+      token = value
+    }
+  }
+
+  return token
 }
 
 let csrfRefresh: Promise<string> | undefined
 
 /** Shared by simultaneous writes and by payment resuming in a system browser. */
-export function refreshCsrfCookie(): Promise<string> {
+export function refreshCsrfCookie(force = false): Promise<string> {
   // A stalled shared refresh would otherwise block every subsequent write.
-  csrfRefresh ??= fetch('/api/csrf', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+  if (force)
+    csrfRefresh = undefined
+  csrfRefresh ??= fetch('/api/csrf', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: force ? { 'X-Stacks-Csrf-Refresh': '1' } : undefined,
+    signal: AbortSignal.timeout(20_000),
+  })
     .then((response) => {
       const token = csrfToken()
       if (!response.ok || !token)
@@ -247,17 +274,56 @@ export function forgetBrowserBuyer(): void {
   globalThis.dispatchEvent?.(new Event('tipami:cart-changed'))
 }
 
+function isCsrfFailure(status: number, bodyText: string): boolean {
+  if (status === 419)
+    return true
+  if (status !== 403 || !bodyText)
+    return false
+  try {
+    const parsed = JSON.parse(bodyText) as { code?: string, message?: string, error?: string }
+    if (parsed.code === 'CSRF_MISMATCH')
+      return true
+    return String(parsed.message ?? parsed.error ?? '').toLowerCase().includes('csrf')
+  }
+  catch {
+    return bodyText.toLowerCase().includes('csrf')
+  }
+}
+
+/**
+ * Send a mutating request and recover once from a stale/rotated CSRF cookie
+ * (for example after sign-in rotated `X-CSRF-Token` or a tab sat open).
+ */
+async function writeWithCsrfRetry(execute: (headers: Record<string, string>) => Promise<Response>): Promise<Response> {
+  const first = await execute(await writeHeaders())
+  if (first.ok || (first.status !== 403 && first.status !== 419))
+    return first
+
+  const text = await first.clone().text().catch(() => '')
+  if (!isCsrfFailure(first.status, text))
+    return first
+
+  try {
+    await refreshCsrfCookie(true)
+    return await execute(await writeHeaders())
+  }
+  catch {
+    return first
+  }
+}
+
 /** POST JSON with every token this request could need. */
 export async function send(url: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-  const headers = await writeHeaders()
-  headers['Content-Type'] = 'application/json'
-
-  return fetch(url, {
-    method: 'POST',
-    headers,
-    credentials: 'same-origin',
-    body: JSON.stringify(body ?? {}),
-    signal,
+  const payload = JSON.stringify(body ?? {})
+  return writeWithCsrfRetry((headers) => {
+    headers['Content-Type'] = 'application/json'
+    return fetch(url, {
+      method: 'POST',
+      headers,
+      credentials: 'same-origin',
+      body: payload,
+      signal,
+    })
   })
 }
 
@@ -265,6 +331,7 @@ export async function send(url: string, body?: unknown, signal?: AbortSignal): P
 async function writeHeaders(): Promise<Record<string, string>> {
   const bearer = hasNativeMobileHost() ? await loadAuthToken() : ''
   const headers: Record<string, string> = {
+    'Accept': 'application/json',
     'x-csrf-token': csrfToken() || await refreshCsrfCookie(),
     'x-visitor': visitorToken(),
   }
@@ -282,39 +349,46 @@ async function writeHeaders(): Promise<Record<string, string>> {
  * the browser knows, and it writes the header itself when it is left alone.
  */
 export async function upload(url: string, form: FormData, signal?: AbortSignal): Promise<Response> {
-  return fetch(url, { method: 'POST', headers: await writeHeaders(), credentials: 'same-origin', body: form, signal })
+  return writeWithCsrfRetry(headers =>
+    fetch(url, { method: 'POST', headers, credentials: 'same-origin', body: form, signal }))
 }
 
 /** PATCH JSON, with the same tokens. */
 export async function patch(url: string, body?: unknown): Promise<Response> {
-  const headers = await writeHeaders()
-  headers['Content-Type'] = 'application/json'
-  return fetch(url, {
-    method: 'PATCH',
-    headers,
-    credentials: 'same-origin',
-    body: JSON.stringify(body ?? {}),
+  const payload = JSON.stringify(body ?? {})
+  return writeWithCsrfRetry((headers) => {
+    headers['Content-Type'] = 'application/json'
+    return fetch(url, {
+      method: 'PATCH',
+      headers,
+      credentials: 'same-origin',
+      body: payload,
+    })
   })
 }
 
 /** PUT JSON, with the same tokens. */
 export async function put(url: string, body?: unknown): Promise<Response> {
-  const headers = await writeHeaders()
-  headers['Content-Type'] = 'application/json'
-  return fetch(url, {
-    method: 'PUT',
-    headers,
-    credentials: 'same-origin',
-    body: JSON.stringify(body ?? {}),
+  const payload = JSON.stringify(body ?? {})
+  return writeWithCsrfRetry((headers) => {
+    headers['Content-Type'] = 'application/json'
+    return fetch(url, {
+      method: 'PUT',
+      headers,
+      credentials: 'same-origin',
+      body: payload,
+    })
   })
 }
 
 /** DELETE, with the same tokens. */
 export async function discard(url: string, body?: unknown): Promise<Response> {
-  const headers = await writeHeaders()
-  if (body !== undefined)
-    headers['Content-Type'] = 'application/json'
-  return fetch(url, { method: 'DELETE', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) })
+  const payload = body === undefined ? undefined : JSON.stringify(body)
+  return writeWithCsrfRetry((headers) => {
+    if (payload !== undefined)
+      headers['Content-Type'] = 'application/json'
+    return fetch(url, { method: 'DELETE', headers, credentials: 'same-origin', body: payload })
+  })
 }
 
 /** The invite credentials stay in the fragment and never travel in a request URL. */
@@ -381,7 +455,7 @@ export function money(cents: number, currency = 'usd'): string {
 
 /** GET, carrying the same tokens `send` does. */
 export async function apiGet(url: string, cache?: RequestCache, signal?: AbortSignal): Promise<Response> {
-  const headers: Record<string, string> = { 'x-visitor': visitorToken() }
+  const headers: Record<string, string> = { 'Accept': 'application/json', 'x-visitor': visitorToken() }
   // A browser's session travels in its HttpOnly cookie (see browserToken).
   const bearer = hasNativeMobileHost() ? await loadAuthToken() : ''
 

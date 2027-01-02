@@ -2351,7 +2351,7 @@
           },
           {
             "name": "open_rate",
-            "type": "integer",
+            "type": "float",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2359,7 +2359,7 @@
           },
           {
             "name": "click_rate",
-            "type": "integer",
+            "type": "float",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2367,7 +2367,7 @@
           },
           {
             "name": "conversion_rate",
-            "type": "integer",
+            "type": "float",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -3334,6 +3334,14 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 64
+          },
+          {
+            "name": "recovery_announced_for",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -3390,7 +3398,7 @@
           },
           {
             "name": "tax_rate",
-            "type": "integer",
+            "type": "float",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -5968,7 +5976,9 @@
               "mailgun",
               "postmark",
               "ses",
-              "sendgrid"
+              "sendgrid",
+              "postshiba",
+              "commshq"
             ],
             "enumTypeName": "email_webhook_events_provider_type"
           },
@@ -6460,7 +6470,14 @@
               "date",
               "file",
               "currency",
-              "section_break"
+              "section_break",
+              "number",
+              "url",
+              "time",
+              "multiselect",
+              "rating",
+              "hidden",
+              "signature"
             ],
             "enumTypeName": "form_fields_type_type"
           },
@@ -14267,7 +14284,7 @@
           },
           {
             "name": "rate",
-            "type": "integer",
+            "type": "float",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
@@ -24453,19 +24470,29 @@
           },
           {
             "name": "business_id",
-            "type": "integer",
+            "type": "bigint",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
-            "hasDefault": false
+            "hasDefault": false,
+            "references": {
+              "table": "businesses",
+              "column": "id",
+              "onDelete": "cascade"
+            }
           },
           {
             "name": "customer_id",
-            "type": "integer",
+            "type": "bigint",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
-            "hasDefault": false
+            "hasDefault": false,
+            "references": {
+              "table": "customers",
+              "column": "id",
+              "onDelete": "set null"
+            }
           },
           {
             "name": "guest_name",
@@ -24513,11 +24540,16 @@
           },
           {
             "name": "table_id",
-            "type": "integer",
+            "type": "bigint",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
-            "hasDefault": false
+            "hasDefault": false,
+            "references": {
+              "table": "tables",
+              "column": "id",
+              "onDelete": "set null"
+            }
           },
           {
             "name": "notified_at",
@@ -24612,11 +24644,16 @@
           },
           {
             "name": "customer_id",
-            "type": "integer",
+            "type": "bigint",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
-            "hasDefault": false
+            "hasDefault": false,
+            "references": {
+              "table": "customers",
+              "column": "id",
+              "onDelete": "set null"
+            }
           },
           {
             "name": "plan_code",
@@ -24758,12 +24795,28 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "membership_passes_subscription_unique",
+            "columns": [
+              "stripe_subscription_id"
+            ],
+            "type": "unique",
+            "where": "stripe_subscription_id IS NOT NULL AND stripe_subscription_id != ''"
+          },
+          {
+            "name": "membership_passes_checkout_unique",
+            "columns": [
+              "stripe_checkout_id"
+            ],
+            "type": "unique",
+            "where": "stripe_checkout_id IS NOT NULL"
           }
         ]
       }
     ]
   },
-  "hash": "428f50582982b03ee3a0f556be116de5c4b18ea386398772431cdf8bc5ded0ba",
+  "hash": "9b5e40f5ecb72fbbc9a544c0f39e020ee9072a3fa87f17943a8646ce1d5ffd3d",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-25T03:15:48.650Z"
+  "updatedAt": "2027-01-02T16:17:43.716Z"
 }

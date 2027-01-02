@@ -4,8 +4,13 @@ import { schema } from '@stacksjs/validation'
 export default defineModel({
   name: 'MembershipPass',
   table: 'membership_passes',
+  belongsTo: [
+    { model: 'Customer', onDelete: 'set null' },
+  ],
   indexes: [
     { name: 'membership_passes_user_status_idx', columns: ['user_id', 'status'] },
+    { name: 'membership_passes_subscription_unique', columns: ['stripe_subscription_id'], unique: true, where: 'stripe_subscription_id IS NOT NULL AND stripe_subscription_id != \'\'' },
+    { name: 'membership_passes_checkout_unique', columns: ['stripe_checkout_id'], unique: true, where: 'stripe_checkout_id IS NOT NULL' },
     { name: 'membership_passes_status_period_end_instant_index', columns: ['status', 'current_period_end'], expressions: { current_period_end: 'julianday' } },
   ],
   attributes: {

@@ -4390,6 +4390,9 @@ password_change:
   saved: "Je nieuwe wachtwoord is opgeslagen. Andere apparaten zijn uitgelogd."
   continue: "Doorgaan"
   signed_in_as: "Ingelogd als {email}."
+  session_expired: "Je sessie is verlopen. Log opnieuw in om een nieuw wachtwoord op te slaan."
+  card_title: "Wachtwoord wijzigen"
+  card_body: "Werk je wachtwoord bij en log andere apparaten uit."
 
 impersonation:
   section_title: "Bekijken als restaurant of gebruiker"

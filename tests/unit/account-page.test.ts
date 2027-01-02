@@ -170,6 +170,56 @@ describe('an account with two-factor sign-in', () => {
       spy.mockRestore()
     }
   })
+
+  test('password/change recovers automatically from a 403 CSRF mismatch and retries once', async () => {
+    let attempts = 0
+    const calls = answers((url, init) => {
+      if (url === '/me')
+        return Response.json({ id: 1, name: 'Ada', email: 'ada@example.test', password_change_required_at: '2026-12-29 10:00:00' })
+      if (url === '/api/csrf') {
+        document.cookie = 'X-CSRF-Token=refreshed-csrf-token'
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/me/password' && init?.method === 'PUT') {
+        attempts++
+        if (attempts === 1)
+          return Response.json({ error: 'Forbidden', message: 'CSRF token mismatch' }, { status: 403 })
+        return Response.json({ message: 'Your password was changed.' })
+      }
+      if (url === '/api/account/link' && init?.method === 'POST')
+        return Response.json({ data: {} })
+      return undefined
+    })
+    await page('password/change.stx', '/password/change')
+    await until(() => all('main input[name="current_password"]').length === 1, 'the password change form')
+    type(all('main input[name="current_password"]')[0], 'temporary-pass-123')
+    type(all('main input[name="password"]')[0], 'permanent-pass-456')
+    type(all('main input[name="password_confirmation"]')[0], 'permanent-pass-456')
+    await settle()
+    all('main form button[type="submit"]')[0]!.click()
+    await until(() => shown(/Your new password is saved/), 'the saved confirmation after CSRF retry')
+    expect(attempts).toBe(2)
+    expect(calls.some(call => call.url === '/api/csrf')).toBe(true)
+  })
+
+  test('password/change surfaces 401 session expiry with a sign-in link and 403 server messages', async () => {
+    answers((url, init) => {
+      if (url === '/me')
+        return Response.json({ id: 1, name: 'Ada', email: 'ada@example.test' })
+      if (url === '/me/password' && init?.method === 'PUT')
+        return Response.json({ error: 'Unauthorized', message: 'Invalid token' }, { status: 401 })
+      return undefined
+    })
+    await page('password/change.stx', '/password/change')
+    await until(() => all('main input[name="current_password"]').length === 1, 'the password change form')
+    type(all('main input[name="current_password"]')[0], 'temporary-pass-123')
+    type(all('main input[name="password"]')[0], 'permanent-pass-456')
+    type(all('main input[name="password_confirmation"]')[0], 'permanent-pass-456')
+    await settle()
+    all('main form button[type="submit"]')[0]!.click()
+    await until(() => shown(/Your sign-in expired/), 'the session expired alert')
+    expect(all('main [role="alert"] a[href="/account"]').length).toBe(1)
+  })
 })
 
 describe('the Co-op Pass on the account page', () => {
