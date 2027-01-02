@@ -31,8 +31,16 @@ export async function verifyMarketplaceCoverage(cdp: Cdp, origin: string, signIn
   }
 
   await cdp.send('Page.navigate', { url: origin + url('en') })
-  await selected('Los Angeles')
+  // Without a market in the URL the page opens on the first one in the roster,
+  // whichever city that is once another region launches.
+  const firstMarket = await waitFor(() => cdp.evaluate<string | null>(
+    `document.querySelector('${selectMarket} option[value]:not([value=""])')?.textContent.trim() ?? null`),
+  15_000, { label: 'Courier Coverage lists its markets' })
+  await selected(firstMarket)
+  assert.equal(await currentMarket(), null)
+  await choose('Los Angeles')
   await rosaAction('Remove courier')
+  assert.equal(await currentMarket(), la)
   await choose('Nordrhein-Westfalen')
   await rosaAction('Assign courier')
   assert.equal(await currentMarket(), nrw, 'The selected market is shareable')
@@ -40,7 +48,7 @@ export async function verifyMarketplaceCoverage(cdp: Cdp, origin: string, signIn
   await cdp.evaluate('history.back()')
   await selected('Los Angeles')
   await rosaAction('Remove courier')
-  assert.equal(await currentMarket(), null)
+  assert.equal(await currentMarket(), la)
   await cdp.evaluate('history.forward()')
   await selected('Nordrhein-Westfalen')
   await rosaAction('Assign courier')
