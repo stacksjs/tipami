@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { buildMigrationPlan, generateDiffSql } from 'bun-query-builder'
+import Business from '../../app/Models/Business'
+import Customer from '../../app/Models/Customer'
 import MembershipPass from '../../app/Models/MembershipPass'
+import Table from '../../app/Models/Table'
 import WaitlistEntry from '../../app/Models/WaitlistEntry'
 import { refreshDatabase } from '../support/database'
 
@@ -105,7 +108,9 @@ describe('time-ordered polls and sweeps search by the instant', () => {
       })
     }
 
-    const built = buildMigrationPlan({ WaitlistEntry, MembershipPass }, { dialect: 'sqlite' })
+    // The models they reference are planned too: a foreign key to a model that is not there is left out.
+    const planned = buildMigrationPlan({ Business, Customer, Table, WaitlistEntry, MembershipPass }, { dialect: 'sqlite' })
+    const built = { ...planned, tables: planned.tables.filter(({ table }) => table === 'waitlist_entries' || table === 'membership_passes') }
     const adopted = {
       dialect: 'sqlite' as const,
       tables: snapshot.tables.filter((entry: { table: string }) => entry.table === 'waitlist_entries' || entry.table === 'membership_passes'),
