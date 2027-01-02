@@ -81,6 +81,20 @@ describe('Rex-inspired Tipami marketing landing page', () => {
     }
   })
 
+  test('hero showcase mirrors Tipami desktop and iOS app UIs in both light and dark modes', () => {
+    expect(heroComponent).toContain('data-testid="hero-app-showcase"')
+    expect(heroComponent).toContain('class="hero-win-tabs"')
+    expect(heroComponent).toContain('class="hero-app-card hero-featured-place"')
+    expect(heroComponent).toContain('class="hero-order-sheet"')
+    expect(heroComponent).toContain('class="hero-win-cta"')
+    expect(heroComponent).toContain('class="hero-phone-place"')
+    expect(heroComponent).toContain('class="hero-phone-homebar"')
+    expect(bentoCss).toContain('--bento-stage-surface: #faf8f5;')
+    expect(bentoCss).toContain('--bento-stage-surface: #141417;')
+    expect(bentoCss).toContain('--bento-stage-map-bg:')
+    expect(homeView).toContain(':heroPlaces="heroShowcasePlaces"')
+  })
+
   test('preserves all key storefront home landmarks and anchors', () => {
     for (const marker of [
       'id="main-content"',

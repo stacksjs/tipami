@@ -154,7 +154,7 @@ defineClientPayload({ supportHref })
             <a
               href="{{ trackPrefix }}/orders"
               aria-label="{{ t('orders.title') }}"
-              class="flex absolute left-4 top-4 z-[700] items-center justify-center h-10 w-10 rounded-full shadow-sm web-bg-paper-raised web-bordered-panel web-text-ink"
+              class="flex absolute left-4 top-4 z-[700] items-center justify-center h-11 w-11 rounded-full shadow-sm web-bg-paper-raised web-bordered-panel web-text-ink"
               data-testid="tracking-map-close"
             >
               <i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>

@@ -140,7 +140,7 @@ const structuredDataJson = JSON.stringify({
             <i class="h-4 w-4 i-hugeicons-maps-location-01" aria-hidden="true"></i>
             {{ t('shares.see_farms') }}
           </a>
-          <a href="{{ sharesPrefix }}/partner#partner-apply" class="px-2 storefront-link">
+          <a href="{{ sharesPrefix }}/partner?type=farm#partner-apply" class="px-2 storefront-link">
             {{ t('farms_page.cta_grower') }}
             <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
           </a>
@@ -400,9 +400,13 @@ const structuredDataJson = JSON.stringify({
             <h2 class="font-semibold text-[16px]">{{ t('shares.none') }}</h2>
             <p class="mt-1 text-[14px] web-text-ink-soft">{{ t('farms_page.member_hint') }}</p>
           </div>
-          <a href="{{ sharesPrefix }}/account?next={{ encodeURIComponent(sharesPrefix + '/shares') }}" class="storefront-secondary">
+          <a :if="!signedIn()" href="{{ sharesPrefix }}/account?next={{ encodeURIComponent(sharesPrefix + '/shares') }}" class="storefront-secondary">
             <i class="h-4 w-4 i-hugeicons-user-circle" aria-hidden="true"></i>
             {{ t('nav.sign_in') }}
+          </a>
+          <a :if="signedIn()" href="#farm-boxes" class="storefront-secondary">
+            <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
+            {{ t('farms_page.cta_boxes') }}
           </a>
         </div>
       </section>
@@ -426,7 +430,7 @@ const structuredDataJson = JSON.stringify({
                 {{ t('farms_page.grower_body') }}
               </p>
             </div>
-            <a href="{{ sharesPrefix }}/partner#partner-apply" class="storefront-cta">
+            <a href="{{ sharesPrefix }}/partner?type=farm#partner-apply" class="storefront-cta">
               <span>{{ t('farms_page.cta_grower') }}</span>
               <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
             </a>
@@ -476,6 +480,7 @@ const structuredDataJson = JSON.stringify({
         until.set(target.toISOString().slice(0, 10))
       }
       const loadFailed = state(false)
+      const signedIn = state(false)
       const cityFilter = state('')
       const address = state<AddressDraft>({ id: 0, line: '', city: '', postalCode: '', busy: false, error: '', unavailable: false })
       const savedAddress = state(0)
@@ -491,8 +496,12 @@ const structuredDataJson = JSON.stringify({
         try {
           const response = await apiGet('/api/csa/mine')
           if (response.ok) {
+            signedIn.set(true)
             const { data } = await response.json()
             shares.set(Array.isArray(data) ? data : [])
+          }
+          else if (response.status === 401) {
+            signedIn.set(false)
           }
           loadFailed.set(!response.ok && response.status !== 401)
         }

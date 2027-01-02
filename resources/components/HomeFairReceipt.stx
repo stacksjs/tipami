@@ -28,13 +28,19 @@ export const homePathPrefix = String($props.homePathPrefix || '')
       <div class="grid gap-3 sm:grid-cols-2 mt-6" aria-label="{{ t('story.receipt_compare_label') }}">
         <div class="p-4 rounded-2xl web-bg-paper web-bordered-panel">
           <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-ink-soft">{{ t('story.receipt_typical_app') }}</p>
-          <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink-soft">70%</p>
-          <p class="text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
+          <p class="mt-1.5 font-semibold tabular-nums text-[24px] web-text-ink-soft">70%</p>
+          <div class="overflow-hidden mt-2 h-1.5 w-full rounded-full web-bg-paper-sunken" aria-hidden="true">
+            <div class="h-full w-[70%] bg-neutral-400/70 dark:bg-neutral-500/70 rounded-full"></div>
+          </div>
+          <p class="mt-2 text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
         </div>
         <div class="p-4 rounded-2xl [border:1px_solid_color-mix(in_srgb,_var(--action)_28%,_var(--line))] web-bg-accent-soft">
           <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-action">{{ t('story.receipt_tipami') }}</p>
-          <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink">100%</p>
-          <p class="text-[12.5px] web-text-ink">{{ t('story.receipt_kitchen_keeps') }}</p>
+          <p class="mt-1.5 font-semibold tabular-nums text-[24px] web-text-ink">100%</p>
+          <div class="overflow-hidden mt-2 h-1.5 w-full rounded-full web-bg-paper" aria-hidden="true">
+            <div class="h-full w-full bg-[#c8400b] dark:bg-[#ff8a63] rounded-full"></div>
+          </div>
+          <p class="mt-2 text-[12.5px] web-text-ink">{{ t('story.receipt_kitchen_keeps') }}</p>
         </div>
       </div>
 

@@ -196,7 +196,7 @@ const clientStrings = JSON.stringify({
           </button>
         </div>
 
-        <div class="flex gap-2 items-center mt-5 px-4 py-3 rounded-2xl web-bg-paper web-bordered-panel">
+        <div class="flex gap-2 items-center mt-5 px-4 py-2.5 rounded-2xl web-bg-paper web-bordered-panel">
           <i class="flex-none h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
           <input
             type="search"
@@ -204,9 +204,19 @@ const clientStrings = JSON.stringify({
             @input="onClaimSearch($event.target.value)"
             placeholder="{{ t('claim_funnel.search_placeholder') }}"
             aria-label="{{ t('claim_funnel.search_placeholder') }}"
-            class="flex-1 min-w-0 text-[15px] bg-transparent outline-none"
+            class="flex-1 min-h-9 min-w-0 text-[15px] bg-transparent outline-none"
             data-testid="partner-claim-search"
           >
+          <button
+            :if="claimQuery().length > 0"
+            x-cloak
+            type="button"
+            aria-label="{{ t('discover.clear_search') }}"
+            class="inline-flex flex-none items-center justify-center h-9 w-9 rounded-full hover:opacity-75 transition-opacity web-bg-paper-sunken web-text-ink"
+            @click="onClaimSearch('')"
+          >
+            <i class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></i>
+          </button>
         </div>
 
         <p :if="claimSearchStatus() === 'loading'" x-cloak role="status" class="mt-3 text-sm">{{ t('claim_funnel.searching') }}</p>
@@ -250,14 +260,14 @@ const clientStrings = JSON.stringify({
         </div>
 
         <div :if="selectedClaimPlace() && !claimHubDone()" x-cloak class="mt-4 p-5 space-y-3 rounded-2xl web-bg-paper web-bordered-panel">
-          <div class="flex items-center justify-between">
+          <div class="flex gap-3 items-center justify-between">
             <strong class="text-[15.5px]">{{ selectedClaimPlace()?.name }} · {{ selectedClaimPlace()?.city }}</strong>
-            <button type="button" class="text-[13px] hover:underline web-text-ink-soft" @click="selectedClaimPlace.set(null)">{{ t('common.close') }}</button>
+            <button type="button" class="!px-3 !min-h-10 text-[13px] pill" @click="selectedClaimPlace.set(null)">{{ t('common.close') }}</button>
           </div>
           <div class="grid gap-3 sm:grid-cols-2">
-            <input type="text" placeholder="{{ t('place.form_name') }}" aria-label="{{ t('place.form_name') }}" :value="hubClaimName()" @input="hubClaimName.set($event.target.value)" class="account-input">
-            <input type="email" placeholder="{{ t('place.form_reply_to') }}" aria-label="{{ t('place.form_reply_to') }}" :value="hubClaimEmail()" @input="hubClaimEmail.set($event.target.value)" class="account-input">
-            <input type="tel" placeholder="{{ t('claim_funnel.phone_placeholder') }}" aria-label="{{ t('claim_funnel.phone_placeholder') }}" :value="hubClaimPhone()" @input="hubClaimPhone.set($event.target.value)" class="account-input">
+            <input type="text" autocomplete="name" placeholder="{{ t('place.form_name') }}" aria-label="{{ t('place.form_name') }}" :value="hubClaimName()" @input="hubClaimName.set($event.target.value)" class="account-input">
+            <input type="email" autocomplete="email" placeholder="{{ t('place.form_reply_to') }}" aria-label="{{ t('place.form_reply_to') }}" :value="hubClaimEmail()" @input="hubClaimEmail.set($event.target.value)" class="account-input">
+            <input type="tel" autocomplete="tel" placeholder="{{ t('claim_funnel.phone_placeholder') }}" aria-label="{{ t('claim_funnel.phone_placeholder') }}" :value="hubClaimPhone()" @input="hubClaimPhone.set($event.target.value)" class="account-input">
             <select :value="hubClaimIntent()" aria-label="{{ t('claim_funnel.intent_orders') }}" @change="hubClaimIntent.set($event.target.value)" class="account-input">
               <option value="claim_orders">{{ t('claim_funnel.intent_orders') }}</option>
               <option value="claim_manage">{{ t('claim_funnel.intent_manage') }}</option>
@@ -266,7 +276,7 @@ const clientStrings = JSON.stringify({
             </select>
           </div>
           <p :if="hubClaimError()" role="alert" class="text-[13px] web-text-accent">{{ hubClaimError() }}</p>
-          <button type="button" :disabled="hubClaimBusy()" class="storefront-cta" @click="submitInlineClaim()">{{ t('place.claim_send') }}</button>
+          <button type="button" :disabled="hubClaimBusy()" class="disabled:opacity-55 disabled:cursor-not-allowed storefront-cta" @click="submitInlineClaim()">{{ t('place.claim_send') }}</button>
         </div>
 
         <form :if="addNewOpen() && !claimHubDone()" x-cloak @submit.prevent="submitNewAndClaim()" class="grid gap-3 sm:grid-cols-2 mt-4 p-5 rounded-2xl web-bg-paper web-bordered-panel" data-testid="add-and-claim-form">
@@ -274,7 +284,7 @@ const clientStrings = JSON.stringify({
             <strong class="text-[15.5px]">{{ t('claim_funnel.add_new_title') }}</strong>
             <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('claim_funnel.add_new_subtitle') }}</p>
           </div>
-          <input type="text" required minlength="2" placeholder="{{ t('story.partner_inquiry_business') }}" aria-label="{{ t('story.partner_inquiry_business') }}" :value="newBizName()" @input="newBizName.set($event.target.value)" class="account-input">
+          <input type="text" required minlength="2" autocomplete="organization" placeholder="{{ t('story.partner_inquiry_business') }}" aria-label="{{ t('story.partner_inquiry_business') }}" :value="newBizName()" @input="newBizName.set($event.target.value)" class="account-input">
           <select :value="newBizType()" aria-label="{{ t('story.partner_inquiry_type') }}" @change="newBizType.set($event.target.value)" class="account-input">
             <option value="restaurant">{{ t('type.restaurant') }}</option>
             <option value="cafe">{{ t('type.cafe') }}</option>
@@ -285,15 +295,15 @@ const clientStrings = JSON.stringify({
             <option value="grocery">{{ t('type.grocery') }}</option>
           </select>
           <input type="text" placeholder="{{ t('discover.cuisine') }}" aria-label="{{ t('discover.cuisine') }}" :value="newBizCuisine()" @input="newBizCuisine.set($event.target.value)" class="account-input">
-          <input type="text" placeholder="{{ t('checkout.address') }}" aria-label="{{ t('checkout.address') }}" :value="newBizAddress()" @input="newBizAddress.set($event.target.value)" class="account-input">
-          <input type="text" required minlength="2" placeholder="{{ t('story.partner_inquiry_city') }}" aria-label="{{ t('story.partner_inquiry_city') }}" :value="newBizCity()" @input="newBizCity.set($event.target.value)" class="account-input">
-          <input type="text" maxlength="2" placeholder="{{ t('claim_funnel.country_code_placeholder') }}" aria-label="{{ t('claim_funnel.country_code_placeholder') }}" :value="newBizCountry()" @input="newBizCountry.set($event.target.value)" class="account-input">
-          <input type="text" required minlength="2" placeholder="{{ t('place.form_name') }}" aria-label="{{ t('place.form_name') }}" :value="hubClaimName()" @input="hubClaimName.set($event.target.value)" class="account-input">
-          <input type="email" required placeholder="{{ t('place.form_reply_to') }}" aria-label="{{ t('place.form_reply_to') }}" :value="hubClaimEmail()" @input="hubClaimEmail.set($event.target.value)" class="account-input">
-          <input type="tel" placeholder="{{ t('claim_funnel.phone_placeholder') }}" aria-label="{{ t('claim_funnel.phone_placeholder') }}" :value="hubClaimPhone()" @input="hubClaimPhone.set($event.target.value)" class="account-input">
-          <input type="text" inputmode="url" placeholder="{{ t('claim_funnel.website_placeholder') }}" aria-label="{{ t('claim_funnel.website_placeholder') }}" :value="hubClaimWebsite()" @input="hubClaimWebsite.set($event.target.value)" class="account-input">
+          <input type="text" autocomplete="street-address" placeholder="{{ t('checkout.address') }}" aria-label="{{ t('checkout.address') }}" :value="newBizAddress()" @input="newBizAddress.set($event.target.value)" class="account-input">
+          <input type="text" required minlength="2" autocomplete="address-level2" placeholder="{{ t('story.partner_inquiry_city') }}" aria-label="{{ t('story.partner_inquiry_city') }}" :value="newBizCity()" @input="newBizCity.set($event.target.value)" class="account-input">
+          <input type="text" maxlength="2" autocomplete="country" placeholder="{{ t('claim_funnel.country_code_placeholder') }}" aria-label="{{ t('claim_funnel.country_code_placeholder') }}" :value="newBizCountry()" @input="newBizCountry.set($event.target.value)" class="account-input">
+          <input type="text" required minlength="2" autocomplete="name" placeholder="{{ t('place.form_name') }}" aria-label="{{ t('place.form_name') }}" :value="hubClaimName()" @input="hubClaimName.set($event.target.value)" class="account-input">
+          <input type="email" required autocomplete="email" placeholder="{{ t('place.form_reply_to') }}" aria-label="{{ t('place.form_reply_to') }}" :value="hubClaimEmail()" @input="hubClaimEmail.set($event.target.value)" class="account-input">
+          <input type="tel" autocomplete="tel" placeholder="{{ t('claim_funnel.phone_placeholder') }}" aria-label="{{ t('claim_funnel.phone_placeholder') }}" :value="hubClaimPhone()" @input="hubClaimPhone.set($event.target.value)" class="account-input">
+          <input type="text" inputmode="url" autocomplete="url" placeholder="{{ t('claim_funnel.website_placeholder') }}" aria-label="{{ t('claim_funnel.website_placeholder') }}" :value="hubClaimWebsite()" @input="hubClaimWebsite.set($event.target.value)" class="account-input">
           <div class="flex flex-wrap gap-3 items-center sm:col-span-2 pt-1">
-            <button type="submit" :disabled="hubClaimBusy()" class="storefront-cta">{{ t('claim_funnel.add_and_claim_submit') }}</button>
+            <button type="submit" :disabled="hubClaimBusy()" class="disabled:opacity-55 disabled:cursor-not-allowed storefront-cta">{{ t('claim_funnel.add_and_claim_submit') }}</button>
             <p :if="hubClaimError()" role="alert" class="text-[13px] web-text-accent">{{ hubClaimError() }}</p>
           </div>
         </form>
@@ -363,7 +373,7 @@ const clientStrings = JSON.stringify({
         <form :if="!inquirySent()" @submit.prevent="submitInquiry()" class="grid gap-4 sm:grid-cols-2 mt-6">
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_business') }}</span>
-            <input type="text" required minlength="2" maxlength="140" :value="businessName()" @input="businessName.set($event.target.value)" class="account-input">
+            <input type="text" required minlength="2" maxlength="140" autocomplete="organization" :value="businessName()" @input="businessName.set($event.target.value)" class="account-input">
           </label>
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_type') }}</span>
@@ -379,19 +389,19 @@ const clientStrings = JSON.stringify({
           </label>
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_contact') }}</span>
-            <input type="text" required minlength="2" maxlength="120" :value="contactName()" @input="contactName.set($event.target.value)" class="account-input">
+            <input type="text" required minlength="2" maxlength="120" autocomplete="name" :value="contactName()" @input="contactName.set($event.target.value)" class="account-input">
           </label>
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_email') }}</span>
-            <input type="email" required maxlength="200" :value="contactEmail()" @input="contactEmail.set($event.target.value)" class="account-input">
+            <input type="email" required maxlength="200" autocomplete="email" :value="contactEmail()" @input="contactEmail.set($event.target.value)" class="account-input">
           </label>
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_city') }}</span>
-            <input type="text" maxlength="100" :value="city()" @input="city.set($event.target.value)" class="account-input">
+            <input type="text" maxlength="100" autocomplete="address-level2" :value="city()" @input="city.set($event.target.value)" class="account-input">
           </label>
           <label class="block">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('story.partner_inquiry_orders') }}</span>
-            <input type="number" min="0" max="100000" :value="monthlyOrders()" @input="monthlyOrders.set($event.target.value)" class="account-input">
+            <input type="number" min="0" max="100000" inputmode="numeric" :value="monthlyOrders()" @input="monthlyOrders.set($event.target.value)" class="account-input">
           </label>
           <label class="block sm:col-span-2">
             <span class="block mb-1.5 font-medium text-[13px]">{{ t('tipami_features.partner_ref_input') }}</span>
@@ -402,7 +412,7 @@ const clientStrings = JSON.stringify({
             <textarea rows="3" maxlength="1200" :value="notes()" @input="notes.set($event.target.value)" class="account-input"></textarea>
           </label>
           <div class="flex flex-wrap gap-3 items-center sm:col-span-2 pt-1">
-            <button type="submit" :disabled="inquiryBusy()" class="storefront-cta">
+            <button type="submit" :disabled="inquiryBusy()" class="disabled:opacity-55 disabled:cursor-not-allowed storefront-cta">
               {{ t('story.partner_inquiry_submit') }}
             </button>
             <p :if="inquiryError()" role="alert" class="font-medium text-[13.5px] web-text-accent">{{ inquiryError() }}</p>
@@ -424,13 +434,16 @@ const clientStrings = JSON.stringify({
       import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
       const initParams = new URLSearchParams(useRoute().query)
+      const allowedBizTypes = new Set(['restaurant', 'cafe', 'bakery', 'bar', 'home_kitchen', 'farm', 'grocery'])
+      const requestedBizType = (initParams.get('type') || '').trim()
+      const initialBizType = allowedBizTypes.has(requestedBizType) ? requestedBizType : 'restaurant'
       const claimQuery = state('')
       const claimHits = state<ClaimableBusinessHit[]>([])
       const claimSearchStatus = state<'idle' | 'loading' | 'ready' | 'failed'>('idle')
       const selectedClaimPlace = state<{ slug: string, name: string, city: string } | null>(null)
       const addNewOpen = state(Boolean(initParams.get('city')))
       const newBizName = state('')
-      const newBizType = state('restaurant')
+      const newBizType = state(initialBizType)
       const newBizCuisine = state('')
       const newBizAddress = state('')
       const newBizCity = state(initParams.get('city') || '')
@@ -611,8 +624,8 @@ const clientStrings = JSON.stringify({
       }
 
       const businessName = state('')
-      const businessType = state('restaurant')
-      const city = state('')
+      const businessType = state(initialBizType)
+      const city = state(initParams.get('city') || '')
       const contactName = state('')
       const contactEmail = state('')
       const monthlyOrders = state('')

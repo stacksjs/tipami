@@ -131,12 +131,24 @@ onDestroy(() => {
 
 function setSort(next: 'booked' | 'rating' | 'distance'): void {
   sortBy.set(next)
+  function resetFilters(): void {
+  cuisineFilter.set('')
+  timeChoice.set('anytime')
   void load()
+}
+
+void load()
 }
 
 function setCuisine(next: string): void {
   cuisineFilter.set(next)
+  function resetFilters(): void {
+  cuisineFilter.set('')
+  timeChoice.set('anytime')
   void load()
+}
+
+void load()
 }
 
 /* Lunch or dinner narrows what the server returns, so it asks again. */
@@ -144,6 +156,18 @@ function setTime(next: 'anytime' | 'lunch' | 'dinner'): void {
   if (timeChoice() === next)
     return
   timeChoice.set(next)
+  function resetFilters(): void {
+  cuisineFilter.set('')
+  timeChoice.set('anytime')
+  void load()
+}
+
+void load()
+}
+
+function resetFilters(): void {
+  cuisineFilter.set('')
+  timeChoice.set('anytime')
   void load()
 }
 
@@ -178,7 +202,7 @@ void load()
           <i class="h-3.5 w-3.5 pointer-events-none i-hugeicons-arrow-down-01" aria-hidden="true"></i>
         </label>
 
-        <label class="shrink-0 !px-3.5 !min-h-11 font-semibold text-[13px] pill">
+        <label class="shrink-0 !px-3.5 !min-h-11 font-semibold text-[13px] pill" :class="cuisineFilter() ? 'web-bg-accent-soft web-text-action' : ''">
           <span class="sr-only">{{ t('discover.cuisine') }}</span>
           <select :value="cuisineFilter()" @change="setCuisine($event.target.value)" class="pr-0.5">
             <option value="">{{ t('discover.cuisine') }}</option>
@@ -280,9 +304,9 @@ void load()
       </div>
 
       <div :if="!loading() && !failed() && places().length === 0" x-cloak class="flex flex-wrap gap-3 items-center justify-between px-4 py-3 text-[14px] rounded-2xl web-bg-paper-raised web-bordered-panel web-text-ink-soft">
-        <span :if="cuisineFilter()">{{ t('dine_out.empty_filtered') }}</span>
-        <span :if="!cuisineFilter()">{{ t('dine_out.empty') }}</span>
-        <button :if="cuisineFilter()" type="button" class="!min-h-11 font-semibold text-[13px] pill" @click="setCuisine('')">{{ t('dine_out.all_cuisines') }}</button>
+        <span :if="cuisineFilter() || timeChoice() !== 'anytime'">{{ t('dine_out.empty_filtered') }}</span>
+        <span :if="!cuisineFilter() && timeChoice() === 'anytime'">{{ t('dine_out.empty') }}</span>
+        <button :if="cuisineFilter() || timeChoice() !== 'anytime'" type="button" class="!min-h-11 font-semibold text-[13px] pill" @click="resetFilters()">{{ t('common.clear_filters') }}</button>
       </div>
 
       <div :if="!loading() && !failed() && places().length > 0" x-cloak class="most-booked-grid">

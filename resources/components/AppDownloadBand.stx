@@ -103,10 +103,16 @@ detectedPlatform.set(detectVisitorPlatform())
                   <span>{{ platform.cta }}</span>
                 </a>
               @else
-                <p class="app-download-status">
-                  <i class="h-3.5 w-3.5 i-hugeicons-globe-02" aria-hidden="true"></i>
-                  <span>{{ strUnavailable }}</span>
-                </p>
+                <div class="space-y-2">
+                  <p class="app-download-status">
+                    <i class="h-3.5 w-3.5 i-hugeicons-globe-02" aria-hidden="true"></i>
+                    <span>{{ strUnavailable }}</span>
+                  </p>
+                  <a href="{{ webOrderUrl }}" class="text-[13px] storefront-link">
+                    <span>{{ strWebOrder }}</span>
+                    <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+                  </a>
+                </div>
               @endif
             </div>
           </article>

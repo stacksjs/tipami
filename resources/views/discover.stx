@@ -218,9 +218,9 @@ const discoverClientStrings = JSON.stringify({
               type="button"
               @click="query.set('')"
               aria-label="{{ t('discover.clear_search') }}"
-              class="inline-flex flex-none items-center justify-center h-6 w-6 rounded-full hover:opacity-70 duration-300 transition-opacity web-bg-ink-faint web-text-paper-raised"
+              class="inline-flex flex-none items-center justify-center h-9 w-9 rounded-full hover:opacity-75 duration-200 transition-opacity web-bg-paper-sunken web-text-ink"
             >
-              <i class="h-3 w-3 i-hugeicons-cancel-01" aria-hidden="true"></i>
+              <i class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></i>
             </button>
           </label>
 

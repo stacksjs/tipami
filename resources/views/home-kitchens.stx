@@ -139,7 +139,7 @@ const eaterSteps = [
             {{ t('home_kitchen.see_one') }}
           </a>
 
-          <a href="{{ hkPrefix }}/partner#partner-apply" class="px-2 storefront-link">
+          <a href="{{ hkPrefix }}/partner?type=home_kitchen#partner-apply" class="px-2 storefront-link">
             {{ t('home_kitchen.apply_cook') }}
             <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
           </a>
@@ -252,8 +252,9 @@ const eaterSteps = [
                 <span class="icon-tile">
                   <i class="h-5 w-5 {{ claim.icon }}" aria-hidden="true"></i>
                 </span>
-                <a href="{{ claim.href }}" class="!px-3 !py-1 !min-h-8 text-[12px] pill">
-                  {{ t('partner.see_it') }}
+                <a href="{{ claim.href }}" class="!px-3.5 !py-1.5 !min-h-10 text-[12.5px] pill">
+                  <span>{{ t('partner.see_it') }}</span>
+                  <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
                 </a>
               </div>
               <h3 class="font-semibold text-[16px] tracking-[-0.015em]">{{ claim.title }}</h3>
@@ -275,7 +276,7 @@ const eaterSteps = [
                 {{ t('home_kitchen.safety_detail') }}
               </p>
             </div>
-            <a href="{{ hkPrefix }}/partner#partner-apply" class="storefront-cta">
+            <a href="{{ hkPrefix }}/partner?type=home_kitchen#partner-apply" class="storefront-cta">
               <span>{{ t('home_kitchen.apply_cook') }}</span>
               <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
             </a>

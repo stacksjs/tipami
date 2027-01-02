@@ -278,6 +278,8 @@ home:
   hero_phone_pay_label: "Kurier"
   hero_phone_pay_value: "100 % Trinkgeld"
   hero_platforms_label: "Verfügbar im Web, auf iOS, Android und macOS"
+  hero_direct_order: "Direktbestellung"
+  hero_view_menu: "Speisekarte ansehen"
   bento_categories_muted: "Jede Bäckerei, jedes Café, jeder Hofladen und jede Küche in einem ehrlichen Verzeichnis."
   bento_tonight_muted: "Küchen mit Bestellannahme, beliebte Gerichte, Retter-Tüten und Hobbyköche, die gerade offen haben."
   bento_how_muted: "Nachbarschaft durchsuchen, Link in den Gruppenchat senden oder direkt bei der Küche bestellen."

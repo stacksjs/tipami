@@ -279,6 +279,8 @@ home:
   hero_phone_pay_label: "Courier pay"
   hero_phone_pay_value: "Direct + 100% tip"
   hero_platforms_label: "Available on web, iOS, Android, and macOS"
+  hero_direct_order: "Direct order"
+  hero_view_menu: "View menu"
   bento_categories_muted: "Every bakery, cafe, farm stand, and kitchen listed in one honest directory."
   bento_tonight_muted: "Live kitchens taking orders, trending plates, rescue bags, and home cooks open right now."
   bento_how_muted: "Search the neighborhood, share a link to the group chat, or order straight from the kitchen."

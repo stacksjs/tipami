@@ -278,6 +278,8 @@ home:
   hero_phone_pay_label: "Koerier"
   hero_phone_pay_value: "Direct + 100% fooi"
   hero_platforms_label: "Beschikbaar op web, iOS, Android en macOS"
+  hero_direct_order: "Direct bestellen"
+  hero_view_menu: "Menu bekijken"
   bento_categories_muted: "Elke bakkerij, elk café, elke boerderijwinkel en keuken in een eerlijke gids."
   bento_tonight_muted: "Keukens die nu bestellingen aannemen, populaire gerechten, reddingspakketten en thuiskoks die open zijn."
   bento_how_muted: "Zoek in de buurt, deel een link in de groepschat of bestel rechtstreeks bij de keuken."

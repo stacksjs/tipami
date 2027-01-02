@@ -33,11 +33,11 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, clearedAllTemplate, op
 
     <main id="main-content" tabindex="-1" class="mx-auto pb-28 pt-6 px-4 sm:px-6 max-w-2xl" data-stx-content>
       <div class="flex gap-3 items-center justify-between">
-        <a href="{{ cartsPrefix }}/discover" class="inline-flex items-center justify-center h-10 w-10 rounded-full hover:opacity-75 web-bg-paper-raised web-bordered-panel" aria-label="{{ t('common.back') }}">
+        <a href="{{ cartsPrefix }}/discover" class="inline-flex items-center justify-center h-11 w-11 rounded-full hover:opacity-75 web-bg-paper-raised web-bordered-panel" aria-label="{{ t('common.back') }}">
           <i class="h-5 w-5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
         </a>
 
-        <a href="{{ cartsPrefix }}/orders" class="inline-flex gap-2 items-center px-4 h-10 font-semibold text-[14px] rounded-full web-bg-paper-raised web-bordered-panel web-text-ink">
+        <a href="{{ cartsPrefix }}/orders" class="inline-flex gap-2 items-center px-4 h-11 font-semibold text-[14px] rounded-full web-bg-paper-raised web-bordered-panel web-text-ink">
           <i class="h-4 w-4 i-hugeicons-invoice-03" aria-hidden="true"></i>
           <span>{{ t('nav.orders') }}</span>
         </a>
@@ -54,7 +54,7 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, clearedAllTemplate, op
           :if="!loading() && clearableCartCount() > 1"
           x-cloak
           type="button"
-          class="!px-3.5 !min-h-9 text-[12.5px] pill"
+          class="!px-3.5 !min-h-10 text-[12.5px] pill"
           @click="clearAllCarts()"
           data-testid="carts-clear-all"
         >
@@ -77,7 +77,7 @@ defineClientPayload({ cartsPrefix, removedNoticeTemplate, clearedAllTemplate, op
         data-testid="cart-undo-bar"
       >
         <p class="font-medium text-[14px] truncate">{{ removedNoticeText() }}</p>
-        <button type="button" class="!px-3.5 !min-h-8 font-semibold text-[13px] pill" @click="undoRemoveCart()">{{ t('carts_screen.undo') }}</button>
+        <button type="button" class="!px-3.5 !min-h-10 font-semibold text-[13px] pill" @click="undoRemoveCart()">{{ t('carts_screen.undo') }}</button>
       </div>
 
       <div :if="loading()" x-no-cloak class="mt-6 space-y-4">

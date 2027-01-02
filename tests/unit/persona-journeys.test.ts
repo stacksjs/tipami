@@ -266,9 +266,34 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(read('resources/components/AppDownloadBand.stx')).toContain('@if (asMainHeading)')
     expect(read('resources/partials/footer.stx')).toContain('href="{{ footerPrefix }}/apps"')
 
-    const fkMigration = read('database/migrations/1798071000005-add-waitlist-and-pass-foreign-keys.sql')
-    expect(fkMigration).toContain('REFERENCES "businesses"("id") ON DELETE CASCADE')
-    expect(fkMigration).toContain('REFERENCES "customers"("id") ON DELETE SET NULL')
-    expect(fkMigration).toContain('REFERENCES "tables"("id") ON DELETE SET NULL')
+    const passMigration = read('database/migrations/1798071000013-rebuild-membership_passes.sql')
+    const waitlistMigration = read('database/migrations/1798071000015-rebuild-waitlist_entries.sql')
+    expect(passMigration).toContain('-- qb:generated')
+    expect(passMigration).toContain('REFERENCES "customers"("id") ON DELETE SET NULL')
+    expect(waitlistMigration).toContain('-- qb:generated')
+    expect(waitlistMigration).toContain('REFERENCES "businesses"("id") ON DELETE CASCADE')
+    expect(waitlistMigration).toContain('REFERENCES "customers"("id") ON DELETE SET NULL')
+    expect(waitlistMigration).toContain('REFERENCES "tables"("id") ON DELETE SET NULL')
+  })
+
+  it('tailors partner onboarding by business type, adds clear search actions, and fixes shares signed-in prompt and dine-out filter reset', () => {
+    const partnerView = read('resources/views/partner.stx')
+    expect(partnerView).toContain("const requestedBizType = (initParams.get('type') || '').trim()")
+    expect(partnerView).toContain('autocomplete="organization"')
+    expect(partnerView).toContain("@click=\"onClaimSearch('')\"")
+
+    const homeKitchensView = read('resources/views/home-kitchens.stx')
+    expect(homeKitchensView).toContain('/partner?type=home_kitchen#partner-apply')
+
+    const sharesView = read('resources/views/shares.stx')
+    expect(sharesView).toContain('/partner?type=farm#partner-apply')
+    expect(sharesView).toContain(':if="signedIn()" href="#farm-boxes"')
+
+    const ordersView = read('resources/views/orders.stx')
+    expect(ordersView).toContain("@click=\"orderQuery.set('')\"")
+
+    const dineOutComponent = read('resources/components/DineOutDiscovery.stx')
+    expect(dineOutComponent).toContain('function resetFilters(): void')
+    expect(dineOutComponent).toContain("@click=\"resetFilters()\"")
   })
 })

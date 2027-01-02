@@ -152,6 +152,16 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
             <i class="flex-none h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
             <span class="sr-only">{{ t('search.label') }}</span>
             <input type="search" placeholder="{{ t('tipami_features.orders_search_hint') }}" :value="orderQuery()" @input="orderQuery.set($event.target.value)">
+            <button
+              :if="orderQuery().length > 0"
+              x-cloak
+              type="button"
+              aria-label="{{ t('discover.clear_search') }}"
+              class="inline-flex flex-none items-center justify-center h-8 w-8 rounded-full hover:opacity-75 transition-opacity web-bg-paper-sunken web-text-ink"
+              @click="orderQuery.set('')"
+            >
+              <i class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></i>
+            </button>
           </label>
         </div>
 
@@ -171,7 +181,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 <div :if="!reservation.collectedAt" class="grid gap-1 mt-3 text-sm">
                   <div class="flex flex-wrap gap-2 items-center">
                     <p class="font-semibold">{{ t('tipami_features.rescue_history_code') }} <span class="font-mono">{{ reservation.pickupCode }}</span></p>
-                    <button type="button" class="!px-2.5 !min-h-8 text-[12px] pill" data-testid="rescue-copy-code" @click="copyPickupCode(reservation.pickupCode)">
+                    <button type="button" class="!px-3 !min-h-10 text-[12.5px] pill" data-testid="rescue-copy-code" @click="copyPickupCode(reservation.pickupCode)">
                       <i class="h-3.5 w-3.5 i-hugeicons-copy-01" aria-hidden="true"></i>
                       <span :if="copiedCode() !== reservation.pickupCode">{{ t('user_stories.orders_copy_code') }}</span>
                       <span :if="copiedCode() === reservation.pickupCode">{{ t('user_stories.orders_code_copied') }}</span>
@@ -210,7 +220,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       :if="order.canReorder && !isLive(order)"
                       type="button"
                       :disabled="reorderingId() === order.id"
-                      class="px-4 py-2 font-semibold text-[13.5px] rounded-full hover:opacity-80 transition-opacity web-bg-paper-sunken web-text-ink"
+                      class="inline-flex items-center px-4 min-h-11 font-semibold text-[13.5px] rounded-full disabled:opacity-55 hover:opacity-80 transition-opacity web-bg-paper-sunken web-text-ink"
                       :data-testid="'orders-reorder-' + order.id"
                       :text="reorderingId() === order.id ? historyLabels.loading : historyLabels.reorderAction"
                       @click="quickReorder(order)"
@@ -218,7 +228,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                     <a
                       :if="(!order.canReorder || isLive(order)) && order.businessSlug"
                       :href="placePath(order.businessSlug)"
-                      class="inline-flex items-center px-4 py-2 font-semibold text-[13.5px] rounded-full web-bg-paper-sunken web-text-ink"
+                      class="inline-flex items-center px-4 min-h-11 font-semibold text-[13.5px] rounded-full web-bg-paper-sunken web-text-ink"
                     >
                       {{ t('carts_screen.view_store') }}
                     </a>
