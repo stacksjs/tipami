@@ -82,6 +82,26 @@ export async function seedCsaPlans(businessIds: Record<string, number>): Promise
       dayOfWeek: 6,
       offersDelivery: true,
     },
+    {
+      slug: 'boerderij-waterland',
+      name: 'Kleine Oogstkist',
+      description: 'Zes tot zeven soorten verse groente uit Waterland, geoogst op de ochtend van uitgifte.',
+      priceCents: 2500,
+      cadence: 'weekly',
+      feeds: 'Een tot twee personen',
+      dayOfWeek: 4,
+      offersDelivery: true,
+    },
+    {
+      slug: 'boerderij-waterland',
+      name: 'Gezinskist',
+      description: 'Tien tot twaalf soorten seizoensgroente en kruiden. Ruim genoeg voor vier personen.',
+      priceCents: 4000,
+      cadence: 'weekly',
+      feeds: 'Vier personen',
+      dayOfWeek: 4,
+      offersDelivery: true,
+    },
   ]
 
   let count = 0

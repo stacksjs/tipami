@@ -222,6 +222,8 @@ const CUISINE_BUCKETS: Array<[string, string]> = [
   ['tamal', 'taco'],
   ['oaxacan', 'taco'],
   ['pierogi', 'noodles'],
+  ['indonesisch', 'rice'],
+  ['surinaams', 'indian'],
 ]
 
 /** Type to bucket, for when the cuisine says nothing useful. */
@@ -292,6 +294,8 @@ const SLUG_PHOTO_IDS: Record<string, string> = {
   'pierogarnia-ostersbaum': 'photo-1557872943-16a5ac26437e',
   'mittagstisch-bei-rita': 'photo-1540189549336-e6e99c3679fe',
   'hofkueche-baumberge': 'photo-1549931319-a545dcf3bc73',
+  'boerderij-waterland': 'photo-1583258292688-d0213dc5a3a8',
+  'tafel-van-lotte': 'photo-1601050690597-df0568f70950',
 }
 
 /** The chosen photo's id, before any sizing is applied. */

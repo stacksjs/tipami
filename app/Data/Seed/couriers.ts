@@ -8,6 +8,9 @@ export type DemoCourier = { name: string, vehicle: string, model: string, vehicl
 export const GERMAN_VEHICLE = {
   name: GERMAN_COURIER.name, vehicle: 'Bike 4201', model: 'Riese & Müller Load', vehicleType: 'bicycle', lat: 51.2562, lng: 7.1508, market: 'nordrhein-westfalen',
 } as const
+export const DUTCH_VEHICLE = {
+  name: 'Bram Vermeer', vehicle: 'Fiets 1012', model: 'Urban Arrow Cargo', vehicleType: 'bicycle', lat: 52.3676, lng: 4.9041, market: 'amsterdam',
+} as const
 export const LA_COURIERS: DemoCourier[] = [
   { name: 'Rosa Delgado', vehicle: 'Vespa 2141', model: 'Vespa Primavera', vehicleType: 'motor_vehicle', lat: 34.0195, lng: -118.4912 },
   { name: 'Tomas Neal', vehicle: 'Bike 0071', model: 'Tern GSD', vehicleType: 'bicycle', lat: 34.0089, lng: -118.4973 },
@@ -18,7 +21,7 @@ export const LA_COURIERS: DemoCourier[] = [
   { name: 'Nia Fletcher', vehicle: 'Vespa 5566', model: 'Vespa GTS', vehicleType: 'motor_vehicle', lat: 34.0316, lng: -118.4977 },
   { name: 'Ivan Petrov', vehicle: 'Car 4417', model: 'Honda Fit', vehicleType: 'motor_vehicle', lat: 34.0104, lng: -118.4917 },
 ]
-export const DEMO_COURIERS = [...LA_COURIERS.map(courier => ({ ...courier, market: 'los-angeles' })), GERMAN_VEHICLE]
+export const DEMO_COURIERS = [...LA_COURIERS.map(courier => ({ ...courier, market: 'los-angeles' })), GERMAN_VEHICLE, DUTCH_VEHICLE]
 export const DEMO_COURIER_PHONE = '+15550000000'
 export const DEMO_COURIER_LICENSE = 'DEMO'
 

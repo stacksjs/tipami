@@ -7,6 +7,7 @@ import { localePrefixFor } from '../../app/Shared/locale-path'
 import { tipamiQrSvg } from '../../app/Shared/tipami-qr'
 
 const releasesUrl = 'https://github.com/stacksjs/tipami/releases/latest'
+export const asMainHeading = $props.asMainHeading === true || $props.asMainHeading === 'true'
 const platforms = ([
   ['ios', 'i-hugeicons-smart-phone-01'],
   ['android', 'i-hugeicons-android'],
@@ -58,9 +59,15 @@ detectedPlatform.set(detectVisitorPlatform())
   <section id="get-the-app" class="scroll-mt-24 home-section" aria-labelledby="app-download-heading">
     <div class="app-download-shell">
       <div class="app-download-head">
-        <h2 id="app-download-heading" class="storefront-heading">
-          {{ strTitleLead }} <span>{{ strTitleRest }}</span>
-        </h2>
+        @if (asMainHeading)
+          <h1 id="app-download-heading" class="storefront-heading">
+            {{ strTitleLead }} <span>{{ strTitleRest }}</span>
+          </h1>
+        @else
+          <h2 id="app-download-heading" class="storefront-heading">
+            {{ strTitleLead }} <span>{{ strTitleRest }}</span>
+          </h2>
+        @endif
 
         <div class="flex flex-wrap gap-3 items-center">
           <a href="{{ webOrderUrl }}" class="storefront-cta" data-testid="app-download-web">
@@ -83,7 +90,11 @@ detectedPlatform.set(detectVisitorPlatform())
                 <span :if="detectedPlatform() === '{{ platform.key }}'" x-cloak class="app-download-badge">{{ strRecommended }}</span>
               @endif
             </div>
-            <h3>{{ platform.title }}</h3>
+            @if (asMainHeading)
+              <h2>{{ platform.title }}</h2>
+            @else
+              <h3>{{ platform.title }}</h3>
+            @endif
             <p class="app-download-desc">{{ platform.desc }}</p>
             <div class="app-download-foot">
               @if (platform.url)

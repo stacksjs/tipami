@@ -279,10 +279,62 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       <span>{{ t('orders.track') }}</span>
                       <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
                     </a>
+                    <button
+                      :if="order.canReorder && !isLive(order)"
+                      type="button"
+                      :disabled="previewingId() === order.id"
+                      class="inline-flex items-center min-h-9 text-[13px] underline underline-offset-4"
+                      :data-testid="'orders-preview-reorder-' + order.id"
+                      :aria-expanded="reorderPreview()?.sourceOrderId === order.id ? 'true' : 'false'"
+                      @click="previewReorder(order)"
+                    >{{ t('user_stories.reorder_preview_btn') }}</button>
                     <a :if="order.detailsPath && !isLive(order)" :href="order.detailsPath" class="inline-flex items-center min-h-9 text-[13px] underline underline-offset-4">
                       <span>{{ t('tracking.order_details') }}</span>
                     </a>
                     <a :if="order.ratePath && !order.ratedStars" :href="order.ratePath" class="inline-flex items-center min-h-9 text-[13px] underline underline-offset-4">{{ t('rating.rate_order') }}</a>
+                  </div>
+                </div>
+
+                <div
+                  :if="reorderPreview()?.sourceOrderId === order.id"
+                  x-cloak
+                  class="mt-4 p-4 rounded-2xl web-bg-paper web-bordered-panel"
+                  data-testid="orders-reorder-preview"
+                >
+                  <div class="flex flex-wrap gap-2 items-baseline justify-between">
+                    <p class="font-semibold text-[14px]">{{ t('user_stories.reorder_preview_title') }}</p>
+                    <span class="font-semibold tabular-nums text-[14.5px]">{{ money(reorderPreview()?.estimatedSubtotalCents ?? 0, reorderPreview()?.currency ?? order.currency) }}</span>
+                  </div>
+
+                  <ul class="mt-2.5 space-y-1.5 text-[13.5px]">
+                    <li :for="line in reorderPreview()?.lines ?? []" :key="line.productId + '-' + line.notes" class="flex gap-3 items-baseline justify-between">
+                      <span class="min-w-0">
+                        <span class="font-medium tabular-nums">{{ line.quantity }} ×</span>
+                        <span>{{ line.name }}</span>
+                        <span :if="line.modifierNames.length > 0" class="web-text-ink-soft"> ({{ line.modifierNames.join(', ') }})</span>
+                      </span>
+                      <span class="shrink-0 tabular-nums web-text-ink-soft">{{ money(line.unitPriceCents * line.quantity, reorderPreview()?.currency ?? order.currency) }}</span>
+                    </li>
+                  </ul>
+
+                  <div :if="(reorderPreview()?.unavailableItems?.length ?? 0) > 0" role="status" class="mt-3 p-3 rounded-xl web-bg-accent-soft" data-testid="orders-reorder-unavailable">
+                    <p class="font-semibold text-[12.5px] web-text-action">{{ t('user_stories.reorder_preview_unavailable') }}</p>
+                    <ul class="mt-1 space-y-1 text-[13px] web-text-ink">
+                      <li :for="missing in reorderPreview()?.unavailableItems ?? []" :key="missing.name">
+                        <span class="font-medium">{{ missing.name }}</span>
+                        <span :if="missing.reason" class="web-text-ink-soft"> ({{ missing.reason }})</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2.5 items-center mt-4">
+                    <button type="button" class="storefront-cta storefront-cta-small" data-testid="orders-reorder-confirm" @click="confirmReorderPreview()">
+                      <span>{{ t('user_stories.reorder_preview_continue') }}</span>
+                      <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="storefront-cta-small storefront-secondary" @click="reorderPreview.set(null)">
+                      {{ t('common.cancel') }}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -337,6 +389,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
     <script client>
       import { useDebounce } from '@stacksjs/stx/composables/use-timer'
       import type { ordersForBuyer } from '../../app/Actions/Order/api'
+      import type { ReorderCart } from '../../app/Actions/Order/reorder'
       import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
       import type { TableReservationView } from '../../app/Actions/Dine/reservations'
       import { placePath } from '../functions/activity'
@@ -360,6 +413,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         tableBookings.set([])
         bookingsFailed.set(false)
         askingToCancel.set(null)
+        reorderPreview.set(null)
         void load()
       })
 
@@ -385,6 +439,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       const loadingOlder = state(false)
       const olderFailed = state(false)
       const reorderingId = state<number | null>(null)
+      const previewingId = state<number | null>(null)
+      const reorderPreview = state<ReorderCart | null>(null)
       const ratingId = state<number | null>(null)
       const cancellingBookingId = state<number | null>(null)
       const askingToCancel = state<number | null>(null)
@@ -522,29 +578,73 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         return labels[key] ?? fallback
       }
 
+      async function fetchReorderCart(order: HistoryOrder): Promise<ReorderCart | null> {
+        try {
+          const res = await send(`/api/orders/${order.id}/reorder`, {})
+          const body = await res.json().catch(() => ({}))
+          if (!res.ok || !body?.data) {
+            showToast(String(body?.message || historyLabels.reorderError), 'warning')
+            return null
+          }
+          return body.data as ReorderCart
+        }
+        catch {
+          showToast(historyLabels.reorderError, 'warning')
+          return null
+        }
+      }
+
+      function launchReorderBasket(cart: ReorderCart) {
+        const outcome = openReorderBasket(cart)
+        if (outcome === 'pending')
+          showToast(historyLabels.reorderPending, 'warning')
+        else if (outcome === 'failed')
+          showToast(historyLabels.reorderError, 'warning')
+      }
+
       async function quickReorder(order: HistoryOrder) {
         if (reorderingId() !== null)
           return
         reorderingId.set(order.id)
         try {
-          const res = await send(`/api/orders/${order.id}/reorder`, {})
-          const body = await res.json().catch(() => ({}))
-          if (!res.ok) {
-            showToast(String(body?.message || historyLabels.reorderError), 'warning')
+          const cart = await fetchReorderCart(order)
+          if (!cart)
+            return
+          if (cart.unavailableItems?.length > 0) {
+            reorderPreview.set(cart)
             return
           }
-          const outcome = openReorderBasket(body.data)
-          if (outcome === 'pending')
-            showToast(historyLabels.reorderPending, 'warning')
-          else if (outcome === 'failed')
-            showToast(historyLabels.reorderError, 'warning')
-        }
-        catch {
-          showToast(historyLabels.reorderError, 'warning')
+          launchReorderBasket(cart)
         }
         finally {
           reorderingId.set(null)
         }
+      }
+
+      async function previewReorder(order: HistoryOrder) {
+        if (reorderPreview()?.sourceOrderId === order.id) {
+          reorderPreview.set(null)
+          return
+        }
+        if (previewingId() !== null)
+          return
+        previewingId.set(order.id)
+        try {
+          const cart = await fetchReorderCart(order)
+          if (cart)
+            reorderPreview.set(cart)
+        }
+        finally {
+          previewingId.set(null)
+        }
+      }
+
+      function confirmReorderPreview() {
+        const cart = reorderPreview()
+        if (!cart)
+          return
+        reorderPreview.set(null)
+        launchReorderBasket(cart)
       }
 
       async function submitQuickRating(order: HistoryOrder, stars: number) {

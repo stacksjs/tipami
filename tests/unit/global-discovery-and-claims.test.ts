@@ -44,7 +44,7 @@ function renderWebSnippet(snippet: string): Promise<string> {
 
 describe('Global visitor locations, expanded restaurants, Uber Eats filters, and self-serve claiming', () => {
   test('global location engine resolves any city and country via coordinates, cookies, or CDN headers', async () => {
-    expect(REGIONS.map(r => r.slug)).toEqual(['los-angeles', 'wuppertal', 'gescher', 'nottuln'])
+    expect(REGIONS.map(r => r.slug)).toEqual(['los-angeles', 'wuppertal', 'gescher', 'nottuln', 'amsterdam'])
 
     // Explicit coordinates for any city & country worldwide
     const tokyo = resolveVisitorRegion({

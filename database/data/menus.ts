@@ -1665,4 +1665,81 @@ export const MENUS: Record<string, SeedMenuSection[]> = {
       ],
     },
   ],
+
+  'eetcafe-de-brouw': [
+    {
+      name: 'Hoofdgerechten',
+      items: [
+        { name: 'Seizoensstamppot met geroosterde knolselderij', description: 'Met kruidenjus, ingelegde rode ui en krokante salie.', priceCents: 1650, prepMinutes: 18, dietaryTags: ['vegan', 'vegetarian', 'gluten-free'] },
+        { name: 'Noordzeeschol van de plaat', description: 'Met gekookte krieltjes, citroenboter en groene salade.', priceCents: 2150, prepMinutes: 20, allergens: ['fish', 'dairy'], dietaryTags: ['gluten-free'] },
+        { name: 'Bitterballen van oesterzwam (6 stuks)', description: 'Krokant gebakken met grove Zaanse mosterd.', priceCents: 890, prepMinutes: 10, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian'] },
+      ],
+    },
+  ],
+
+  'trattoria-amstel': [
+    {
+      name: 'Pasta & Houtovenpizza',
+      items: [
+        { name: 'Tagliatelle al Tartufo', description: 'Verse eierpasta met zwarte truffel, paddenstoelen en Parmezaan.', priceCents: 1850, prepMinutes: 15, allergens: ['gluten', 'egg', 'dairy'], dietaryTags: ['vegetarian'] },
+        { name: 'Pizza Margherita Bufala', description: 'San Marzano-tomaten, buffelmozzarella en verse basilicum.', priceCents: 1450, prepMinutes: 14, allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+        { name: 'Pizza Marinara', description: 'Tomatensaus, geroosterde knoflook, oregano en olijfolie.', priceCents: 1200, prepMinutes: 14, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+      ],
+    },
+  ],
+
+  'warung-oude-west': [
+    {
+      name: 'Rijstgerechten',
+      items: [
+        { name: 'Nasi Rames Rendang', description: 'Langzaam gestoofd rundvlees, sajoer boontjes, atjar en kroepoek.', priceCents: 1750, prepMinutes: 15, dietaryTags: ['halal', 'dairy-free'] },
+        { name: 'Gado-Gado met huisgemaakte pindasaus', description: 'Gestoomde groente, gebakken tempeh, lontong en emping.', priceCents: 1490, prepMinutes: 14, allergens: ['peanuts', 'soy'], dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+        { name: 'Sate Ayam (4 stokjes)', description: 'Gegrilde kippendij met ketjap-pindasaus en gebakken uitjes.', priceCents: 1150, prepMinutes: 12, allergens: ['peanuts', 'soy'], dietaryTags: ['halal', 'dairy-free'] },
+      ],
+    },
+  ],
+
+  'bakkerij-noorderlicht': [
+    {
+      name: 'Brood & Gebak',
+      items: [
+        { name: 'Noorderlicht Zuurdesembrood (800g)', description: 'Lang gerezen desembrood met stevige korst.', priceCents: 560, prepMinutes: 5, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian'] },
+        { name: 'Kardemombroodje (2 stuks)', description: 'Vers uit de oven met gemalen kardemom en parelsuiker.', priceCents: 680, prepMinutes: 5, allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+        { name: 'Appel-kaneel galette', description: 'Hollandse Elstar-appels in krokant roomboterdeeg.', priceCents: 490, prepMinutes: 5, allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+      ],
+    },
+  ],
+
+  'koffiebranderij-oost': [
+    {
+      name: 'Koffie & Ontbijt',
+      items: [
+        { name: 'Havercappuccino', description: 'Dubbele espresso van licht gebrande bonen met romige havermelk.', priceCents: 420, prepMinutes: 4, dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+        { name: 'Filterkoffie van de dag', description: 'Vers gezet met seizoensbonen uit Ethiopië of Colombia.', priceCents: 380, prepMinutes: 4, dietaryTags: ['vegan', 'vegetarian', 'gluten-free', 'dairy-free'] },
+        { name: 'Zuurdesemtoast met avocado en gepocheerd ei', description: 'Met dukkah, citroenrasp en verse kruiden.', priceCents: 1150, prepMinutes: 10, allergens: ['gluten', 'egg'], dietaryTags: ['vegetarian'] },
+      ],
+    },
+  ],
+
+  'boerderij-waterland': [
+    {
+      name: 'Boerderijwinkel',
+      items: [
+        { name: 'Seizoensgroentepakket Waterland', description: 'Zes tot acht soorten vers geoogste groente van het land.', priceCents: 2500, prepMinutes: 10, dietaryTags: ['vegan', 'vegetarian', 'gluten-free', 'dairy-free'] },
+        { name: 'Oude Waterlandse Boerenkaas (400g)', description: 'Twaalf maanden gerijpt van rauwe weidemelk.', priceCents: 980, prepMinutes: 5, allergens: ['dairy'], dietaryTags: ['vegetarian', 'gluten-free'] },
+        { name: 'Vrije-uitloopeieren (10 stuks)', description: 'Dagvers geraapt op het erf.', priceCents: 490, prepMinutes: 5, allergens: ['egg'], dietaryTags: ['vegetarian', 'gluten-free', 'dairy-free'] },
+      ],
+    },
+  ],
+
+  'tafel-van-lotte': [
+    {
+      name: 'Uit de thuiskeuken',
+      items: [
+        { name: 'Roti Kip Masala', description: 'Zachte rotiplaat, aardappel, kousenband, ei en gekruide kip.', priceCents: 1450, prepMinutes: 20, allergens: ['gluten', 'egg'], dietaryTags: ['halal', 'dairy-free'] },
+        { name: 'Roti Vega met tempeh & pompoen', description: 'Huisgemaakte rotiplaat met geroosterde pompoen, tempeh en kousenband.', priceCents: 1350, prepMinutes: 20, allergens: ['gluten', 'soy'], dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+        { name: 'Warme bara met chutney (2 stuks)', description: 'Luchtig gebakken met komijn en mango-chutney.', priceCents: 650, prepMinutes: 10, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+      ],
+    },
+  ],
 }

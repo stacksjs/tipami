@@ -244,4 +244,31 @@ describe('All 7 user persona E2E journey guards', () => {
     expect(read('resources/views/carts.stx')).toContain('h-11 w-11 rounded-full web-bg-paper-sunken')
     expect(read('resources/views/orders.stx')).toContain('<main id="main-content" tabindex="-1"')
   })
+
+  it('seeds unique Amsterdam demo businesses with menus, adds inline reorder preview on /orders, cleans duplicate migrations, and serves /apps', async () => {
+    const { NL_PARTNERS } = await import('../../database/data/businesses')
+    const { MENUS } = await import('../../database/data/menus')
+    expect(NL_PARTNERS.length).toBeGreaterThanOrEqual(7)
+    const nlPhotos = new Set(NL_PARTNERS.map(b => photoFor(b).photoId))
+    expect(nlPhotos.size).toBe(NL_PARTNERS.length)
+    expect(photoFor({ slug: 'boerderij-waterland', type: 'farm' }).photoId).not.toBe('photo-1500595046743-cd271d694d30')
+    for (const business of NL_PARTNERS)
+      expect(MENUS[business.slug]?.length ?? 0).toBeGreaterThan(0)
+
+    const ordersView = read('resources/views/orders.stx')
+    expect(ordersView).toContain('data-testid="orders-reorder-preview"')
+    expect(ordersView).toContain('data-testid="orders-reorder-confirm"')
+    expect(ordersView).toContain('data-testid="orders-reorder-unavailable"')
+    expect(ordersView).toContain('if (cart.unavailableItems?.length > 0)')
+
+    const appsView = read('resources/views/apps.stx')
+    expect(appsView).toContain('<AppDownloadBand asMainHeading="true" />')
+    expect(read('resources/components/AppDownloadBand.stx')).toContain('@if (asMainHeading)')
+    expect(read('resources/partials/footer.stx')).toContain('href="{{ footerPrefix }}/apps"')
+
+    const fkMigration = read('database/migrations/1798071000005-add-waitlist-and-pass-foreign-keys.sql')
+    expect(fkMigration).toContain('REFERENCES "businesses"("id") ON DELETE CASCADE')
+    expect(fkMigration).toContain('REFERENCES "customers"("id") ON DELETE SET NULL')
+    expect(fkMigration).toContain('REFERENCES "tables"("id") ON DELETE SET NULL')
+  })
 })

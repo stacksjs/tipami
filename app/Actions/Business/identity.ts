@@ -90,6 +90,8 @@ const CUISINE_ICONS: Array<[string, string]> = [
   ['tamal', 'taco-01'],
   ['oaxacan', 'taco-01'],
   ['pierogi', 'noodles'],
+  ['indonesisch', 'rice-bowl-01'],
+  ['surinaams', 'rice-bowl-01'],
 ]
 
 /** Type to icon, for when the cuisine says nothing useful. */

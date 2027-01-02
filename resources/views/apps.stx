@@ -1,0 +1,39 @@
+<script server>
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../../app/Shared/locale-path'
+
+const locale = currentLocale()
+const appsPrefix = localePrefixFor(locale)
+const pageTitle = `${t('app_download.title_lead')} ${t('app_download.title_rest')} - Tipami`
+const pageDescription = t('user_stories.apps_page_description')
+const canonicalPath = '/apps'
+</script>
+
+@nolayout
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+  <head>
+    @include('head')
+  </head>
+
+  <body>
+    @include('chrome')
+
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
+      <div class="pb-20 pt-8 sm:pb-28 sm:pt-12">
+        <nav class="flex flex-wrap gap-1.5 items-center mb-4 text-[13px] web-text-ink-soft" aria-label="{{ t('nav.breadcrumb') }}">
+          <a href="{{ appsPrefix }}/" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
+            <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
+            <span>{{ t('studio.back_home') }}</span>
+          </a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" class="font-medium web-text-ink">{{ t('nav.get_app') }}</span>
+        </nav>
+
+        <AppDownloadBand asMainHeading="true" />
+      </div>
+    </main>
+
+    @include('footer')
+  </body>
+</html>

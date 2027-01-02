@@ -4208,7 +4208,7 @@ html::view-transition-group(stx-content) {
   white-space: nowrap;
 }
 
-.app-download-card h3 {
+.app-download-card :is(h2, h3) {
   margin-top: 1rem;
   font-size: 1.125rem;
   font-weight: 600;

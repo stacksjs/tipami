@@ -409,13 +409,22 @@ body[data-home-bento='true'] .storefront-footer {
 
 .hero-region-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hero-region-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .home-hero-pitch .hero-region-pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  white-space: nowrap;
   min-height: 1.85rem;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;

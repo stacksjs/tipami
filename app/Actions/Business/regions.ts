@@ -180,7 +180,6 @@ export const GLOBAL_CITY_PRESETS: Array<{
   { slug: 'berlin', name: 'Berlin', countryCode: 'DE', latitude: 52.52, longitude: 13.405, radiusMeters: 25_000, market: 'berlin' },
   { slug: 'munich', name: 'Munich', countryCode: 'DE', latitude: 48.1351, longitude: 11.582, radiusMeters: 25_000 },
   { slug: 'hamburg', name: 'Hamburg', countryCode: 'DE', latitude: 53.5511, longitude: 9.9937, radiusMeters: 25_000 },
-  { slug: 'amsterdam', name: 'Amsterdam', countryCode: 'NL', latitude: 52.3676, longitude: 4.9041, radiusMeters: 20_000, market: 'amsterdam' },
   { slug: 'rotterdam', name: 'Rotterdam', countryCode: 'NL', latitude: 51.9244, longitude: 4.4777, radiusMeters: 20_000, market: 'amsterdam' },
   { slug: 'utrecht', name: 'Utrecht', countryCode: 'NL', latitude: 52.0907, longitude: 5.1214, radiusMeters: 20_000, market: 'amsterdam' },
   { slug: 'london', name: 'London', countryCode: 'GB', latitude: 51.5072, longitude: -0.1276, radiusMeters: 25_000 },

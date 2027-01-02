@@ -210,6 +210,7 @@ region:
   wuppertal: Wuppertal
   gescher: Gescher
   nottuln: Nottuln
+  amsterdam: Amsterdam
 
 business:
   menu: Menu
@@ -4822,3 +4823,8 @@ user_stories:
   table_browse_places: "Plekken in de buurt bekijken"
   city_coming_soon_title: "Nog geen plekken in {region}"
   city_coming_soon_body: "Bekijk hieronder een actieve stad of voeg je restaurant, bakkerij of boerderij als eerste toe."
+  reorder_preview_btn: "Artikelen bekijken"
+  reorder_preview_title: "Klaar om opnieuw te bestellen"
+  reorder_preview_unavailable: "Vandaag niet beschikbaar"
+  reorder_preview_continue: "Doorgaan naar afrekenen"
+  apps_page_description: "Download Tipami voor iPhone, iPad, Android of macOS, of bestel direct op het web zonder commissie."

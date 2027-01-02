@@ -39,7 +39,7 @@ const footerA11yStrings = JSON.stringify({
         </p>
       </div>
 
-      <a href="{{ footerPrefix }}/#get-the-app" class="footer-app-pill">
+      <a href="{{ footerPrefix }}/apps" class="footer-app-pill">
         <i class="h-4 w-4 i-hugeicons-smart-phone-01" aria-hidden="true"></i>
         <span>{{ t('nav.get_app') }}</span>
       </a>
