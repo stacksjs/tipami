@@ -3402,6 +3402,8 @@ desktop_app:
   settings_launch_at_login: "Bei der Anmeldung öffnen"
   settings_launch_at_login_desc: "Tipami automatisch starten, wenn du dich auf diesem Mac anmeldest."
   settings_launch_at_login_approval: "Erfordert Freigabe unter macOS-Anmeldeobjekte."
+  settings_change_failed: "Die Änderung konnte nicht gespeichert werden. Versuche es noch einmal."
+  settings_update_failed: "Das Update konnte nicht abgeschlossen werden. Versuche es noch einmal."
   settings_group_updates: "Software-Update"
   settings_group_account: "Tipami-Konto"
   settings_account_signed_out: "Nicht angemeldet"

@@ -3405,6 +3405,8 @@ desktop_app:
   settings_launch_at_login: "Open at Login"
   settings_launch_at_login_desc: "Launch Tipami automatically when you sign in to this Mac."
   settings_launch_at_login_approval: "Needs approval in macOS Login Items."
+  settings_change_failed: "That change could not be saved. Try again."
+  settings_update_failed: "The update could not be completed. Try again."
   settings_group_updates: "Software Update"
   settings_group_account: "Tipami Account"
   settings_account_signed_out: "Not signed in"

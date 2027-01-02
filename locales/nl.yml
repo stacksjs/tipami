@@ -3402,6 +3402,8 @@ desktop_app:
   settings_launch_at_login: "Open bij inloggen"
   settings_launch_at_login_desc: "Start Tipami automatisch wanneer je inlogt op deze Mac."
   settings_launch_at_login_approval: "Vereist goedkeuring in macOS Inlogonderdelen."
+  settings_change_failed: "De wijziging kon niet worden opgeslagen. Probeer het opnieuw."
+  settings_update_failed: "De update kon niet worden voltooid. Probeer het opnieuw."
   settings_group_updates: "Software-update"
   settings_group_account: "Tipami-account"
   settings_account_signed_out: "Niet ingelogd"

@@ -7,6 +7,7 @@ import {
   DESKTOP_SETTINGS_WINDOW,
   openDesktopSettingsWindow,
 } from '../../resources/functions/native-desktop'
+import { createScreenLoader, mountNativeScreen } from '../support/native-screen'
 
 const ROOT = process.cwd()
 
@@ -97,5 +98,57 @@ describe('Tipami macOS Apple System Settings window', () => {
       componentsDir: join(ROOT, 'resources/components'),
     })
     expect(bundle.code.length).toBeGreaterThan(0)
+  }, 60_000)
+
+  test('says so when the Mac refuses a change, and clears it once one goes through', async () => {
+    const refuse = async () => { throw new Error('The Mac refused') }
+    let refusing = true
+    const idle = { currentVersion: '1.0.0', selfUpdating: true, state: 'idle' }
+    const screen = mountNativeScreen(await createScreenLoader()('Settings'), 'Settings', {
+      platform: 'macos',
+      appURL: 'https://tipami.example.invalid',
+      apiBase: 'https://tipami.example.invalid',
+      api: () => ({ data: null }),
+      snapshotWrite: refuse,
+      craft: {
+        desktop: {
+          appearance: { get: async () => 'system', set: async (mode: string) => refusing ? refuse() : mode },
+          launchAtLogin: { get: async () => ({ enabled: false, supported: true, status: 'notRegistered' }), set: refuse },
+        },
+        updater: { status: async () => idle, check: refuse, install: refuse, relaunch: refuse, onChange: () => () => {} },
+      },
+    })
+    const notSaved = 'That change could not be saved. Try again.'
+    const said = (text: string) => screen.texts().filter(entry => entry === text).length
+    const picker = (label: string) => screen.ofType('Picker').find(node => JSON.stringify(node.props.items).includes(label))!
+    try {
+      await screen.waitFor(() => screen.ofType('Button').some(node => node.props.title === 'Check Now'), 'the updater status')
+      expect(said(notSaved)).toBe(0)
+
+      screen.press(picker('"dark"'), 'onValueChange', { value: 'dark' })
+      await screen.waitFor(() => said(notSaved) === 1, 'the appearance that was not saved')
+      expect(picker('"dark"').props.value).toBe('system')
+
+      refusing = false
+      screen.press(picker('"dark"'), 'onValueChange', { value: 'light' })
+      await screen.waitFor(() => said(notSaved) === 0, 'the appearance that was saved')
+      expect(picker('"dark"').props.value).toBe('light')
+
+      screen.press(picker('"nl"'), 'onValueChange', { value: 'nl' })
+      await screen.waitFor(() => said(notSaved) === 1, 'the language that was not saved')
+      expect(picker('"nl"').props.value).toBe('system')
+
+      screen.press(screen.ofType('Switch')[0]!, 'onValueChange', { value: true })
+      // The language's message is still up, so its text cannot mark the end of this change.
+      await screen.settle()
+      expect(said(notSaved)).toBe(1)
+      expect(screen.ofType('Switch')[0]!.props).toMatchObject({ value: false, disabled: false })
+
+      screen.press(screen.ofType('Button').find(node => node.props.title === 'Check Now')!)
+      await screen.waitFor(() => said('The update could not be completed. Try again.') === 1, 'the update that failed')
+    }
+    finally {
+      screen.unmount()
+    }
   }, 60_000)
 })

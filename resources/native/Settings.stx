@@ -1,7 +1,7 @@
 <script client lang="ts">
 import type { NativeCraft, NativeUpdateStatus } from '@stacksjs/stx/native'
 import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
-import { useNativeCopy } from '../functions/native-copy'
+import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { openDesktopRoute } from '../functions/native-desktop'
 import {
   NATIVE_LANGUAGE_PREFERENCE,
@@ -31,6 +31,9 @@ const appearanceBusy = state(false)
 const languageCode = state<string>(craft.snapshots?.get<string>(NATIVE_LANGUAGE_PREFERENCE) || 'system')
 const languageBusy = state(false)
 
+/** The setting whose last change did not reach the Mac, so its group can say so. */
+const failedSetting = state<'' | 'appearance' | 'language' | 'launch-at-login'>('')
+
 const launchAtLogin = state(false)
 const launchAtLoginSupported = state(false)
 const launchAtLoginApproval = state(false)
@@ -58,11 +61,39 @@ const languageOptions = derived(() => [
   ...nativeLanguageOptions.map(item => ({ value: item.code, label: item.label })),
 ])
 
+const appearanceFooter = derived(() => {
+  const failed = failedSetting()
+  return failed === 'appearance' || failed === 'language' ? copy.t('desktop_app.settings_change_failed') : ''
+})
+
 const launchAtLoginFooter = derived(() => {
+  if (failedSetting() === 'launch-at-login')
+    return copy.t('desktop_app.settings_change_failed')
   if (launchAtLoginApproval())
     return copy.t('desktop_app.settings_launch_at_login_approval')
   return ''
 })
+
+/** A change the Mac refused is said beside its control and read aloud, never dropped. */
+function reportFailedSetting(setting: 'appearance' | 'language' | 'launch-at-login') {
+  if (!active)
+    return
+  failedSetting.set(setting)
+  announceNativeCopy(craft, copy.t('desktop_app.settings_change_failed'))
+}
+
+/** The host keeps its updater status in step itself; a call it rejects leaves none to draw. */
+function reportFailedUpdate() {
+  if (!active)
+    return
+  updateStatus.set({
+    currentVersion: appVersion,
+    selfUpdating: true,
+    ...updateStatus(),
+    state: 'error',
+    error: copy.t('desktop_app.settings_update_failed'),
+  })
+}
 
 const accountSummaryLabel = derived(() => {
   const user = accountUser()
@@ -111,18 +142,21 @@ async function loadAppearance() {
 async function changeAppearance(value: string) {
   if (appearanceBusy() || (value !== 'system' && value !== 'light' && value !== 'dark'))
     return
+  const previous = appearance()
   appearanceBusy.set(true)
+  failedSetting.set('')
+  appearance.set(value)
   try {
     if (typeof craft.desktop?.appearance?.set === 'function') {
       const next = await craft.desktop.appearance.set(value)
       if (active)
         appearance.set(next)
     }
-    else if (active) {
-      appearance.set(value)
-    }
   }
-  catch {}
+  catch {
+    appearance.set(previous)
+    reportFailedSetting('appearance')
+  }
   finally {
     if (active)
       appearanceBusy.set(false)
@@ -133,15 +167,19 @@ async function changeLanguage(value: string) {
   if (languageBusy())
     return
   const next: NativeLanguage | null = value === 'en' || value === 'de' || value === 'nl' ? value : null
+  const previous = languageCode()
   languageBusy.set(true)
+  failedSetting.set('')
+  languageCode.set(next ?? 'system')
   try {
     await craft.snapshots?.set?.(NATIVE_LANGUAGE_PREFERENCE, next)
-    if (active) {
-      languageCode.set(next ?? 'system')
+    if (active)
       refreshCopy()
-    }
   }
-  catch {}
+  catch {
+    languageCode.set(previous)
+    reportFailedSetting('language')
+  }
   finally {
     if (active)
       languageBusy.set(false)
@@ -165,7 +203,10 @@ async function loadLaunchAtLogin() {
 async function toggleLaunchAtLogin(enabled: boolean) {
   if (launchAtLoginBusy() || typeof craft.desktop?.launchAtLogin?.set !== 'function')
     return
+  const previous = launchAtLogin()
   launchAtLoginBusy.set(true)
+  failedSetting.set('')
+  launchAtLogin.set(enabled)
   try {
     const stateInfo = await craft.desktop.launchAtLogin.set(Boolean(enabled))
     if (!active)
@@ -174,7 +215,10 @@ async function toggleLaunchAtLogin(enabled: boolean) {
     launchAtLoginSupported.set(Boolean(stateInfo.supported))
     launchAtLoginApproval.set(stateInfo.status === 'requiresApproval')
   }
-  catch {}
+  catch {
+    launchAtLogin.set(previous)
+    reportFailedSetting('launch-at-login')
+  }
   finally {
     if (active)
       launchAtLoginBusy.set(false)
@@ -200,7 +244,9 @@ async function checkForUpdates() {
     if (active)
       updateStatus.set(status)
   }
-  catch {}
+  catch {
+    reportFailedUpdate()
+  }
 }
 
 async function installUpdate() {
@@ -211,7 +257,9 @@ async function installUpdate() {
     if (active)
       updateStatus.set(status)
   }
-  catch {}
+  catch {
+    reportFailedUpdate()
+  }
 }
 
 async function relaunchForUpdate() {
@@ -220,7 +268,9 @@ async function relaunchForUpdate() {
   try {
     await craft.updater.relaunch()
   }
-  catch {}
+  catch {
+    reportFailedUpdate()
+  }
 }
 
 async function refreshPermissions() {
@@ -408,6 +458,7 @@ onMount(() => {
       <SettingsGroup
         header="Appearance & Language"
         :header="copy.t('desktop_app.settings_group_appearance')"
+        :footer="appearanceFooter()"
       >
         <SettingsRow
           setting="appearance"
