@@ -89,7 +89,7 @@
     "bun-plugin-stx": "0.2.1121",
     "stacks": "0.76.51",
     "ts-images": "^0.2.41",
-    "ts-maps": "^0.7.8",
+    "ts-maps": "^0.7.9",
     "ts-qr-codes": "^0.1.10"
   },
   "git-hooks": {
@@ -108,7 +108,6 @@
     "craft-native": "0.0.625",
     "csv-parse": "^7.0.3",
     "jsqr": "^1.4.0",
-    "pmtiles": "^4.5.0",
     "very-happy-dom": "^0.4.2"
   }
 }

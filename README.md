@@ -205,11 +205,11 @@ output directory. Android push uses the Firebase file set in
 Directory listings come from regional OpenStreetMap snapshots and a curated
 seed informed by OpenStreetMap and Foursquare Open Source Places. The planned
 Foursquare cross-check is tracked in [issue #18](https://github.com/stacksjs/tipami/issues/18).
-Map tiles are OpenStreetMap data in [OpenFreeMap](https://openfreemap.org/)'s
-vector tiles, served by Tipami itself at `/tiles/{z}/{x}/{y}`
-(`app/Actions/Tiles/serve.ts`): zoom 0 to 13 from the bundled `public/tiles/`,
-zoom 14 from a server-side cache filled by byte-range reads of OpenFreeMap's
-planet archive, so browsers never request tiles from a third party. Checkout confirms delivery points against the [Los Angeles
+Map tiles are OpenStreetMap data from [MapsHQ](https://mapshq.org/), or from
+[OpenFreeMap](https://openfreemap.org/) when no `MAPSHQ_KEY` is set. Tipami
+serves them itself at `/api/tiles/{z}/{x}/{y}` (`app/Actions/Tiles/serve.ts`)
+and keeps each one on disk after the first request, so browsers never request
+tiles from a third party. Checkout confirms delivery points against the [Los Angeles
 County Countywide Address Management System](https://cams-lacounty.hub.arcgis.com/),
 the Ventura County rooftop extract of the [USDOT National Address Database](https://www.transportation.gov/gis/national-address-database),
 and [Geobasis NRW Gebäudereferenzen](https://ogc-api.nrw.de/gebref/v1/).

@@ -24,7 +24,7 @@ import { activeSurplusBags, reserveSurplusBag } from './surplus'
 import { publicListsFeaturingBusiness } from '../Social/lists'
 import { followedProofForBusinesses, searchHubData } from '../Social/discovery'
 import { globalTypeahead } from '../Social/typeahead'
-import { parseTileCoords, readVectorTile, tileResponse } from '../Tiles/serve'
+import { parseTileCoords, serveTile } from '../Tiles/serve'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
 
@@ -277,8 +277,7 @@ export async function getTile(request: any) {
   const coords = parseTileCoords(request?.getParam?.('z'), request?.getParam?.('x'), request?.getParam?.('y'))
   if (!coords)
     return new Response(null, { status: 400 })
-  const tile = await readVectorTile(coords)
-  return tileResponse(tile, request?.headers)
+  return await serveTile(coords, request?.headers)
 }
 
 /**

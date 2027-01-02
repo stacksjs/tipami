@@ -11,7 +11,7 @@ Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/C
 | `./buddy import:places:review <file>` | `--only <ids>`, `--apply <revision>` | Preview and apply reviewed directory updates against the live database without overwriting curated/partner rows |
 | `./buddy build:images` | - | Download and encode listing/dish photographs into local AVIF/WebP sets (`400px`, `800px`, `1600px`) with SplatHash placeholders |
 | `./buddy build:splathash` | - | Bundle `ts-images/splathash` into `public/js/splathash.js` for browser-side placeholder decoding |
-| `./buddy build:tiles` | `--refresh` | Fetch OpenFreeMap PMTiles vector tiles (zoom 0 to 13) for every region and listing into `public/tiles/` |
+| `./buddy build:tiles` | `--max-zoom` | Fetch the map tiles (zoom 0 to 13) of every region and listing into the tile cache, ahead of the first visitor |
 | `./buddy lang:check` | `--strict` | Verify every key in `locales/en.yml` exists in `locales/de.yml` and `locales/nl.yml` (and reject extra keys with `--strict`) |
 | `./buddy search:sync` | - | Index live businesses and active partner dishes into SearchHQ (`tipami_places` and `tipami_dishes`) |
 | `./buddy simulate:delivery` | `--order <id>`, `--steps <count>`, `--interval <ms>` | Dispatch a delivery order and stream simulated GPS pings along the pickup and dropoff legs through the real tracking pipeline |

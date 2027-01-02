@@ -1,6 +1,5 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { beforeEach, describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runGuards } from '../../app/Actions/Admin/guards'
 import { activeSurplusBags } from '../../app/Actions/Business/surplus'
@@ -8,7 +7,6 @@ import { surplusDropsFor } from '../../app/Actions/Business/surplus-schedule'
 import { pruneOldRecords } from '../../app/Actions/Maintenance/prune-records'
 import { trendingDishes } from '../../app/Actions/Social/discovery'
 import { markSocialNotificationsRead, socialNotificationsFor } from '../../app/Actions/Social/notifications'
-import { trimTileCache } from '../../app/Actions/Tiles/serve'
 import { customerForAccount } from '../../app/Actions/Visitor/identity'
 import { notificationRows } from '../../resources/lib/header-notifications'
 import { factory, refreshDatabase } from '../support/database'
@@ -186,25 +184,6 @@ test('old errors, placement keys and settled attempts go; recent and open ones s
   expect(left('checkout_attempts', 'key_hash')).toEqual(['open', 'new'])
   expect(left('orders', 'id')).toHaveLength(2)
   expect(await pruneOldRecords(now)).toEqual({})
-})
-
-describe('the map tile cache', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tipami-trim-'))
-  afterAll(() => rmSync(root, { recursive: true, force: true }))
-
-  test('drops its oldest tiles once it is over its size', async () => {
-    mkdirSync(join(root, '14/1'), { recursive: true })
-    for (let tile = 0; tile < 12; tile++) {
-      const path = join(root, `14/1/${tile}.pbf`)
-      writeFileSync(path, 'tile')
-      utimesSync(path, 1000 + tile, 1000 + tile)
-    }
-    expect(await trimTileCache(root, 12)).toBe(12)
-    expect(await trimTileCache(root, 10)).toBe(9)
-    expect(readdirSync(join(root, '14/1'))).toHaveLength(9)
-    expect([0, 2, 3, 11].map(tile => existsSync(join(root, `14/1/${tile}.pbf`)))).toEqual([false, false, true, true])
-    expect(await trimTileCache(join(root, 'missing'), 10)).toBe(0)
-  })
 })
 
 test('a place page downloads the map library only when a map is needed', () => {

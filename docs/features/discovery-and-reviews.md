@@ -72,7 +72,7 @@ Opening status is calculated in `app/Actions/Business/hours.ts` using `Intl.Date
 
 Tipami avoids runtime third-party CDN dependencies for maps and photography:
 
-- **Self-hosted vector tiles:** `./buddy build:tiles` downloads OpenFreeMap PMTiles vector tiles up to zoom level 13 for every configured region and listing into `public/tiles/*.pbf` plus `public/tiles/meta.json`. The browser renders them with `ts-maps` and overzooms smoothly for street detail, attributed to OpenStreetMap contributors (ODbL).
+- **Vector tiles on Tipami's own address:** the server reads each tile once from MapsHQ (or from OpenFreeMap when no `MAPSHQ_KEY` is set) through `ts-maps/server`'s `createTileProxy` and keeps it in the tile cache, so browsers never contact a tile host and the map keeps working while the host is down. `./buddy build:tiles` fetches the tiles of every region and listing ahead of the first visitor. The browser renders them with `ts-maps` and overzooms smoothly for street detail, attributed to OpenStreetMap contributors (ODbL).
 - **Local responsive photography and SplatHash:** `./buddy build:images` fetches and encodes listing and dish photos via `ts-images` at three widths (`400px`, `800px`, `1600px`) in AVIF and WebP, writing a manifest alongside 16-byte SplatHash placeholders. `./buddy build:splathash` bundles the browser decoder to `public/js/splathash.js` so cards show an immediate blurred preview with zero layout shift.
 
 ## Saved Places

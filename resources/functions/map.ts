@@ -5,10 +5,8 @@ import { DARK, deliveryBasemapStyle, LIGHT } from './basemap-style'
  * The basemap, powered by `ts-maps`'s delivery style and Tipami's self-hosted
  * z0-z14 vector tile server (`/api/tiles/{z}/{x}/{y}.pbf`).
  *
- * Bundled z0-z13 tiles come straight off disk in `public/tiles/`, while z14
- * street-level detail tiles (individual building footprints, residential street
- * names, and neighborhood POIs) are read once from OpenFreeMap's public planet
- * archive and cached permanently under `storage/tiles/`.
+ * The server reads each tile once from MapsHQ (or OpenFreeMap, without a MapsHQ
+ * key) and keeps it on disk, so browsers only ever talk to Tipami.
  */
 export const TILES = '/api/tiles/{z}/{x}/{y}.pbf'
 export const MAX_ZOOM = 14
