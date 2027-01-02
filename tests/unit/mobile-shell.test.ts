@@ -677,8 +677,12 @@ test('Home switches the catalog and dock shortcuts to the selected market', asyn
     await screen.waitFor(() => screen.texts().includes('Los Angeles Fixture Kitchen')
       && screen.texts().includes('Los Angeles Fixture Dining Room'), 'the starting market is visible')
     const wuppertal = () => screen.byTestID('native-home-region-wuppertal')!
+    screen.press(screen.byTestID('native-home-region')!)
+    await screen.waitFor(() => Boolean(wuppertal()), 'city menu opens')
     screen.press(wuppertal())
     await screen.waitFor(() => Boolean(screen.byTestID('native-home-retry')), 'the new market has a retry after failure')
+    screen.press(screen.byTestID('native-home-region')!)
+    await screen.waitFor(() => Boolean(wuppertal()), 'city menu reopens')
     expect(wuppertal().props.accessibilityState).toMatchObject({ selected: true })
     expect(screen.texts()).not.toContain('Los Angeles Fixture Kitchen')
     expect(screen.texts()).not.toContain('Los Angeles Fixture Dining Room')

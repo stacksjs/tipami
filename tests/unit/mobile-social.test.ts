@@ -62,6 +62,63 @@ describe('the native activity feed and profile', () => {
       && node.children.some(child => typeof child !== 'string' && child.type === 'Text' && child.children.includes(label)))
   }
 
+  test('Home opens regional shortcuts, recommendations and nearby places', async () => {
+    const code = await loadScreen('Home')
+    const screen = mountNativeScreen(code, 'Home', {
+      appURL: origin,
+      apiBase: origin,
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get' && args[0] === `tipami.session:${origin}`)
+          return 'buyer-fixture'
+      },
+      api(path) {
+        if (path.includes('scope=following'))
+          return { data: { items: [review] } }
+        if (path.startsWith('/api/businesses?'))
+          return { data: [{ slug: 'neighbor', name: 'Neighbor', openState: 'open' }] }
+        return { data: [] }
+      },
+    })
+    try {
+      const tap = (id: string) => screen.press(screen.byTestID('native-home-' + id)!)
+      tap('region')
+      await screen.waitFor(() => Boolean(screen.byTestID('native-home-region-wuppertal')), 'City menu opens')
+      tap('region-wuppertal')
+      await screen.waitFor(() => screen.requests.some(path => path.includes('region=wuppertal&scope=following')), 'Followed reviews requested')
+      await screen.waitFor(() => Boolean(screen.byTestID('native-home-recommendation')), 'Followed review appears')
+      expect(screen.texts().some(text => text.includes('Maya Okafor') && text.includes('flat white'))).toBe(true)
+      await screen.waitFor(() => Boolean(screen.byTestID('native-home-nearby')), 'Nearby places appear')
+      for (const id of ['search', 'carts-btn', 'vegetarian', 'favorites', 'halal', 'locals', 'recommendation', 'nearby', 'category-cafe'])
+        tap(id)
+      expect(screen.opened).toEqual([
+        '/search?region=wuppertal', '/carts', '/discover?region=wuppertal&dietary=vegetarian',
+        '/saved', '/discover?region=wuppertal&dietary=halal', '/discover?region=wuppertal&locals=1',
+        '/places/fog-and-filter', '/places/neighbor', '/discover?region=wuppertal&type=cafe',
+      ])
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30000)
+
+  test('Discover applies and clears the Home dietary shortcut', async () => {
+    const code = await loadScreen('Discover')
+    const screen = mountNativeScreen(code, 'Discover', {
+      appURL: origin,
+      apiBase: origin,
+      params: { dietary: 'halal' },
+      api: () => ({ data: [], total: 0 }),
+    })
+    try {
+      await screen.waitFor(() => screen.requests.some(path => path.includes('dietary=halal')), 'Diet is applied')
+      screen.press(screen.byTestID('native-discover-diet')!)
+      await screen.waitFor(() => screen.requests.some(path => path.includes('/api/businesses?') && !path.includes('dietary=')), 'Diet is cleared')
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30000)
+
   test('Home shows who reviewed where and opens their profile', async () => {
     const code = await loadScreen('Home')
     const screen = mountNativeScreen(code, 'Home', {

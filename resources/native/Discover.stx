@@ -390,6 +390,7 @@ function applyRoute(params: Record<string, unknown>) {
   fulfilment.set(String(params.fulfilment || ''))
   openOnly.set(params.when === 'open')
   partnersOnly.set(params.partners === '1')
+  dietary.set(params.dietary === 'vegetarian' || params.dietary === 'halal' ? params.dietary : '')
   offersOnly.set(params.offers === '1' || params.has_promo === '1')
   rescueOnly.set(params.rescue === '1')
   localsOnly.set(params.locals === '1')
@@ -501,6 +502,9 @@ onMount(() => {
 
     <ScrollView horizontal class="mt-2.5 px-4" showsHorizontalScrollIndicator="false" testID="native-discover-fulfilment-filters">
       <View class="flex-row gap-2">
+        <Pressable :if="dietary() === 'vegetarian' || dietary() === 'halal'" :class="ui.chipActive" testID="native-discover-diet" @click="dietary.set(''); search()">
+          <Text :class="ui.chipActiveText" :text="copy.t('tipami_features.diet_' + dietary()) + ' ×'" />
+        </Pressable>
         <Pressable
           testID="native-discover-offers"
           :class="offersOnly() ? ui.chipActive : ui.chip"

@@ -32,6 +32,12 @@ native:
     two_factor_rejected: Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.
     two_factor_expired: Der Code hat nicht funktioniert oder die Anmeldung ist abgelaufen. Melde dich erneut an.
   browse:
+    friends: "Von Freunden empfohlen"
+    home_search: "Worauf hast du Lust?"
+    favorites: "Favoriten"
+    locals: "Von Einheimischen"
+    nearby_today: "Heute in deiner Nähe"
+    recommendation: "{name} · „{quote}“"
     categories: Nach Kategorien stöbern
     delivery_cost: "{cost} Liefergebühr"
     explore: Alle Orte in der Nähe entdecken

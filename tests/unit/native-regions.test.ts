@@ -81,6 +81,8 @@ test('Home offers the regions the server lists', async () => {
     api: () => ({ data: [] }),
   })
   try {
+    await screen.waitFor(() => Boolean(screen.byTestID('native-home-region')), 'region picker is ready')
+    screen.press(screen.byTestID('native-home-region')!)
     await screen.waitFor(() => Boolean(screen.byTestID('native-home-region-wuppertal')), 'the compiled regions are offered first')
     expect(screen.byTestID('native-home-region-utrecht')).toBeFalsy()
     // The app learns the server's list at launch; the screen hears it.

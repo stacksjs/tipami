@@ -33,6 +33,12 @@ native:
     two_factor_rejected: Enter the 6-digit code from your authenticator app or a recovery code.
     two_factor_expired: That code did not work or the sign-in expired. Sign in again.
   browse:
+    friends: "Recommended by friends"
+    home_search: "What are you craving?"
+    favorites: "Favorites"
+    locals: "From locals"
+    nearby_today: "Near you today"
+    recommendation: "{name} · “{quote}”"
     categories: Browse by category
     delivery_cost: "{cost} delivery"
     explore: Explore all nearby places

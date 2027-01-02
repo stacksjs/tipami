@@ -34,6 +34,10 @@ const { copy } = useNativeCopy(craft)
 
 const regionSlug = state('los-angeles')
 const regions = state(cachedNativeRegions(craft))
+const choosingRegion = state(false)
+const recommendations = state<ActivityItem[]>([])
+const homePill = 'items-center justify-center min-h-[44px] px-4 rounded-full bg-panel border border-line'
+const previewCard = 'items-center justify-center overflow-hidden w-[264px] h-[148px] bg-panel border border-line rounded-[16px]'
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 const error = state('')
@@ -54,6 +58,7 @@ let loadVersion = 0
 
 const region = derived(() => regionBySlug(regionSlug(), regions()))
 const currencyFor = (place: { currency?: string }) => nativeCurrencySymbol(place.currency ?? region().currency)
+const nearby = derived(() => places().filter(place => place.openState !== 'closed').slice(0, 8))
 const partners = derived(() => places().filter(p => p.isPartner && !p.ordersPaused).slice(0, 8))
 const openNow = derived(() => places().filter(p => p.openState === 'open' && Number(p.ratingCount || 0) > 0).slice(0, 8))
 const categories = NATIVE_CATEGORIES.filter(Boolean)
@@ -75,6 +80,10 @@ function categorySymbol(category: string): string {
 
 function photo(place: any): string {
   return nativeImageUrl(craft, place?.photo)
+}
+
+function reviewPhoto(item: ActivityItem): string {
+  return nativeImageUrl(craft, item.photos?.[0]?.url || item.place?.photo)
 }
 
 function subtitle(place: any): string {
@@ -122,9 +131,11 @@ function openList(slug: string) {
 }
 
 function switchRegion(slug: string) {
+  choosingRegion.set(false)
   if (regionSlug() === slug)
     return
   void craft.haptics?.selection?.()
+  recommendations.set([])
   places.set([])
   mostBooked.set([])
   rescueBags.set([])
@@ -195,8 +206,22 @@ function openPlaceOf(item: ActivityItem) {
 
 const activities = nativeOrderActivities(craft, api, copy)
 
+async function loadRecommendations(version: number, buyer: NonNullable<typeof orderBuyer>) {
+  try {
+    const response = await buyer.send(`/api/activity?region=${encodeURIComponent(regionSlug())}&scope=following&limit=12`)
+    const items = response.ok ? nativeActivityItems(response.body) : []
+    if (await buyer.current() && active && version === loadVersion)
+      recommendations.set(items.filter(item => item.kind === 'review' && item.place?.slug && Number(item.rating) >= 4))
+  }
+  catch {
+    // The community link remains available when the personal feed is offline.
+  }
+}
+
 async function loadActiveOrder(version: number) {
   const buyer = await api.bindExistingSession().catch(() => null)
+  if (buyer?.scope.startsWith('session:') && active && version === loadVersion)
+    void loadRecommendations(version, buyer)
   const response = await buyer?.send('/api/orders/mine').catch(() => null)
   const sameSession = buyer && await buyer.current().catch(() => false)
   if (!active || version !== loadVersion)
@@ -312,7 +337,7 @@ onMount(() => {
     if (count !== cartBadgeCount())
       cartBadgeCount.set(count)
   })
-  craft.navigation.setOptions({ title: 'Tipami', largeTitle: true })
+  craft.navigation.setOptions({ title: 'Tipami', hidden: true, largeTitle: false })
   // A focused mount and the first native appearance describe the same visit.
   // A real return must refresh even while the previous catalog is pending.
   let visible = false
@@ -329,6 +354,7 @@ onMount(() => {
   const unsubSession = onNativeSessionChange(craft, () => {
     loadVersion++
     showOrder(null)
+    recommendations.set([])
     loading.set(true)
     if (craft.navigation.isFocused())
       void load()
@@ -385,73 +411,129 @@ onMount(() => {
       </ActiveOrderBanner>
     </View>
 
-    <ScrollView horizontal class="mt-4 px-4" showsHorizontalScrollIndicator="false">
-      <View class="flex-row gap-2">
-        <Pressable
-          :for="entry in regions()"
-          :key="entry.slug"
-          :testID="'native-home-region-' + entry.slug"
-          :class="regionSlug() === entry.slug ? ui.chipActive : ui.chip"
-          :accessibilityState="{ selected: regionSlug() === entry.slug }"
-          @click="switchRegion(entry.slug)"
-        >
-          <Text :class="regionSlug() === entry.slug ? ui.chipActiveText : ui.chipText" :text="entry.name" />
-        </Pressable>
+    <View class="flex-row items-center justify-between mx-4 mt-4">
+      <View class="flex-row items-center gap-2">
+        <Image :source="{ uri: nativeImageUrl(craft, '/images/logos/tipami-app.png') }" class="h-10 w-10 rounded-[10px]" resizeMode="cover" />
+        <Text text="tipami" class="text-[25px] font-extrabold text-fg" />
       </View>
-    </ScrollView>
-
-    <!-- Side by side, never one inside the other: a press reaches every Pressable around it. -->
-    <View :class="ui.searchRow">
-      <Pressable
-        class="flex-1 flex-row gap-3 items-center min-h-[52px]"
-        testID="native-home-search"
-        @click="craft.navigation.open('/search?region=' + encodeURIComponent(regionSlug()))"
-      >
-        <Icon symbol="magnifyingglass" class="h-5 w-5 text-fg-soft" />
-        <Text class="flex-1 text-[17px] text-fg-soft" :text="copy.t('search_hub.placeholder')" />
+      <Pressable :class="homePill" testID="native-home-region" :accessibilityState="{ expanded: choosingRegion() }" @click="choosingRegion.set(!choosingRegion())">
+        <View class="flex-row items-center gap-1">
+          <Text :class="ui.chipText" :text="region().name" />
+          <Icon :symbol="choosingRegion() ? 'chevron.up' : 'chevron.down'" class="h-3 w-3 text-fg" />
+        </View>
       </Pressable>
-      <Pressable class="items-center justify-center h-11 w-11 bg-accent-soft rounded-[11px]" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
-        <Icon symbol="cart.fill" :class="ui.iconGlyphAccent" />
+    </View>
+    <View :if="choosingRegion()" class="mx-4 mt-2 p-1 bg-panel border border-line rounded-[18px]">
+      <Pressable :for="entry in regions()" :key="entry.slug" :testID="'native-home-region-' + entry.slug"
+        class="flex-row items-center justify-between px-4 min-h-[44px]" :accessibilityState="{ selected: regionSlug() === entry.slug }" @click="switchRegion(entry.slug)">
+        <Text :class="ui.chipText" :text="entry.name" />
+        <Icon :show="regionSlug() === entry.slug" symbol="checkmark" :class="ui.iconGlyphAccent" />
+      </Pressable>
+    </View>
+
+    <View class="flex-row items-center mt-3 mx-4 bg-panel border border-line rounded-full">
+      <Pressable class="flex-1 justify-center min-h-[48px] pl-4" testID="native-home-search" @click="craft.navigation.open(homeDockSearch().path)">
+        <Text class="text-[15px] text-fg-soft" :text="copy.t('native.browse.home_search')" />
+      </Pressable>
+      <Pressable class="items-center justify-center h-11 w-11 mr-1" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
+        <Icon symbol="cart" class="h-5 w-5 text-fg-soft" />
       </Pressable>
     </View>
 
     <ScrollView horizontal class="mt-3 px-4" showsHorizontalScrollIndicator="false" testID="native-home-quick-categories">
       <View class="flex-row gap-2">
-        <Pressable :class="ui.chip" testID="native-home-filter-pass" @click="craft.navigation.open('/account')">
+        <Pressable :class="homePill" testID="native-home-vegetarian" @click="openDiscover('dietary=vegetarian')">
+          <Text :class="ui.chipText" :text="copy.t('tipami_features.diet_vegetarian')" />
+        </Pressable>
+        <Pressable :class="homePill" testID="native-home-favorites" @click="craft.navigation.open('/saved')">
+          <Text :class="ui.chipText" :text="copy.t('native.browse.favorites')" />
+        </Pressable>
+        <Pressable :class="homePill" testID="native-home-halal" @click="openDiscover('dietary=halal')">
+          <Text :class="ui.chipText" :text="copy.t('tipami_features.diet_halal')" />
+        </Pressable>
+        <Pressable :class="homePill" testID="native-home-locals" @click="openDiscover('locals=1')">
+          <Text :class="ui.chipText" :text="copy.t('native.browse.locals')" />
+        </Pressable>
+        <Pressable :class="homePill" testID="native-home-filter-pass" @click="craft.navigation.open('/account')">
           <Text :class="ui.chipText" :text="copy.t('order_flow.home_filter_pass')" />
         </Pressable>
-        <Pressable :class="ui.chip" testID="native-home-filter-offers" @click="openDiscover('rescue=1')">
+        <Pressable :class="homePill" testID="native-home-filter-offers" @click="openDiscover('rescue=1')">
           <Text :class="ui.chipText" :text="copy.t('order_flow.home_filter_offers')" />
         </Pressable>
-        <Pressable :class="ui.chip" testID="native-home-filter-fast" @click="openDiscover('when=open')">
+        <Pressable :class="homePill" testID="native-home-filter-fast" @click="openDiscover('when=open')">
           <Text :class="ui.chipText" :text="copy.t('order_flow.home_filter_fast')" />
         </Pressable>
-        <Pressable :class="ui.chip" testID="native-home-filter-best" @click="openDiscover('locals=1')">
+        <Pressable :class="homePill" testID="native-home-filter-best" @click="openDiscover('locals=1')">
           <Text :class="ui.chipText" :text="copy.t('order_flow.home_filter_best')" />
         </Pressable>
-        <Pressable :class="ui.chip" @click="openDiscover('fulfilment=delivery')">
+        <Pressable :class="homePill" @click="openDiscover('fulfilment=delivery')">
           <Text :class="ui.chipText" :text="copy.t('order.delivery')" />
         </Pressable>
-        <Pressable :class="ui.chip" @click="openDiscover('fulfilment=pickup')">
+        <Pressable :class="homePill" @click="openDiscover('fulfilment=pickup')">
           <Text :class="ui.chipText" :text="copy.t('order.pickup')" />
         </Pressable>
-        <Pressable :class="ui.chip" @click="openDiscover('fulfilment=dinein')">
+        <Pressable :class="homePill" @click="openDiscover('fulfilment=dinein')">
           <Text :class="ui.chipText" :text="copy.t('order.dine_in')" />
         </Pressable>
-        <Pressable testID="native-home-rescue-chip" :class="ui.chip" @click="openDiscover('rescue=1')">
+        <Pressable testID="native-home-rescue-chip" :class="homePill" @click="openDiscover('rescue=1')">
           <Text :class="ui.chipText" :text="copy.t('tipami_features.rescue_tab')" />
         </Pressable>
-        <Pressable testID="native-home-farms-chip" :class="ui.chip" @click="craft.navigation.open('/shares')">
+        <Pressable testID="native-home-farms-chip" :class="homePill" @click="craft.navigation.open('/shares')">
           <Text :class="ui.chipText" :text="copy.t('nav.farms')" />
         </Pressable>
-        <Pressable testID="native-home-kitchens-chip" :class="ui.chip" @click="craft.navigation.open('/home-kitchens')">
+        <Pressable testID="native-home-kitchens-chip" :class="homePill" @click="craft.navigation.open('/home-kitchens')">
           <Text :class="ui.chipText" :text="copy.t('types.home_kitchen')" />
         </Pressable>
-        <Pressable testID="native-home-community-chip" :class="ui.chip" @click="openCommunity()">
+        <Pressable testID="native-home-community-chip" :class="homePill" @click="openCommunity()">
           <Text :class="ui.chipText" :text="copy.t('social.community_title')" />
         </Pressable>
-        <Pressable testID="native-home-carts-chip" :class="ui.chip" @click="craft.navigation.open('/carts')">
+        <Pressable testID="native-home-carts-chip" :class="homePill" @click="craft.navigation.open('/carts')">
           <Text :class="ui.chipText" :text="copy.t('carts_screen.title')" />
+        </Pressable>
+      </View>
+    </ScrollView>
+
+    <Text class="mx-4 mt-4 mb-3 text-[19px] font-extrabold text-fg" :text="copy.t('native.browse.friends')" />
+    <ScrollView :show="recommendations().length" horizontal class="px-4" showsHorizontalScrollIndicator="false">
+      <View class="flex-row gap-3">
+        <Pressable :for="item in recommendations()" :key="item.id" class="gap-3 w-[264px]" testID="native-home-recommendation" @click="openPlaceOf(item)">
+          <Text class="text-[14px] text-fg" numberOfLines="1" :text="item.excerpt ? copy.t('native.browse.recommendation', { name: item.person.name, quote: item.excerpt }) : item.person.name" />
+          <View :class="previewCard">
+            <Image :show="reviewPhoto(item)" :source="{ uri: reviewPhoto(item) }" class="w-full h-full" resizeMode="cover" :accessibilityLabel="item.place?.name" />
+            <Text :show="!reviewPhoto(item)" class="font-semibold text-fg" :text="item.place?.name" />
+          </View>
+        </Pressable>
+      </View>
+    </ScrollView>
+    <Pressable :show="!recommendations().length" class="mx-4 px-4 py-3 flex-row justify-between items-center bg-panel border border-line rounded-[16px]" testID="native-home-find-friends" @click="openCommunity()">
+      <Text class="flex-1 text-[14px] text-fg" :text="copy.t('social.explore_community')" />
+      <Icon symbol="chevron.right" :class="ui.chevron" />
+    </Pressable>
+
+    <Text :show="nearby().length" class="mx-4 mt-4 mb-3 text-[19px] font-extrabold text-fg" :text="copy.t('native.browse.nearby_today')" />
+    <ScrollView :show="nearby().length" horizontal class="px-4" showsHorizontalScrollIndicator="false">
+      <View class="flex-row gap-3">
+        <Pressable :for="place in nearby()" :key="place.slug" :class="previewCard" testID="native-home-nearby" :accessibilityLabel="place.name" @click="openPlace(place)">
+          <Image :show="photo(place)" :source="{ uri: photo(place) }" class="w-full h-full" resizeMode="cover" />
+          <Text :show="!photo(place)" class="font-semibold text-fg" :text="place.name" />
+        </Pressable>
+      </View>
+    </ScrollView>
+
+    <Text class="mx-4 mt-4 mb-3 text-[19px] font-extrabold text-fg" :text="copy.t('native.browse.categories')" />
+    <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
+      <View class="flex-row gap-2.5">
+        <Pressable
+          :for="cat in categories"
+          :key="cat"
+          class="items-center justify-center gap-2.5 py-3 w-[120px] bg-panel border border-line rounded-[1.25rem]"
+          :testID="'native-home-category-' + cat"
+          @click="openDiscover('type=' + encodeURIComponent(cat))"
+        >
+          <View :class="cat === 'farm' ? ui.iconTileSuccess : ui.iconTileAccent">
+            <Icon :symbol="categorySymbol(cat)" :class="cat === 'farm' ? ui.iconGlyphSuccess : ui.iconGlyphAccent" />
+          </View>
+          <Text :text="copy.t('types.' + cat)" class="font-medium text-[13px] text-fg" />
         </Pressable>
       </View>
     </ScrollView>
@@ -519,24 +601,6 @@ onMount(() => {
         </Pressable>
       </View>
     </View>
-
-    <Text :class="ui.sectionHeader" :text="copy.t('native.browse.categories')" />
-    <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
-      <View class="flex-row gap-2.5">
-        <Pressable
-          :for="cat in categories"
-          :key="cat"
-          class="gap-3.5 p-3.5 w-[116px] bg-panel border border-line rounded-[1.25rem]"
-          :testID="'native-home-category-' + cat"
-          @click="openDiscover('type=' + encodeURIComponent(cat))"
-        >
-          <View :class="cat === 'farm' ? ui.iconTileSuccess : ui.iconTileAccent">
-            <Icon :symbol="categorySymbol(cat)" :class="cat === 'farm' ? ui.iconGlyphSuccess : ui.iconGlyphAccent" />
-          </View>
-          <Text :text="copy.t('types.' + cat)" class="font-semibold text-[14px] text-fg" />
-        </Pressable>
-      </View>
-    </ScrollView>
 
     <View :if="loading() && !places().length" testID="native-home-loading">
       <LoadingScreen variant="cards" heading="true" />

@@ -32,6 +32,12 @@ native:
     two_factor_rejected: Voer de 6-cijferige code uit je authenticator-app of een herstelcode in.
     two_factor_expired: Die code werkte niet of de aanmelding is verlopen. Meld je opnieuw aan.
   browse:
+    friends: "Aanbevolen door vrienden"
+    home_search: "Waar heb je zin in?"
+    favorites: "Favorieten"
+    locals: "Van buurtbewoners"
+    nearby_today: "Vandaag bij jou in de buurt"
+    recommendation: "{name} · “{quote}”"
     categories: Bladeren per categorie
     delivery_cost: "{cost} bezorgkosten"
     explore: Ontdek alle plekken in de buurt
