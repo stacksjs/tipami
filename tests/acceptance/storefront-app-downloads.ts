@@ -38,6 +38,7 @@ try {
       linkHeight: number
       releases: string
       cards: { platform: string, url: string | null, unavailable: boolean }[]
+      fallbacks: string[]
       recommendations: string[]
       qrPaths: string[]
       qrStacks: boolean
@@ -50,9 +51,10 @@ try {
         releases: section.querySelector('a[href*="github.com/stacksjs/tipami/releases/"]').getAttribute('href'),
         cards: Array.from(section.querySelectorAll('[data-platform]'), card => ({
           platform: card.dataset.platform,
-          url: card.querySelector('a')?.getAttribute('href') ?? null,
+          url: card.querySelector('.app-download-status') ? null : card.querySelector('a')?.getAttribute('href') ?? null,
           unavailable: !!card.querySelector('.app-download-status'),
         })),
+        fallbacks: Array.from(section.querySelectorAll('[data-platform]:has(.app-download-status)'), card => card.querySelector('a')?.getAttribute('href')),
         recommendations: Array.from(section.querySelectorAll('[data-recommended="true"]'), card => card.dataset.platform),
         qrPaths: Array.from(section.querySelectorAll('.app-download-qr-frame svg path'), path => path.getAttribute('d')),
         qrStacks: section.querySelector('.app-download-qr-title').getBoundingClientRect().top
@@ -63,6 +65,7 @@ try {
     assert.ok(state.linkHeight >= 44, 'The web ordering link has a mobile tap target')
     assert.equal(state.releases, 'https://github.com/stacksjs/tipami/releases/latest')
     assert.deepEqual(state.cards, expected.map(entry => ({ ...entry, unavailable: entry.url === null })))
+    assert.deepEqual(state.fallbacks, expected.filter(entry => entry.url === null).map(() => `${prefix}/discover`), 'A platform without an app offers web ordering instead')
     assert.deepEqual(state.recommendations, available ? [platform] : [])
     assert.ok(state.qrStacks, 'The QR instructions sit below the code at 320 pixels')
     const qrPaths = [...tipamiQrSvg(qrOrigin + homePath, { size: 152, margin: 2 }).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(match => match[1])
