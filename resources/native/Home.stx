@@ -411,19 +411,19 @@ onMount(() => {
       </ActiveOrderBanner>
     </View>
 
-    <View class="flex-row items-center justify-between mx-4 mt-4">
-      <View class="flex-row items-center gap-2">
+    <View class="flex-row items-center justify-between mt-4 mx-4">
+      <View class="flex-row gap-2 items-center">
         <Image :source="{ uri: nativeImageUrl(craft, '/images/logos/tipami-app.png') }" class="h-10 w-10 rounded-[10px]" resizeMode="cover" />
-        <Text text="tipami" class="text-[25px] font-extrabold text-fg" />
+        <Text text="tipami" class="font-extrabold text-[25px] text-fg" />
       </View>
       <Pressable :class="homePill" testID="native-home-region" :accessibilityState="{ expanded: choosingRegion() }" @click="choosingRegion.set(!choosingRegion())">
-        <View class="flex-row items-center gap-1">
+        <View class="flex-row gap-1 items-center">
           <Text :class="ui.chipText" :text="region().name" />
           <Icon :symbol="choosingRegion() ? 'chevron.up' : 'chevron.down'" class="h-3 w-3 text-fg" />
         </View>
       </Pressable>
     </View>
-    <View :if="choosingRegion()" class="mx-4 mt-2 p-1 bg-panel border border-line rounded-[18px]">
+    <View :if="choosingRegion()" class="mt-2 mx-4 p-1 bg-panel border border-line rounded-[18px]">
       <Pressable :for="entry in regions()" :key="entry.slug" :testID="'native-home-region-' + entry.slug"
         class="flex-row items-center justify-between px-4 min-h-[44px]" :accessibilityState="{ selected: regionSlug() === entry.slug }" @click="switchRegion(entry.slug)">
         <Text :class="ui.chipText" :text="entry.name" />
@@ -432,10 +432,10 @@ onMount(() => {
     </View>
 
     <View class="flex-row items-center mt-3 mx-4 bg-panel border border-line rounded-full">
-      <Pressable class="flex-1 justify-center min-h-[48px] pl-4" testID="native-home-search" @click="craft.navigation.open(homeDockSearch().path)">
+      <Pressable class="flex-1 justify-center pl-4 min-h-[48px]" testID="native-home-search" @click="craft.navigation.open(homeDockSearch().path)">
         <Text class="text-[15px] text-fg-soft" :text="copy.t('native.browse.home_search')" />
       </Pressable>
-      <Pressable class="items-center justify-center h-11 w-11 mr-1" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
+      <Pressable class="items-center justify-center mr-1 h-11 w-11" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
         <Icon symbol="cart" class="h-5 w-5 text-fg-soft" />
       </Pressable>
     </View>
@@ -493,40 +493,40 @@ onMount(() => {
       </View>
     </ScrollView>
 
-    <Text class="mx-4 mt-4 mb-3 text-[19px] font-extrabold text-fg" :text="copy.t('native.browse.friends')" />
+    <Text class="mb-3 mt-4 mx-4 font-extrabold text-[19px] text-fg" :text="copy.t('native.browse.friends')" />
     <ScrollView :show="recommendations().length" horizontal class="px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-3">
         <Pressable :for="item in recommendations()" :key="item.id" class="gap-3 w-[264px]" testID="native-home-recommendation" @click="openPlaceOf(item)">
           <Text class="text-[14px] text-fg" numberOfLines="1" :text="item.excerpt ? copy.t('native.browse.recommendation', { name: item.person.name, quote: item.excerpt }) : item.person.name" />
           <View :class="previewCard">
-            <Image :show="reviewPhoto(item)" :source="{ uri: reviewPhoto(item) }" class="w-full h-full" resizeMode="cover" :accessibilityLabel="item.place?.name" />
+            <Image :show="reviewPhoto(item)" :source="{ uri: reviewPhoto(item) }" class="h-full w-full" resizeMode="cover" :accessibilityLabel="item.place?.name" />
             <Text :show="!reviewPhoto(item)" class="font-semibold text-fg" :text="item.place?.name" />
           </View>
         </Pressable>
       </View>
     </ScrollView>
-    <Pressable :show="!recommendations().length" class="mx-4 px-4 py-3 flex-row justify-between items-center bg-panel border border-line rounded-[16px]" testID="native-home-find-friends" @click="openCommunity()">
+    <Pressable :show="!recommendations().length" class="flex-row items-center justify-between mx-4 px-4 py-3 bg-panel border border-line rounded-[16px]" testID="native-home-find-friends" @click="openCommunity()">
       <Text class="flex-1 text-[14px] text-fg" :text="copy.t('social.explore_community')" />
       <Icon symbol="chevron.right" :class="ui.chevron" />
     </Pressable>
 
-    <Text :show="nearby().length" class="mx-4 mt-4 mb-3 text-[19px] font-extrabold text-fg" :text="copy.t('native.browse.nearby_today')" />
+    <Text :show="nearby().length" class="mb-3 mt-4 mx-4 font-extrabold text-[19px] text-fg" :text="copy.t('native.browse.nearby_today')" />
     <ScrollView :show="nearby().length" horizontal class="px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-3">
         <Pressable :for="place in nearby()" :key="place.slug" :class="previewCard" testID="native-home-nearby" :accessibilityLabel="place.name" @click="openPlace(place)">
-          <Image :show="photo(place)" :source="{ uri: photo(place) }" class="w-full h-full" resizeMode="cover" />
+          <Image :show="photo(place)" :source="{ uri: photo(place) }" class="h-full w-full" resizeMode="cover" />
           <Text :show="!photo(place)" class="font-semibold text-fg" :text="place.name" />
         </Pressable>
       </View>
     </ScrollView>
 
-    <Text class="mx-4 mt-4 mb-3 text-[19px] font-extrabold text-fg" :text="copy.t('native.browse.categories')" />
+    <Text class="mb-3 mt-4 mx-4 font-extrabold text-[19px] text-fg" :text="copy.t('native.browse.categories')" />
     <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-2.5">
         <Pressable
           :for="cat in categories"
           :key="cat"
-          class="items-center justify-center gap-2.5 py-3 w-[120px] bg-panel border border-line rounded-[1.25rem]"
+          class="gap-2.5 items-center justify-center py-3 w-[120px] bg-panel border border-line rounded-[1.25rem]"
           :testID="'native-home-category-' + cat"
           @click="openDiscover('type=' + encodeURIComponent(cat))"
         >
