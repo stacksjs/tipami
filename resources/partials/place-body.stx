@@ -1339,10 +1339,10 @@ function menuAnchor(name: string): string {
                 <div class="flex gap-3 items-start min-w-0">
                   <i class="mt-0.5 h-5 w-5 i-hugeicons-car-01" aria-hidden="true"></i>
                   <div class="min-w-0">
-                    <p class="font-semibold text-[14.5px]">{{ t('order_flow.autonomous_title') }}</p>
+                    <p id="autonomous-delivery-label" class="font-semibold text-[14.5px]">{{ t('order_flow.autonomous_title') }}</p>
                     <p :if="menu()?.passConfig?.zeroTipWhenMatched !== false" class="flex gap-1 items-center text-[13px] web-text-ink-soft">
                       <span>{{ t('order_flow.autonomous_sub') }}</span>
-                      <button type="button" class="inline-flex items-center justify-center h-5 w-5 rounded-full" :aria-expanded="autonomousInfoOpen()" @click="autonomousInfoOpen.set(!autonomousInfoOpen())" aria-label="{{ t('common.info') }}">
+                      <button type="button" class="inline-flex items-center justify-center h-6 w-6 rounded-full" :aria-expanded="autonomousInfoOpen()" @click="autonomousInfoOpen.set(!autonomousInfoOpen())" aria-label="{{ t('common.info') }}">
                         <i class="h-3.5 w-3.5 i-hugeicons-information-circle" aria-hidden="true"></i>
                       </button>
                     </p>
@@ -1353,6 +1353,7 @@ function menuAnchor(name: string): string {
                   type="button"
                   role="switch"
                   class="tipami-switch"
+                  aria-labelledby="autonomous-delivery-label"
                   :aria-checked="checkout().autonomousDelivery ? 'true' : 'false'"
                   :disabled="checkout().placing"
                   @click="toggleAutonomousDelivery()"
