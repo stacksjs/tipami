@@ -88,13 +88,13 @@ void load()
     <ScreenState message="{{ t('trending.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
   </div>
 
-  <section :if="!loading() && dishes().length > 0" x-cloak class="{{ hideHeading ? '' : 'home-section' }}" aria-labelledby="trending-dishes-heading">
+  <section :if="!loading() && dishes().length > 0" x-cloak class="{{ hideHeading ? '' : 'home-section' }}" aria-label="{{ strTitleLead }} {{ strTitleRest }}">
     <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
     @if (!hideHeading)
       <div class="home-section-heading">
         <div>
-          <h2 id="trending-dishes-heading" class="storefront-heading">{{ strTitleLead }} <span>{{ strTitleRest }}</span></h2>
+          <h2 class="storefront-heading">{{ strTitleLead }} <span>{{ strTitleRest }}</span></h2>
           <p class="mt-1.5 text-[14px] web-text-ink-soft">{{ strLede }}</p>
         </div>
       </div>
