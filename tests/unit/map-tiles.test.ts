@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
 import { createTiles, parseTileCoords, serveTile, tileHost } from '../../app/Actions/Tiles/serve'
 import { requiredMapTiles } from '../../app/Commands/BuildTiles'
@@ -21,7 +22,23 @@ test('validates zoom/x/y bounds and strips .pbf suffix', () => {
   expect(parseTileCoords('13', '../1400', '3271.pbf')).toBeNull()
 })
 
-test('reads from MapsHQ with its key, and from a host that needs none without', () => {
+test('reads from MapsHQ with its tile key, and from a host that needs none without', () => {
+  const { MAPSHQ_KEY, MAPSHQ_TILES_KEY } = process.env
+  try {
+    process.env.MAPSHQ_KEY = 'mapshq_sk_search'
+    delete process.env.MAPSHQ_TILES_KEY
+    expect(tileHost()).toEqual({ upstream: 'https://tiles.openfreemap.org/planet' })
+    process.env.MAPSHQ_TILES_KEY = 'mapshq_pk_tiles'
+    expect(tileHost().upstreamHeaders).toEqual({ 'X-MapsHQ-Key': 'mapshq_pk_tiles' })
+  }
+  finally {
+    for (const [name, value] of Object.entries({ MAPSHQ_KEY, MAPSHQ_TILES_KEY })) {
+      if (value === undefined)
+        delete process.env[name]
+      else
+        process.env[name] = value
+    }
+  }
   expect(tileHost(' key ')).toEqual({ upstream: 'https://tiles.mapshq.org/tiles.json', upstreamHeaders: { 'X-MapsHQ-Key': 'key' } })
   expect(tileHost('')).toEqual({ upstream: 'https://tiles.openfreemap.org/planet' })
 })

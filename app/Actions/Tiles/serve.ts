@@ -36,9 +36,10 @@ export function parseTileCoords(zRaw: unknown, xRaw: unknown, yRaw: unknown): Ti
 
 /**
  * Where tiles come from: MapsHQ with its key, or OpenFreeMap, which needs
- * none, without. Both are worldwide and use the same layers.
+ * none, without. Both are worldwide and use the same layers. MapsHQ loads tiles
+ * for publishable keys only and refuses `MAPSHQ_KEY`, which is a secret one.
  */
-export function tileHost(key: string | undefined = process.env.MAPSHQ_KEY): { upstream: string, upstreamHeaders?: Record<string, string> } {
+export function tileHost(key: string | undefined = process.env.MAPSHQ_TILES_KEY): { upstream: string, upstreamHeaders?: Record<string, string> } {
   return key?.trim()
     ? { upstream: 'https://tiles.mapshq.org/tiles.json', upstreamHeaders: { 'X-MapsHQ-Key': key.trim() } }
     : { upstream: 'https://tiles.openfreemap.org/planet' }

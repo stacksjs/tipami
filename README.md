@@ -206,7 +206,7 @@ Directory listings come from regional OpenStreetMap snapshots and a curated
 seed informed by OpenStreetMap and Foursquare Open Source Places. The planned
 Foursquare cross-check is tracked in [issue #18](https://github.com/stacksjs/tipami/issues/18).
 Map tiles are OpenStreetMap data from [MapsHQ](https://mapshq.org/), or from
-[OpenFreeMap](https://openfreemap.org/) when no `MAPSHQ_KEY` is set. Tipami
+[OpenFreeMap](https://openfreemap.org/) when no `MAPSHQ_TILES_KEY` is set. Tipami
 serves them itself at `/api/tiles/{z}/{x}/{y}` (`app/Actions/Tiles/serve.ts`)
 and keeps each one on disk after the first request, so browsers never request
 tiles from a third party. Checkout confirms delivery points against the [Los Angeles
