@@ -286,6 +286,7 @@ function menuAnchor(name: string): string {
                   :if="menuReady() && !menu().business.marketPaused"
                   @click="openCart()"
                   class="storefront-cta"
+                  data-cart-open
                 >
                   <span>{{ t('cart.your_order') }}</span>
                   <span

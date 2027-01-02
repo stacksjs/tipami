@@ -165,7 +165,7 @@ const guest = story(
       await view.click(dishAddToCart)
       await until(view, `!document.querySelector(${JSON.stringify(dishAddToCart)})?.offsetParent`, 'the dish to close')
       await arrived(view)
-      await view.click('#menu button.storefront-cta')
+      await view.click('#menu button[data-cart-open]')
       await view.expectText('[data-checkout-step="cart"]', 'Cacio e Pepe')
       await arrived(view)
     }),
