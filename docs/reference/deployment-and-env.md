@@ -150,6 +150,7 @@ Without them no connection is opened and nothing fails: the activity marks itsel
 | `LOGHQ_KEY`, `LOGHQ_READ_KEY`, `LOGHQ_PROJECT_ID` | LogHQ structured server log shipping (`config/loghq.ts`) |
 | `COMMSHQ_KEY`, `COMMSHQ_READ_KEY` | CommsHQ support and outbound messaging (`config/commshq.ts`) |
 | `ANALYTICSHQ_READ_KEY`, `ANALYTICSHQ_SITE_ID` | AnalyticsHQ traffic and conversion reporting (`config/analyticshq.ts`) |
+| `MAPSHQ_KEY`, `MAPSHQ_READ_KEY`, `MAPSHQ_PROJECT_ID` | MapsHQ address and town search, ahead of Photon and Nominatim (`app/Actions/Business/geocoder.ts`) |
 | `STACKS_MAIL_API_KEY` (secret), `STACKS_MAIL_API_URL`, `STACKS_MAIL_TENANT` | Stacks Mail transactional delivery. The key is what turns mail on; the address defaults to `https://mail.stacksjs.com` and the tenant to `tipami` |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` (secrets), `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT` | SMTP delivery, for a server without a Stacks Mail key (`MAIL_MAILER=smtp`) |
 | `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Who mail is from (`hello@tipami.org`, `Tipami`) |
