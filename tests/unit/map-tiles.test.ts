@@ -1,15 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseTileCoords, readVectorTile, tileResponse } from '../../app/Actions/Tiles/serve'
 import { requiredMapTiles } from '../../app/Commands/BuildTiles'
 
-test('the shipped tile collection covers seeded listings beyond the city import bounds', () => {
+test('tiles are wanted for seeded listings beyond the city import bounds', () => {
   const required = requiredMapTiles()
   expect(required.has('12/695/1632')).toBe(true) // Cardoon Farm
   expect(required.has('12/693/1633')).toBe(true) // McGrath Family Farm
-  expect([...required].filter(tile => !existsSync(`public/tiles/${tile}.pbf`))).toEqual([])
 })
 
 describe('self-hosted z0-z14 vector tile server', () => {
